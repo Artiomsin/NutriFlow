@@ -565,7 +565,7 @@ struct GoalsManagementView: View {
         )
         if success {
             successMessage = "Goals saved"
-            await loadHistory(forceNetwork: true)
+            Task { await loadHistory(forceNetwork: true) }
         }
     }
 

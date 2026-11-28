@@ -119,7 +119,7 @@ struct HomeView: View {
                         // The full personalization UI stays here, away from
                         // Home's scroll flow, so Accept/Dismiss is deliberate.
                         GoalsManagementView(goalsVM: homeViewModel.goalsVM, onEditPlan: nil)
-                         
+
                     }
                 }
         }
@@ -343,7 +343,7 @@ private struct DailySummarySectionView: View {
         foodService: MockFoodService()
     )
     .background(AppColors.background)
-    
+
 }
 
 #Preview("Home - waiting for next review") {

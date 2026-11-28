@@ -354,7 +354,6 @@ struct GoalsProgressCard: View {
         Task {
             defer { isApplyingAdjustment = false }
             guard await onApplyAdjustment(viewModel.selectedDays, metrics) else { return }
-            await viewModel.load(forceRefresh: true)
         }
     }
 

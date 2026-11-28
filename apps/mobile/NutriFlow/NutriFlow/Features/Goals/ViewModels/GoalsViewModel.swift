@@ -718,8 +718,11 @@ final class GoalsViewModel {
         await cacheService?.removeByPrefix("chart_summaries")
         await cacheService?.removeByPrefix("analytics_")
         progressRefreshState?.invalidateGoals()
-        await loadGoalsPreview(forceRefresh: true)
-        await loadPersonalization(forceNetwork: true)
+        Task {
+            async let preview: () = loadGoalsPreview(forceRefresh: true)
+            async let personalization: () = loadPersonalization(forceNetwork: true)
+            _ = await (preview, personalization)
+        }
     }
 
     private func handleGoalMutationError(_ error: Error) {
