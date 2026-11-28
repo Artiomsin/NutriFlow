@@ -573,11 +573,24 @@ export class GoalsService {
         manualOverrides = next;
       }
 
-      // Applying a suggestion is an explicit user action, even when the
-      // values came from a recommendation. Keep the current mode manual and
-      // expose it as a manual change in goal history.
-      const source: GoalSource =
-        mode === 'manual'
+      // Applying a suggestion is normally an explicit one-off approval, so the
+      // manual mode stays manual. The exception is the last fixed field: once
+      // its cleared-field suggestion is applied, the user has effectively
+      // approved running every goal automatically, so promote to auto mode.
+      const suggestionBasis =
+        (existing.suggestionBasis as Record<string, unknown> | null) ?? null;
+      const clearedFields = Array.isArray(suggestionBasis?.clearedFields)
+        ? (suggestionBasis.clearedFields as GoalMetricKey[])
+        : [];
+      const promoteToAuto =
+        mode === 'manual' &&
+        prevOverrides == null &&
+        clearedFields.length > 0 &&
+        remainingSuggestion == null;
+      const effectiveMode: GoalMode = promoteToAuto ? 'auto' : mode;
+      const source: GoalSource = promoteToAuto
+        ? 'initial'
+        : mode === 'manual'
           ? 'user'
           : existing.source === 'personalized'
             ? 'personalized'
@@ -588,12 +601,14 @@ export class GoalsService {
         existing,
         nextMetrics,
         source,
-        selectedMetrics?.length
-          ? 'suggestion_partially_applied'
-          : 'suggestion_applied',
+        promoteToAuto
+          ? 'manual_reset_to_automatic'
+          : selectedMetrics?.length
+            ? 'suggestion_partially_applied'
+            : 'suggestion_applied',
         tx,
         {
-          mode,
+          mode: effectiveMode,
           clearSuggestion: remainingSuggestion == null,
           suggestedGoals: remainingSuggestion,
           suggestionReason:
@@ -609,7 +624,7 @@ export class GoalsService {
               ? null
               : ((existing.suggestionBasis as Record<string, unknown> | null) ??
                 null),
-          manualOverrides,
+          manualOverrides: promoteToAuto ? null : manualOverrides,
           appliedBasis: {
             fromSuggestion: true,
             partial: !!(selectedMetrics && selectedMetrics.length > 0),

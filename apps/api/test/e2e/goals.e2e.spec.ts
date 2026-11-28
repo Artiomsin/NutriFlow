@@ -395,6 +395,47 @@ describe('goals routes', () => {
     expect(applied.body.dailyCaloriesGoal).toBe(2300);
   });
 
+  it('applying the suggestion after the last override is cleared switches to auto mode', async () => {
+    const token = await register();
+    await createProfile(token);
+
+    await http()
+      .patch('/api/goals')
+      .set(auth(token))
+      .send({ dailyCaloriesGoal: 2300, dailyProteinGoal: 140 })
+      .expect(200);
+
+    const manual = await http()
+      .post('/api/goals/calculate')
+      .set(auth(token))
+      .expect(201);
+    expect(manual.body.mode).toBe('manual');
+
+    await http()
+      .post('/api/goals/clear-manual-override')
+      .set(auth(token))
+      .send({ metric: 'dailyCaloriesGoal' })
+      .expect(201);
+
+    const lastCleared = await http()
+      .post('/api/goals/clear-manual-override')
+      .set(auth(token))
+      .send({ metric: 'dailyProteinGoal' })
+      .expect(201);
+    expect(lastCleared.body.manualOverrides == null).toBe(true);
+    expect(lastCleared.body.suggestedGoals).toBeDefined();
+
+    const applied = await http()
+      .post('/api/goals/apply-suggestion')
+      .set(auth(token))
+      .expect(201);
+
+    expect(applied.body.mode).toBe('auto');
+    expect(applied.body.source).toBe('initial');
+    expect(applied.body.manualOverrides == null).toBe(true);
+    expect(applied.body.suggestedGoals == null).toBe(true);
+  });
+
   it('new-cycle maintain sets maintain range and reapplies goals', async () => {
     const token = await register();
     await createProfile(token);
