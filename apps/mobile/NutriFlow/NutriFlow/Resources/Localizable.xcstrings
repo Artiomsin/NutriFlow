@@ -113,7 +113,25 @@
     "%lld-day streak" : {
 
     },
+    "%lld%% on target" : {
+
+    },
     "0" : {
+
+    },
+    "7 days" : {
+
+    },
+    "14 days" : {
+
+    },
+    "30 days" : {
+
+    },
+    "A past record updates charts and your trend only. It does not change your current weight or goals." : {
+
+    },
+    "A record already exists for %@. Saving replaces it." : {
 
     },
     "Account" : {
@@ -133,6 +151,16 @@
     },
     "Add as" : {
 
+    },
+    "Add at least %lld more weight record%@ to calculate a reliable trend. Nutrition tracking also helps explain changes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add at least %1$lld more weight record%2$@ to calculate a reliable trend. Nutrition tracking also helps explain changes."
+          }
+        }
+      }
     },
     "Add Category" : {
 
@@ -188,7 +216,13 @@
     "Apply" : {
 
     },
+    "Apply adjustment" : {
+
+    },
     "Apply changes" : {
+
+    },
+    "Apply progress adjustment?" : {
 
     },
     "Apply these values without leaving manual mode" : {
@@ -252,6 +286,9 @@
 
     },
     "Change the name to save" : {
+
+    },
+    "Changes the period used to calculate your weight trend." : {
 
     },
     "Changing this starts a separate goal cycle." : {
@@ -354,6 +391,12 @@
 
     },
     "Date" : {
+
+    },
+    "DATE" : {
+
+    },
+    "Date of weight entry" : {
 
     },
     "Delete" : {
@@ -980,10 +1023,22 @@
     "Go back and choose lose, maintain, or gain." : {
 
     },
+    "Goal" : {
+
+    },
     "Goal Activity" : {
 
     },
     "Goal plan" : {
+
+    },
+    "Goal progress" : {
+
+    },
+    "Goal reached" : {
+
+    },
+    "Goal status" : {
 
     },
     "Goal update" : {
@@ -1099,6 +1154,16 @@
     },
     "Macro" : {
 
+    },
+    "Maintain %@–%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Maintain %1$@–%2$@"
+          }
+        }
+      }
     },
     "Maintenance range · optional" : {
 
@@ -1296,6 +1361,9 @@
     "Progress" : {
 
     },
+    "Progress period" : {
+
+    },
     "Recalculate automatically" : {
 
     },
@@ -1335,6 +1403,9 @@
     "Retry loading weight" : {
 
     },
+    "Review and apply adjustment" : {
+
+    },
     "Review the exact changes before applying them" : {
 
     },
@@ -1351,12 +1422,6 @@
 
     },
     "Save Password" : {
-
-    },
-    "Save today’s weight" : {
-
-    },
-    "Saving…" : {
 
     },
     "Scan barcode" : {
@@ -1483,6 +1548,9 @@
     "Suggested by product: %@" : {
 
     },
+    "Suggested changes" : {
+
+    },
     "Suggested goal update" : {
 
     },
@@ -1522,7 +1590,7 @@
     "This text stays readable on any dynamic background thanks to the blur." : {
 
     },
-    "This updates today’s point. Automatic goals will use the new current weight." : {
+    "This updates only the targets in the recommendation. You can review or change them later in Goals." : {
 
     },
     "Time" : {
@@ -1540,7 +1608,7 @@
     "Today's Overview" : {
 
     },
-    "TODAY’S WEIGHT" : {
+    "Today’s record updates your current weight. Automatic goals may be recalculated." : {
 
     },
     "Track how your daily targets change over time" : {
@@ -1639,6 +1707,12 @@
     "Weight" : {
 
     },
+    "WEIGHT" : {
+
+    },
+    "Weight entry date" : {
+
+    },
     "Weight records" : {
 
     },
@@ -1682,6 +1756,9 @@
 
     },
     "Your timeline" : {
+
+    },
+    "Your weight trend and plan" : {
 
     },
     "Your workouts from Apple Health will appear here." : {

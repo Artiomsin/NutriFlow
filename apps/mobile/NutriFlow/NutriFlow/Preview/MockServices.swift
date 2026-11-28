@@ -371,8 +371,8 @@ final class MockProfileService: ProfileServiceProtocol {
             )
         }
     }
-    func recordWeight(weightKg: Double) async throws -> WeightLog {
-        WeightLog(id: UUID().uuidString, weightKg: weightKg, entryDate: ISO8601DateFormatter().string(from: Date()), source: "manual")
+    func recordWeight(weightKg: Double, date: String) async throws -> WeightLog {
+        WeightLog(id: UUID().uuidString, weightKg: weightKg, entryDate: date, source: "manual")
     }
     func deleteWeightLog(date: String) async throws { }
 }
@@ -531,6 +531,8 @@ final class MockGoalsService: GoalsServiceProtocol {
             confidence: nil,
             metrics: nil,
             recommendation: nil,
+            achievement: nil,
+            progressToTarget: nil,
             estimatedCompletion: nil,
             appliedGoals: nil,
             goal: nil

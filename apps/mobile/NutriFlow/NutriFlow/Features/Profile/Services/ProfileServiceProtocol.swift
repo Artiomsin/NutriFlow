@@ -6,6 +6,7 @@ protocol ProfileServiceProtocol: Sendable {
     func updateTimeZone(_ timeZone: String) async throws
     func deleteMyProfile() async throws
     func getWeightLogs(from: String?, to: String?) async throws -> [WeightLog]
-    func recordWeight(weightKg: Double) async throws -> WeightLog
+    /// The API upserts one manual record per calendar day in the user's time zone.
+    func recordWeight(weightKg: Double, date: String) async throws -> WeightLog
     func deleteWeightLog(date: String) async throws
 }

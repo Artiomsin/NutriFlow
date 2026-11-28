@@ -5,7 +5,7 @@ enum ProgressFactory {
         container: AppDependency,
         periodState: PeriodState,
         progressRefreshState: ProgressRefreshState? = nil
-    ) -> (AnalyticsViewModel, ProgressChartViewModel, GoalsViewModel) {
+    ) -> (AnalyticsViewModel, ProgressChartViewModel, GoalsViewModel, GoalsProgressViewModel) {
         let cache = container.cacheService
         let analyticsVM = AnalyticsViewModel(
             coordinator: coordinator,
@@ -33,6 +33,11 @@ enum ProgressFactory {
             cacheService: cache,
             progressRefreshState: progressRefreshState
         )
-        return (analyticsVM, chartVM, goalsVM)
+        let goalsProgressVM = GoalsProgressViewModel(
+            coordinator: coordinator,
+            service: container.goalsService,
+            cacheService: cache
+        )
+        return (analyticsVM, chartVM, goalsVM, goalsProgressVM)
     }
 }

@@ -102,15 +102,16 @@ final class ProfileService: ProfileServiceProtocol, Sendable {
         return try await client.send(request)
     }
 
-    func recordWeight(weightKg: Double) async throws -> WeightLog {
+    func recordWeight(weightKg: Double, date: String) async throws -> WeightLog {
         struct RecordWeightRequest: Encodable, Sendable {
             let weightKg: Double
+            let date: String
         }
 
         let request = APIRequest(
             path: WeightLogEndpoints.create,
             method: .POST,
-            body: RecordWeightRequest(weightKg: weightKg)
+            body: RecordWeightRequest(weightKg: weightKg, date: date)
         )
         return try await client.send(request)
     }
