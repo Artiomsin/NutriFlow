@@ -16,7 +16,14 @@ struct GoalsManagementView: View {
     }
 
     @Bindable var goalsVM: GoalsViewModel
-    let onEditPlan: () -> Void
+    /// Home opens this screen only to review personalization, so the plan
+    /// editor is hidden there. Settings keeps the full flow.
+    let onEditPlan: (() -> Void)?
+
+    init(goalsVM: GoalsViewModel, onEditPlan: (() -> Void)? = nil) {
+        self.goalsVM = goalsVM
+        self.onEditPlan = onEditPlan
+    }
 
     @State private var isSaving = false
     @State private var successMessage: String?
@@ -54,33 +61,35 @@ struct GoalsManagementView: View {
             VStack(spacing: 24) {
                 header
 
-                Button(action: onEditPlan) {
-                    HStack(spacing: 14) {
-                        Image(systemName: "target")
-                            .font(.title3)
-                            .foregroundStyle(AppColors.accent)
-                            .frame(width: 30)
+                if let onEditPlan {
+                    Button(action: onEditPlan) {
+                        HStack(spacing: 14) {
+                            Image(systemName: "target")
+                                .font(.title3)
+                                .foregroundStyle(AppColors.accent)
+                                .frame(width: 30)
 
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Goal plan")
-                                .font(.headline)
-                                .foregroundStyle(AppColors.textPrimary)
-                            Text("Direction, target weight, pace and date")
-                                .font(.footnote)
-                                .foregroundStyle(AppColors.textSecondary)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Goal plan")
+                                    .font(.headline)
+                                    .foregroundStyle(AppColors.textPrimary)
+                                Text("Direction, target weight, pace and date")
+                                    .font(.footnote)
+                                    .foregroundStyle(AppColors.textSecondary)
+                            }
+
+                            Spacer()
+
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(AppColors.textTertiary)
                         }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(AppColors.textTertiary)
+                        .padding(16)
+                        .contentShape(.rect)
                     }
-                    .padding(16)
-                    .contentShape(.rect)
+                    .buttonStyle(.plain)
+                    .appGlassSurface()
                 }
-                .buttonStyle(.plain)
-                .appGlassSurface()
 
                 if let goals = currentGoals {
                     GoalPlanSummaryCard(
@@ -586,7 +595,7 @@ struct GoalsManagementView: View {
         let success = await goalsVM.clearManualOverride(metric: metric)
         guard success else { return false }
         seedDrafts()
-        successMessage = "Automatic calculation enabled"
+        successMessage = "Automatic calculation enabled for \(GoalHistoryFormat.metricLabel(metric.rawValue))"
         await loadHistory(forceNetwork: true)
         return true
     }
