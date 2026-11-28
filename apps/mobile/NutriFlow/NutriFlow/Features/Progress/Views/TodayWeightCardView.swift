@@ -4,6 +4,7 @@ import SwiftUI
 /// showing a one-point chart here would suggest a change that does not exist.
 struct TodayWeightCardView: View {
     let latestKg: Double?
+    let goalsProgress: GoalsProgress?
     let isLoading: Bool
     let error: AppError?
     let onRetry: () -> Void
@@ -30,6 +31,7 @@ struct TodayWeightCardView: View {
             } else if latestKg != nil {
                 snapshot
                     .opacity(isLoading ? 0.55 : 1)
+                WeightGoalSummaryView(latestWeightKg: latestKg, progress: goalsProgress)
             } else if isLoading {
                 loadingPlaceholder
             } else {

@@ -10,6 +10,7 @@ enum HomeNavRoute: Hashable {
     case scanResult([ScanAnalysisItem], Data?)
     case workoutHistory
     case sleepHistory
+    case goals
 }
 
 struct HomeView: View {
@@ -113,7 +114,12 @@ struct HomeView: View {
                         
                     case .sleepHistory:
                         SleepHistoryView(vm: homeViewModel.sleepVM)
-                        
+
+                    case .goals:
+                        // The full personalization UI stays here, away from
+                        // Home's scroll flow, so Accept/Dismiss is deliberate.
+                        GoalsManagementView(goalsVM: homeViewModel.goalsVM, onEditPlan: nil)
+
                     }
                 }
         }
@@ -139,22 +145,12 @@ struct HomeView: View {
                 
                 DailySummarySectionView(homeViewModel: homeViewModel)
 
-                GoalPersonalizationSection(
-                    state: homeViewModel.goalsVM.personalizationState,
-                    goals: homeViewModel.userGoals,
-                    isProcessing: homeViewModel.goalsVM.isProcessingPersonalization,
-                    error: homeViewModel.goalsVM.personalizationError,
-                    onRetry: { homeViewModel.goalsVM.retryPersonalization() },
-                    onRequest: {
-                        Task { await homeViewModel.goalsVM.requestPersonalization() }
-                    },
-                    onAccept: { recommendation in
-                        Task { await homeViewModel.goalsVM.acceptRecommendation(recommendation) }
-                    },
-                    onDismiss: { recommendation in
-                        Task { await homeViewModel.goalsVM.dismissRecommendation(recommendation) }
-                    }
-                )
+                HomePersonalizationLink(
+                    state: homeViewModel.goalsVM.personalizationState
+                ) {
+                    tabBarState.isTabBarHidden = true
+                    navPath.append(HomeNavRoute.goals)
+                }
                 .padding(.horizontal, AppSpacing.paddingHorizontal)
 
                 // Each card owns its permission state. A global Connect card
@@ -326,21 +322,51 @@ private struct DailySummarySectionView: View {
     }
 }
 
-#Preview {
+#Preview("Home - recommendation available") {
     HomeView(
         homeViewModel: HomeFactory.makePreviewViewModel(),
         foodService: MockFoodService()
     )
     .background(AppColors.background)
-    .environment(\.glassEffectsMode, .subtle)
     
+}
+
+#Preview("Home - review due") {
+    HomeView(
+        homeViewModel: HomeFactory.makePreviewViewModel(
+            personalizationState: PersonalizationState(
+                pending: nil,
+                personalizationDue: true,
+                nextAvailableAt: nil
+            )
+        ),
+        foodService: MockFoodService()
+    )
+    .background(AppColors.background)
+
+}
+
+#Preview("Home - waiting for next review") {
+    HomeView(
+        homeViewModel: HomeFactory.makePreviewViewModel(
+            personalizationState: PersonalizationState(
+                pending: nil,
+                personalizationDue: false,
+                nextAvailableAt: Date().addingTimeInterval(5 * 86_400).ISO8601Format()
+            )
+        ),
+        foodService: MockFoodService()
+    )
+    .background(AppColors.background)
     
 }
 
 extension HomeFactory {
     
     @MainActor
-    static func makePreviewViewModel() -> HomeViewModel {
+    static func makePreviewViewModel(
+        personalizationState: PersonalizationState? = nil
+    ) -> HomeViewModel {
         let coordinator = AppCoordinator(container: AppDependencyContainer())
         let todayFoodVM = TodayFoodViewModel(service: MockFoodService(), coordinator: coordinator)
         todayFoodVM.setPreviewState(.loaded([
@@ -363,39 +389,45 @@ extension HomeFactory {
             source: "auto", createdAt: nil, updatedAt: nil
         ))
         
-        goalsVM.personalizationState = PersonalizationState(
-            pending: GoalRecommendation(
-                id: "rec-1", userId: "1", status: "pending",
-                previousGoals: GoalMetrics(
-                    dailyCaloriesGoal: 2200, dailyProteinGoal: 150,
-                    dailyFatGoal: 65, dailyCarbsGoal: 250, dailyWaterGoal: 3000,
-                    dailyStepsGoal: 8000, dailyActiveCaloriesGoal: 500,
-                    weeklyWorkoutsGoal: 5, weeklyWorkoutMinutesGoal: 155,
-                    nightlySleepMinMinutes: 234, nightlySleepMaxMinutes: 500
+        let resolvedPersonalizationState: PersonalizationState
+        if let personalizationState {
+            resolvedPersonalizationState = personalizationState
+        } else {
+            resolvedPersonalizationState = PersonalizationState(
+                pending: GoalRecommendation(
+                    id: "rec-1", userId: "1", status: "pending",
+                    previousGoals: GoalMetrics(
+                        dailyCaloriesGoal: 2200, dailyProteinGoal: 150,
+                        dailyFatGoal: 65, dailyCarbsGoal: 250, dailyWaterGoal: 3000,
+                        dailyStepsGoal: 8000, dailyActiveCaloriesGoal: 500,
+                        weeklyWorkoutsGoal: 5, weeklyWorkoutMinutesGoal: 155,
+                        nightlySleepMinMinutes: 234, nightlySleepMaxMinutes: 500
+                    ),
+                    recommendedGoals: GoalMetrics(
+                        dailyCaloriesGoal: 2050, dailyProteinGoal: 160,
+                        dailyFatGoal: 60, dailyCarbsGoal: 230, dailyWaterGoal: 3000,
+                        dailyStepsGoal: 9000, dailyActiveCaloriesGoal: 550,
+                        weeklyWorkoutsGoal: 6, weeklyWorkoutMinutesGoal: 180,
+                        nightlySleepMinMinutes: 240, nightlySleepMaxMinutes: 510
+                    ),
+                    analysisPeriodStart: "2026-09-03", analysisPeriodEnd: "2026-09-17",
+                    reasons: [
+                        "Your weekly calories were 10% below target",
+                        "Your average sleep is shorter than the recommended range"
+                    ],
+                    confidence: RecommendationConfidence(
+                        level: "high", dataQualityScore: 0.87, trackedDays: 14,
+                        weightLogsCount: 0, activityDays: 12, workoutCount: 4,
+                        sleepNights: 14, adherenceStepsPct: 0.72, weightTrendKgPerWeek: nil
+                    ),
+                    createdAt: "2026-09-17T08:00:00Z", expiresAt: "2026-09-24T08:00:00Z",
+                    acceptedAt: nil, dismissedAt: nil, suggestedPlan: nil
                 ),
-                recommendedGoals: GoalMetrics(
-                    dailyCaloriesGoal: 2050, dailyProteinGoal: 160,
-                    dailyFatGoal: 60, dailyCarbsGoal: 230, dailyWaterGoal: 3000,
-                    dailyStepsGoal: 9000, dailyActiveCaloriesGoal: 550,
-                    weeklyWorkoutsGoal: 6, weeklyWorkoutMinutesGoal: 180,
-                    nightlySleepMinMinutes: 240, nightlySleepMaxMinutes: 510
-                ),
-                analysisPeriodStart: "2026-09-03", analysisPeriodEnd: "2026-09-17",
-                reasons: [
-                    "Your weekly calories were 10% below target",
-                    "Your average sleep is shorter than the recommended range"
-                ],
-                confidence: RecommendationConfidence(
-                    level: "high", dataQualityScore: 0.87, trackedDays: 14,
-                    weightLogsCount: 0, activityDays: 12, workoutCount: 4,
-                    sleepNights: 14, adherenceStepsPct: 0.72, weightTrendKgPerWeek: nil
-                ),
-                createdAt: "2026-09-17T08:00:00Z", expiresAt: "2026-09-24T08:00:00Z",
-                acceptedAt: nil, dismissedAt: nil
-            ),
-            personalizationDue: false,
-            nextAvailableAt: nil
-        )
+                personalizationDue: false,
+                nextAvailableAt: nil
+            )
+        }
+        goalsVM.personalizationState = resolvedPersonalizationState
         
         let dailySummaryVM = DailySummaryState.loaded(DailySummary(
             id: "1",

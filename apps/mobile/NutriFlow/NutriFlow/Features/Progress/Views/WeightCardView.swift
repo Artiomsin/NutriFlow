@@ -4,6 +4,7 @@ import Charts
 struct WeightCardView: View {
     let points: [WeightPoint]
     let latestKg: Double?
+    let goalsProgress: GoalsProgress?
     let deltaKg: Double?
     let weeklyRateKg: Double?
     let periodLabel: String
@@ -62,6 +63,7 @@ struct WeightCardView: View {
     private var content: some View {
         if !points.isEmpty {
             summary
+            WeightGoalSummaryView(latestWeightKg: latestKg, progress: goalsProgress)
             trendRegion
         } else if isLoading {
             loadingPlaceholder

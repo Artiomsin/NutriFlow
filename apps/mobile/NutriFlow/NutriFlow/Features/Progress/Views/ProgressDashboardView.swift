@@ -4,6 +4,7 @@ struct ProgressDashboardView: View {
     @Bindable var analyticsVM: AnalyticsViewModel
     @Bindable var chartVM: ProgressChartViewModel
     @Bindable var goalsVM: GoalsViewModel
+    @Bindable var goalsProgressVM: GoalsProgressViewModel
     @Bindable var periodState: PeriodState
     var tabBarState: TabBarState = TabBarState()
 
@@ -18,6 +19,7 @@ struct ProgressDashboardView: View {
     @State private var progressRefreshTask: Task<Void, Never>?
     @State private var showWeightEntry = false
     @State private var weightInput = ""
+    @State private var weightEntryDate = Date()
     @State private var weightEntryError: AppError?
     @State private var isRecordingWeight = false
     @State private var showWeightHistory = false
@@ -60,6 +62,13 @@ struct ProgressDashboardView: View {
                         .id("period-weight-card")
                         .transaction { $0.animation = nil }
                 }
+                GoalsProgressCard(viewModel: goalsProgressVM) { days, metrics in
+                    guard await goalsVM.applyProgressAdjustment(days: days, metrics: metrics) else {
+                        return false
+                    }
+                    await goalsProgressVM.load(days: days, forceRefresh: true)
+                    return true
+                }
                 analyticsContent
                 chartsContent
                 Spacer(minLength: 100)
@@ -78,7 +87,8 @@ struct ProgressDashboardView: View {
                 endingOn: periodState.toDate,
                 forceRefresh: true
             )
-            (_, _, _, _, _) = await (analytics, charts, goals, weight, periodGoals)
+            async let goalProgress: () = goalsProgressVM.load(forceRefresh: true)
+            (_, _, _, _, _, _) = await (analytics, charts, goals, weight, periodGoals, goalProgress)
         }
         .onAppear {
             loadInitialIfNeeded()
@@ -114,9 +124,12 @@ struct ProgressDashboardView: View {
         .sheet(isPresented: $showWeightEntry) {
             WeightEntrySheet(
                 weightInput: $weightInput,
+                entryDate: $weightEntryDate,
                 error: $weightEntryError,
                 isSaving: isRecordingWeight,
                 latestWeightKg: chartVM.weightLatestKg,
+                existingEntry: weightEntryForSelectedDate,
+                comparisonWeightKg: comparisonWeightForSelectedDate,
                 preferredUnits: prefsStore.preferredUnits,
                 onSave: recordWeight
             )
@@ -168,7 +181,8 @@ struct ProgressDashboardView: View {
             )
             async let currentGoals: () = goalsVM.loadGoals(forceRefresh: needsGoalsReload)
             async let periodGoals: () = goalsVM.loadPeriodGoals(endingOn: periodState.toDate)
-            (_, _, _, _) = await (analytics, charts, currentGoals, periodGoals)
+            async let goalProgress: () = goalsProgressVM.load(forceRefresh: needsGoalsReload)
+            (_, _, _, _, _) = await (analytics, charts, currentGoals, periodGoals, goalProgress)
 
             guard !Task.isCancelled,
                   chartVM.showDaySheet,
@@ -199,7 +213,8 @@ struct ProgressDashboardView: View {
             async let charts: () = chartVM.loadChartData()
             async let goals: () = goalsVM.loadGoals()
             async let weight: () = chartVM.loadWeightSummary()
-            (_, _, _, _) = await (analytics, charts, goals, weight)
+            async let goalProgress: () = goalsProgressVM.load()
+            (_, _, _, _, _) = await (analytics, charts, goals, weight, goalProgress)
             handledFullReloadRevision = fullReloadRevision
             handledGoalsRevision = progressRefreshState.goalsRevision
 
@@ -274,6 +289,7 @@ struct ProgressDashboardView: View {
     private var todayWeightCard: some View {
         TodayWeightCardView(
             latestKg: chartVM.weightLatestKg,
+            goalsProgress: goalsProgressVM.progress,
             isLoading: chartVM.isWeightLoading,
             error: chartVM.weightError,
             onRetry: { Task { await chartVM.loadWeightSummary() } },
@@ -286,6 +302,7 @@ struct ProgressDashboardView: View {
         WeightCardView(
             points: chartVM.weightPoints,
             latestKg: chartVM.weightLatestKg,
+            goalsProgress: goalsProgressVM.progress,
             deltaKg: chartVM.weightDeltaKg,
             weeklyRateKg: chartVM.weightWeeklyRateKg,
             periodLabel: chartVM.weightPeriodLabel,
@@ -300,8 +317,10 @@ struct ProgressDashboardView: View {
 
     private func presentWeightEntry() {
         weightInput = ""
+        weightEntryDate = Date()
         weightEntryError = nil
         showWeightEntry = true
+        Task { await chartVM.loadWeightHistory() }
     }
 
     private func presentWeightHistory() {
@@ -324,20 +343,49 @@ struct ProgressDashboardView: View {
             return
         }
 
+        let calendar = AppDate.calendar
+        guard weightEntryDate <= calendar.startOfDay(for: .now) else {
+            weightEntryError = .validation(message: "Choose today or a past date.")
+            return
+        }
+
+        let entryDate = AppDate.dateOnlyFormatter().string(from: weightEntryDate)
+
         isRecordingWeight = true
         weightEntryError = nil
         Task {
             defer { isRecordingWeight = false }
             do {
-                try await chartVM.recordCurrentWeight(weightKg)
-                async let analytics: () = analyticsVM.refreshData()
-                async let goals: () = goalsVM.loadGoals()
-                (_, _) = await (analytics, goals)
+                let updatesCurrentWeight = try await chartVM.recordWeight(weightKg, on: entryDate)
+                async let goalProgress: () = goalsProgressVM.load(forceRefresh: true)
+                if updatesCurrentWeight {
+                    async let goals: () = goalsVM.loadGoals(forceRefresh: true)
+                    (_, _) = await (goals, goalProgress)
+                } else {
+                    await goalProgress
+                }
                 showWeightEntry = false
             } catch {
                 weightEntryError = ErrorMapper.map(error)
             }
         }
+    }
+
+    private var selectedWeightEntryDateString: String {
+        AppDate.dateOnlyFormatter().string(from: weightEntryDate)
+    }
+
+    private var weightEntryForSelectedDate: WeightLog? {
+        chartVM.weightEntries.first {
+            String($0.entryDate.prefix(10)) == selectedWeightEntryDateString
+        }
+    }
+
+    private var comparisonWeightForSelectedDate: Double? {
+        chartVM.weightEntries
+            .filter { String($0.entryDate.prefix(10)) < selectedWeightEntryDateString }
+            .max { String($0.entryDate.prefix(10)) < String($1.entryDate.prefix(10)) }?
+            .weightKg
     }
 
     private func weightRecordRow(_ entry: WeightLog) -> some View {
@@ -467,7 +515,8 @@ struct ProgressDashboardView: View {
                 try await chartVM.deleteWeightEntry(date: entry.entryDate)
                 async let analytics: () = analyticsVM.refreshData()
                 async let goals: () = goalsVM.loadGoals()
-                (_, _) = await (analytics, goals)
+                async let goalProgress: () = goalsProgressVM.load(forceRefresh: true)
+                (_, _, _) = await (analytics, goals, goalProgress)
             } catch {
                 chartVM.weightHistoryError = ErrorMapper.map(error)
             }
@@ -659,10 +708,13 @@ struct ProgressDashboardView: View {
 private struct WeightEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var weightInput: String
+    @Binding var entryDate: Date
     @Binding var error: AppError?
 
     let isSaving: Bool
     let latestWeightKg: Double?
+    let existingEntry: WeightLog?
+    let comparisonWeightKg: Double?
     let preferredUnits: PreferredUnits
     let onSave: () -> Void
 
@@ -678,6 +730,32 @@ private struct WeightEntrySheet: View {
         return "\(value) \(unit)"
     }
 
+    private var selectedDateText: String {
+        AppDate.displayFormatter("d MMM").string(from: entryDate)
+    }
+
+    private var isToday: Bool {
+        AppDate.calendar.isDateInToday(entryDate)
+    }
+
+    private var buttonTitle: String {
+        if isSaving { return "Saving…" }
+        if existingEntry != nil { return "Update weight" }
+        return "Save weight"
+    }
+
+    private var unusualChangeMessage: String? {
+        guard let displayWeight = UnitConversion.parseDecimal(weightInput),
+              let comparisonWeightKg else {
+            return nil
+        }
+        let weightKg = UnitConversion.bodyWeightToKg(displayWeight, preferred: preferredUnits)
+        let difference = abs(weightKg - comparisonWeightKg)
+        guard difference >= 3 else { return nil }
+        let text = UnitConversion.formatBodyWeight(kg: difference, preferred: preferredUnits)
+        return "A change of \(text) \(unit) since the previous record looks unusual. Please check the value."
+    }
+
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 20) {
@@ -685,14 +763,16 @@ private struct WeightEntrySheet: View {
                     Label("Record weight", systemImage: "scalemass.fill")
                         .font(.title3.weight(.bold))
                         .foregroundColor(AppColors.textPrimary)
-                    Text("This updates today’s point. Automatic goals will use the new current weight.")
+                    Text(isToday
+                         ? "Today’s record updates your current weight. Automatic goals may be recalculated."
+                         : "A past record updates charts and your trend only. It does not change your current weight or goals.")
                         .font(.footnote)
                         .foregroundColor(AppColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("TODAY’S WEIGHT")
+                    Text("WEIGHT")
                         .font(.caption2.weight(.semibold))
                         .foregroundColor(AppColors.textTertiary)
 
@@ -716,10 +796,45 @@ private struct WeightEntrySheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: AppRadius.medium))
                 }
 
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("DATE")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundColor(AppColors.textTertiary)
+
+                    DatePicker(
+                        "Weight entry date",
+                        selection: $entryDate,
+                        in: ...Date(),
+                        displayedComponents: .date
+                    )
+                    .datePickerStyle(.compact)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .background(AppColors.surfaceSecondary)
+                    .clipShape(RoundedRectangle(cornerRadius: AppRadius.medium))
+                    .accessibilityLabel("Date of weight entry")
+                }
+
+                if existingEntry != nil {
+                    Label("A record already exists for \(selectedDateText). Saving replaces it.", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 if let lastWeightText {
                     Label("Last recorded: \(lastWeightText)", systemImage: "clock.arrow.circlepath")
                         .font(.footnote)
                         .foregroundColor(AppColors.textSecondary)
+                }
+
+                if let unusualChangeMessage {
+                    Label(unusualChangeMessage, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.warning)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let error {
@@ -735,7 +850,7 @@ private struct WeightEntrySheet: View {
                         } else {
                             Image(systemName: "checkmark")
                         }
-                        Text(isSaving ? "Saving…" : "Save today’s weight")
+                        Text(buttonTitle)
                     }
                     .font(.headline)
                     .foregroundColor(AppColors.accentOnPrimary)
@@ -776,6 +891,7 @@ private struct ProgressPreviewContent: View {
                 analyticsVM: data.analytics,
                 chartVM: data.chart,
                 goalsVM: data.goals,
+                goalsProgressVM: data.goalsProgress,
                 periodState: data.period,
                 progressRefreshState: ProgressRefreshState(),
                 isActive: true
@@ -783,7 +899,7 @@ private struct ProgressPreviewContent: View {
             .background(AppColors.background)
     }
 
-    private func makePreviewData() -> (analytics: AnalyticsViewModel, chart: ProgressChartViewModel, goals: GoalsViewModel, period: PeriodState) {
+    private func makePreviewData() -> (analytics: AnalyticsViewModel, chart: ProgressChartViewModel, goals: GoalsViewModel, goalsProgress: GoalsProgressViewModel, period: PeriodState) {
         let periodState = PeriodState()
         periodState.type = .week
         let coordinator = AppCoordinator(container: AppDependencyContainer())
@@ -807,6 +923,10 @@ private struct ProgressPreviewContent: View {
             coordinator: coordinator,
             service: MockGoalsService()
         )
+        let goalsProgressVM = GoalsProgressViewModel(
+            coordinator: coordinator,
+            service: MockGoalsService()
+        )
 
         goalsVM.state = .loaded(UserGoals(
             id: "mock",
@@ -827,7 +947,7 @@ weeklyWorkoutsGoal: 5,
             updatedAt: nil
         ))
 
-        return (analyticsVM, chartVM, goalsVM, periodState)
+        return (analyticsVM, chartVM, goalsVM, goalsProgressVM, periodState)
     }
 }
 

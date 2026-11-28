@@ -16,6 +16,7 @@ struct MainTabView: View {
     @State private var analyticsVM: AnalyticsViewModel
     @State private var chartVM: ProgressChartViewModel
     @State private var progressGoalsVM: GoalsViewModel
+    @State private var goalsProgressVM: GoalsProgressViewModel
     @State private var profileVM: ProfileViewModel
 
     init(container: AppDependency, coordinator: AppCoordinator) {
@@ -46,6 +47,7 @@ struct MainTabView: View {
         self._analyticsVM = State(initialValue: progress.0)
         self._chartVM = State(initialValue: progress.1)
         self._progressGoalsVM = State(initialValue: progress.2)
+        self._goalsProgressVM = State(initialValue: progress.3)
 
         self._profileVM = State(
             initialValue: SettingsFactory.makeProfileViewModel(
@@ -69,6 +71,7 @@ struct MainTabView: View {
                 analyticsVM: analyticsVM,
                 chartVM: chartVM,
                 goalsVM: progressGoalsVM,
+                goalsProgressVM: goalsProgressVM,
                 periodState: periodState,
                 tabBarState: tabBarState,
                 progressRefreshState: progressRefreshState,

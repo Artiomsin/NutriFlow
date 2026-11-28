@@ -637,18 +637,32 @@ final class ProgressChartViewModel {
         }
     }
 
-    func recordCurrentWeight(_ weightKg: Double) async throws {
-        guard let profileService else { return }
+    /// Records or replaces the manual entry for `date`. Only a record for today
+    /// changes the profile's current weight and may require a goal recalculation.
+    @discardableResult
+    func recordWeight(_ weightKg: Double, on date: String) async throws -> Bool {
+        guard let profileService else { return false }
         do {
-            _ = try await profileService.recordWeight(weightKg: weightKg)
-            await weightReminderScheduler?.rescheduleAfterWeightUpdate()
-            fallbackProfileWeightKg = weightKg
-            didLoadFallbackProfileWeight = true
-            await cacheService?.remove("profile")
-            await cacheService?.remove("goals")
+            _ = try await profileService.recordWeight(weightKg: weightKg, date: date)
+            let isToday = date == AppDate.dateOnlyFormatter().string(from: .now)
+
+            if isToday {
+                await weightReminderScheduler?.rescheduleAfterWeightUpdate()
+                fallbackProfileWeightKg = weightKg
+                didLoadFallbackProfileWeight = true
+                await cacheService?.remove("profile")
+                await cacheService?.remove("goals")
+            }
             await invalidateWeightLogsCache()
-            await loadWeightSummary()
-            progressRefreshState?.invalidateGoalsRequiringManualDecision()
+            await loadWeightSummary(forceRefresh: true)
+            await loadWeightHistory()
+
+            if isToday {
+                progressRefreshState?.invalidateGoalsRequiringManualDecision()
+            } else {
+                progressRefreshState?.invalidateGoals()
+            }
+            return isToday
         } catch {
             routeAuth(ErrorMapper.map(error))
             throw error
