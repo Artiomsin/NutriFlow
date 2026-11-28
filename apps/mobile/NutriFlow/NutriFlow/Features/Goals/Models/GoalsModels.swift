@@ -548,10 +548,43 @@ struct GoalsProgressMetrics: Codable, Sendable {
     let proteinTarget: Double?
 }
 
+/// Why the backend picked the suggested metrics. Kept optional so older
+/// responses without this field still decode.
+struct GoalProgressAdjustmentBasis: Codable, Sendable {
+    let previousWeeklyRateKg: Double?
+    let newWeeklyRateKg: Double?
+    let dailyDeltaKcal: Double?
+    let paceSource: String?
+    let warnings: [String]?
+}
+
+/// The plan proposal that belongs to the suggested adjustment, including the
+/// recalculated target date.
+struct GoalProgressAdjustmentPlan: Codable, Sendable {
+    let weeklyRateKg: Double?
+    let targetDate: String?
+}
+
 struct GoalProgressAdjustment: Codable, Sendable {
     let metrics: GoalMetrics
     let diff: [GoalMetricChange]
     let note: String?
+    let basis: GoalProgressAdjustmentBasis?
+    let suggestedPlan: GoalProgressAdjustmentPlan?
+
+    init(
+        metrics: GoalMetrics,
+        diff: [GoalMetricChange],
+        note: String?,
+        basis: GoalProgressAdjustmentBasis? = nil,
+        suggestedPlan: GoalProgressAdjustmentPlan? = nil
+    ) {
+        self.metrics = metrics
+        self.diff = diff
+        self.note = note
+        self.basis = basis
+        self.suggestedPlan = suggestedPlan
+    }
 }
 
 struct GoalsProgressRecommendation: Codable, Sendable {
@@ -559,6 +592,38 @@ struct GoalsProgressRecommendation: Codable, Sendable {
     let text: String?
     let nothingToChange: Bool?
     let suggestedAdjustment: GoalProgressAdjustment?
+}
+
+/// Server-side conclusion about reaching the weight goal using the trend,
+/// rather than a single (potentially noisy) weigh-in.
+struct GoalsProgressAchievement: Codable, Sendable {
+    let achieved: Bool
+    let status: String
+    let message: String
+    let trendWeightKg: Double?
+    let targetWeightKg: Double?
+    let targetWeightMinKg: Double?
+    let targetWeightMaxKg: Double?
+    let remainingKg: Double?
+    let inRange: Bool?
+    let stableInRange: Bool?
+}
+
+/// Distance from the server-calculated trend to the active target or
+/// maintenance range. Values remain signed where the API defines a direction.
+struct GoalsProgressToTarget: Codable, Sendable {
+    let mode: String?
+    let targetWeightKg: Double?
+    let targetWeightMinKg: Double?
+    let targetWeightMaxKg: Double?
+    let currentTrendWeightKg: Double?
+    let remainingKg: Double?
+    let deltaKg: Double?
+    let distanceToRangeKg: Double?
+    let inRange: Bool?
+    let belowRange: Bool?
+    let aboveRange: Bool?
+    let toleranceKg: Double?
 }
 
 struct GoalsProgressGoal: Codable, Sendable {
@@ -578,6 +643,8 @@ struct GoalsProgress: Codable, Sendable {
     let confidence: String?
     let metrics: GoalsProgressMetrics?
     let recommendation: GoalsProgressRecommendation?
+    let achievement: GoalsProgressAchievement?
+    let progressToTarget: GoalsProgressToTarget?
     let estimatedCompletion: GoalEstimatedCompletion?
     let appliedGoals: GoalMetrics?
     let goal: GoalsProgressGoal?
