@@ -744,7 +744,7 @@ final class MockWorkoutService: WorkoutServiceProtocol {
         }
         
         let cal = Calendar.current
-        var workouts: [WorkoutSyncEntry] = []
+        var workouts: [WorkoutHistoryEntry] = []
         let templates: [(type: String, hour: Int, minute: Int, minutes: Int, kcal: Double, meters: Double?)] = [
             ("Running", 8, 30, 45, 340, 5200),
             ("Strength Training", 18, 0, 30, 240, nil),
@@ -755,7 +755,7 @@ final class MockWorkoutService: WorkoutServiceProtocol {
             comps.hour = template.hour
             comps.minute = template.minute
             guard let start = cal.date(from: comps) else { continue }
-            workouts.append(WorkoutSyncEntry(
+            workouts.append(WorkoutHistoryEntry(
                 healthKitWorkoutId: UUID().uuidString,
                 type: template.type,
                 startDate: WorkoutMapper.isoString(from: start),
@@ -808,7 +808,6 @@ final class MockSleepService: SleepServiceProtocol {
             nights.append(SleepSyncEntry(
                 startDate: SleepMapper.isoString(from: sleepStart),
                 endDate: SleepMapper.isoString(from: sleepStart.addingTimeInterval(inRange ? 8 * 3600 : 5 * 3600)),
-                localDate: SleepMapper.localDayString(from: day),
                 timeInBedSeconds: inRange ? 8 * 3600 : 5 * 3600,
                 asleepSeconds: inRange ? 7 * 3600 : 3 * 3600,
                 awakeSeconds: inRange ? 1 * 3600 : 2 * 3600,

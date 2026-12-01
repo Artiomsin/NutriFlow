@@ -3,7 +3,8 @@ import Foundation
 struct SleepSyncEntry: Codable, Sendable {
     let startDate: String
     let endDate: String
-    let localDate: String
+    // localDate больше не отправляется на бэкенд: сервер считает календарный
+    // день сам по user_profiles.time_zone (источник истины).
     let timeInBedSeconds: Double?
     let asleepSeconds: Double?
     let awakeSeconds: Double?
