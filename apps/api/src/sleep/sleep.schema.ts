@@ -8,7 +8,6 @@ export const syncSleepEntrySchema = z
   .object({
     startDate: isoDateTimeSchema,
     endDate: isoDateTimeSchema,
-    localDate: calendarDateSchema,
     timeInBedSeconds: z.number().min(0).max(86_400).nullable().optional(),
     asleepSeconds: z.number().min(0).max(86_400).nullable().optional(),
     awakeSeconds: z.number().min(0).max(86_400).nullable().optional(),

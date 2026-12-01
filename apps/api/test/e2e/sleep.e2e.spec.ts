@@ -79,6 +79,28 @@ describe('sleep routes', () => {
   it('syncs sleep and returns history', async () => {
     const token = await register();
 
+
+    await http()
+        .post('/api/profiles')
+        .set(auth(token))
+        .send({
+          weight: 80,
+          height: 180,
+          age: 30,
+          gender: 'male',
+          goal: 'maintain',
+          activityLevel: 'medium',
+          timeZone: 'UTC',
+        })
+        .expect(201);
+
+      // Устанавливаем часовой пояс Europe/Moscow
+      await http()
+        .put('/api/profiles/me/time-zone')
+        .set(auth(token))
+        .send({ timeZone: 'Europe/Moscow' })
+        .expect(200);
+
     const sync = await http()
       .post('/api/sleep/sync')
       .set(auth(token))

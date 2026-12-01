@@ -299,41 +299,40 @@ describe('GoalsService.findByUserId by date', () => {
     expect(current.endedAt).toBeNull();
   });
 
-  it('resolves day boundaries in the requested time zone', async () => {
-    const user = await createUser(tx);
-    const first = await service.update(user.id, { dailyCaloriesGoal: 2000 });
-    const second = await service.update(user.id, { dailyCaloriesGoal: 2500 });
+  it('resolves day boundaries in the profile time zone', async () => {
+    const utcUser = await createUser(tx, { timeZone: 'UTC' });
+    const moscowUser = await createUser(tx, { timeZone: 'Europe/Moscow' });
 
-    // Goal changed at 01:00 on Jan 12 in Moscow (UTC+3) == Jan 11 22:00 UTC.
-    await tx
-      .update(userGoals)
-      .set({
-        startedAt: new Date('2026-01-01T00:00:00.000Z'),
-        endedAt: new Date('2026-01-11T22:00:00.000Z'),
-      })
-      .where(eq(userGoals.id, first!.id));
+    for (const userId of [utcUser.id, moscowUser.id]) {
+      const first = await service.update(userId, { dailyCaloriesGoal: 2000 });
+      const second = await service.update(userId, { dailyCaloriesGoal: 2500 });
 
-    await tx
-      .update(userGoals)
-      .set({ startedAt: new Date('2026-01-11T22:00:00.000Z') })
-      .where(eq(userGoals.id, second!.id));
+      // Goal changed at 01:00 on Jan 12 in Moscow (UTC+3) == Jan 11 22:00 UTC.
+      await tx
+        .update(userGoals)
+        .set({
+          startedAt: new Date('2026-01-01T00:00:00.000Z'),
+          endedAt: new Date('2026-01-11T22:00:00.000Z'),
+        })
+        .where(eq(userGoals.id, first!.id));
+
+      await tx
+        .update(userGoals)
+        .set({ startedAt: new Date('2026-01-11T22:00:00.000Z') })
+        .where(eq(userGoals.id, second!.id));
+    }
 
     // UTC sees the change on Jan 11, so the new version is selected.
-    const utcDay = await service.findByUserId(user.id, '2026-01-11', 'UTC');
+    const utcDay = await service.findByUserId(utcUser.id, '2026-01-11');
     expect(utcDay.dailyCaloriesGoal).toBe(2500);
 
     // Moscow still treats it as Jan 11, so the old version is selected.
-    const moscowDay = await service.findByUserId(
-      user.id,
-      '2026-01-11',
-      'Europe/Moscow',
-    );
+    const moscowDay = await service.findByUserId(moscowUser.id, '2026-01-11');
     expect(moscowDay.dailyCaloriesGoal).toBe(2000);
 
     const moscowNextDay = await service.findByUserId(
-      user.id,
+      moscowUser.id,
       '2026-01-12',
-      'Europe/Moscow',
     );
     expect(moscowNextDay.dailyCaloriesGoal).toBe(2500);
   });
@@ -469,30 +468,32 @@ describe('GoalsService.getHistory', () => {
   });
 
   it('resolves the versions in effect during a day in the profile time zone', async () => {
-    const user = await createUser(tx);
+    const utcUser = await createUser(tx, { timeZone: 'UTC' });
+    const tokyoUser = await createUser(tx, { timeZone: 'Asia/Tokyo' });
 
-    await tx.insert(userGoals).values([
-      {
-        userId: user.id,
-        dailyCaloriesGoal: 2000,
-        source: 'user',
-        changeReason: 'user_edit',
-        startedAt: new Date('2026-11-09T00:00:00Z'),
-        endedAt: new Date('2026-11-10T16:00:00Z'),
-      },
-      {
-        userId: user.id,
-        dailyCaloriesGoal: 2400,
-        source: 'user',
-        changeReason: 'user_edit',
-        startedAt: new Date('2026-11-10T16:00:00Z'),
-        endedAt: null,
-      },
-    ]);
+    for (const userId of [utcUser.id, tokyoUser.id]) {
+      await tx.insert(userGoals).values([
+        {
+          userId,
+          dailyCaloriesGoal: 2000,
+          source: 'user',
+          changeReason: 'user_edit',
+          startedAt: new Date('2026-11-09T00:00:00Z'),
+          endedAt: new Date('2026-11-10T16:00:00Z'),
+        },
+        {
+          userId,
+          dailyCaloriesGoal: 2400,
+          source: 'user',
+          changeReason: 'user_edit',
+          startedAt: new Date('2026-11-10T16:00:00Z'),
+          endedAt: null,
+        },
+      ]);
+    }
 
-    const utc = await service.getHistory(user.id, {
+    const utc = await service.getHistory(utcUser.id, {
       date: '2026-11-10',
-      tz: 'UTC',
       limit: 20,
     });
     expect(utc.items.map((item) => item.goal.dailyCaloriesGoal)).toEqual([
@@ -500,9 +501,8 @@ describe('GoalsService.getHistory', () => {
     ]);
 
     // Tokyo's November 10th ends at 15:00 UTC, before the new version starts.
-    const tokyo = await service.getHistory(user.id, {
+    const tokyo = await service.getHistory(tokyoUser.id, {
       date: '2026-11-10',
-      tz: 'Asia/Tokyo',
       limit: 20,
     });
     expect(tokyo.items.map((item) => item.goal.dailyCaloriesGoal)).toEqual([

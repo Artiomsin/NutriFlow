@@ -16,7 +16,11 @@ import type {
 } from '../db/schema/userGoals';
 import { userProfiles } from '../db/schema/userProfiles';
 import { and, desc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
-import { formatDateInTimeZone, zonedDayRange } from '../common/time/user-date';
+import {
+  formatDateInTimeZone,
+  profileTimeZone,
+  zonedDayRange,
+} from '../common/time/user-date';
 import { validateGoalPlanFields } from './goal-plan-validation';
 import type {
   GoalsHistoryQueryDto,
@@ -76,9 +80,9 @@ export class GoalsService {
    * Without date, returns the active goal state (enriched).
    * With date, returns the goal version effective during that calendar day.
    */
-  async findByUserId(userId: string, date?: string, tz?: string) {
+  async findByUserId(userId: string, date?: string) {
     if (date !== undefined) {
-      return this.findVersionForDate(userId, date, tz);
+      return this.findVersionForDate(userId, date);
     }
     return this.getCurrentState(userId);
   }
@@ -91,8 +95,8 @@ export class GoalsService {
     return this.toGoalState(existing);
   }
 
-  private async findVersionForDate(userId: string, date: string, tz?: string) {
-    const { start, end } = this.getDayRange(date, tz);
+  private async findVersionForDate(userId: string, date: string) {
+    const { start, end } = await this.getDayRange(date, userId);
     const [goals] = await this.db
       .select()
       .from(userGoals)
@@ -118,7 +122,7 @@ export class GoalsService {
     query: GoalsHistoryQueryDto,
   ): Promise<GoalHistoryPage> {
     if (query.date !== undefined) {
-      return this.getHistoryForDay(userId, query.date, query.tz);
+      return this.getHistoryForDay(userId, query.date);
     }
     return this.getHistoryPage(userId, query.limit, query.cursor);
   }
@@ -126,9 +130,8 @@ export class GoalsService {
   private async getHistoryForDay(
     userId: string,
     date: string,
-    tz?: string,
   ): Promise<GoalHistoryPage> {
-    const { start, end } = this.getDayRange(date, tz);
+    const { start, end } = await this.getDayRange(date, userId);
 
     const rows = await this.db
       .select()
@@ -1441,7 +1444,7 @@ export class GoalsService {
     );
   }
 
-  private getDayRange(date: string, tz?: string) {
+  private async getDayRange(date: string, userId: string) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       throw new BadRequestException('Invalid date. Expected YYYY-MM-DD.');
     }
@@ -1455,17 +1458,6 @@ export class GoalsService {
       throw new BadRequestException('Invalid calendar date.');
     }
 
-    return zonedDayRange(date, this.resolveTimeZone(tz));
-  }
-
-  private resolveTimeZone(tz?: string): string {
-    if (!tz) return 'UTC';
-
-    try {
-      new Intl.DateTimeFormat(undefined, { timeZone: tz });
-      return tz;
-    } catch {
-      return 'UTC';
-    }
+    return zonedDayRange(date, await profileTimeZone(userId, this.db));
   }
 }

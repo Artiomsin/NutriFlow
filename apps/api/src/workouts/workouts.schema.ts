@@ -10,7 +10,6 @@ export const syncWorkoutSchema = z
     type: z.string().min(1).max(50),
     startDate: isoDateTimeSchema,
     endDate: isoDateTimeSchema,
-    localDate: calendarDateSchema,
     durationSeconds: z.number().min(0).max(86_400),
     caloriesBurned: z.number().min(0).optional(),
     distanceMeters: z.number().min(0).optional(),
