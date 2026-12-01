@@ -212,9 +212,10 @@ struct ProgressDashboardView: View {
             async let analytics: () = analyticsVM.loadAnalytics()
             async let charts: () = chartVM.loadChartData()
             async let goals: () = goalsVM.loadGoals()
+            async let periodGoals: () = goalsVM.loadPeriodGoals(endingOn: periodState.toDate)
             async let weight: () = chartVM.loadWeightSummary()
             async let goalProgress: () = goalsProgressVM.load()
-            (_, _, _, _, _) = await (analytics, charts, goals, weight, goalProgress)
+            (_, _, _, _, _, _) = await (analytics, charts, goals, periodGoals, weight, goalProgress)
             handledFullReloadRevision = fullReloadRevision
             handledGoalsRevision = progressRefreshState.goalsRevision
 
@@ -640,27 +641,47 @@ struct ProgressDashboardView: View {
         var id: String { "\(source)-\(title)-\(icon)" }
     }
 
-    @ViewBuilder
-    private func ringsGrid(analytics: AnalyticsResponse) -> some View {
-        let fitnessRows = goalsVM.fitnessGoalRows(
-            avgSteps: Double(analytics.avgSteps ?? 0),
-            avgActiveCalories: Double(analytics.avgActiveCalories ?? 0),
-            sleepNightsInRange: analytics.sleepNightsInRange ?? 0,
-            sleepTotalNights: analytics.sleepTotalNights ?? 0,
-            workoutsDone: analytics.workoutsDone ?? 0,
-            workoutMinutes: analytics.workoutMinutes ?? 0,
-            daysCount: chartVM.periodDays
-        ).filter(\.show)
+    private func ringItems(analytics: AnalyticsResponse) -> [RingItem] {
+        func nutritionItem(
+            icon: String,
+            color: Color,
+            title: String,
+            pct: Int?,
+            hasData: Bool
+        ) -> RingItem? {
+            guard hasData, let pct else { return nil }
+            return RingItem(
+                icon: icon,
+                color: color,
+                title: title,
+                pct: pct,
+                source: "nutrition"
+            )
+        }
+
+        // A stale period goal must never be paired with a new period's facts.
+        let fitnessRows = goalsVM.isPeriodGoalsCurrent(for: periodState.toDate)
+            ? goalsVM.fitnessGoalRows(
+                avgSteps: Double(analytics.avgSteps ?? 0),
+                avgActiveCalories: Double(analytics.avgActiveCalories ?? 0),
+                hasActivityData: analytics.hasAnyActivityData,
+                sleepNightsInRange: analytics.sleepNightsInRange ?? 0,
+                sleepTotalNights: analytics.sleepTotalNights ?? 0,
+                workoutsDone: analytics.workoutsDone ?? 0,
+                workoutMinutes: analytics.workoutMinutes ?? 0,
+                daysCount: chartVM.periodDays
+            ).filter(\.show)
+            : []
 
         let nutrition: [RingItem] = [
-            RingItem(icon: "flame.fill", color: .orange, title: "Calories", pct: analytics.goalCaloriesPct ?? 0, source: "nutrition"),
-            RingItem(icon: "bolt.fill", color: .indigo, title: "Protein", pct: analytics.goalProteinPct ?? 0, source: "nutrition"),
-            RingItem(icon: "drop.degreesign.fill", color: .green, title: "Fat", pct: analytics.goalFatPct ?? 0, source: "nutrition"),
-            RingItem(icon: "leaf.arrow.circlepath", color: .purple, title: "Carbs", pct: analytics.goalCarbsPct ?? 0, source: "nutrition"),
-            RingItem(icon: "drop.fill", color: .cyan, title: "Water", pct: analytics.goalWaterPct ?? 0, source: "nutrition")
-        ]
+            nutritionItem(icon: "flame.fill", color: .orange, title: "Calories", pct: analytics.goalCaloriesPct, hasData: analytics.hasFoodData),
+            nutritionItem(icon: "bolt.fill", color: .indigo, title: "Protein", pct: analytics.goalProteinPct, hasData: analytics.hasFoodData),
+            nutritionItem(icon: "drop.degreesign.fill", color: .green, title: "Fat", pct: analytics.goalFatPct, hasData: analytics.hasFoodData),
+            nutritionItem(icon: "leaf.arrow.circlepath", color: .purple, title: "Carbs", pct: analytics.goalCarbsPct, hasData: analytics.hasFoodData),
+            nutritionItem(icon: "drop.fill", color: .cyan, title: "Water", pct: analytics.goalWaterPct, hasData: analytics.hasWaterData)
+        ].compactMap { $0 }
 
-        let items = fitnessRows.map { row in
+        return fitnessRows.map { row in
             RingItem(
                 icon: row.kind.icon,
                 color: row.kind.color,
@@ -669,6 +690,11 @@ struct ProgressDashboardView: View {
                 source: "fitness"
             )
         } + nutrition
+    }
+
+    @ViewBuilder
+    private func ringsGrid(analytics: AnalyticsResponse) -> some View {
+        let items = ringItems(analytics: analytics)
 
         LazyVGrid(
             columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5),

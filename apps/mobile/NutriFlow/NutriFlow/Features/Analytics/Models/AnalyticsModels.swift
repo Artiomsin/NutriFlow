@@ -43,6 +43,11 @@ struct AnalyticsResponse: Codable, Sendable {
     let daysTracked: Int
     let totalDays: Int
 
+    // Optional so previously cached responses still decode.
+    var foodDaysTracked: Int? = nil
+    var waterDaysTracked: Int? = nil
+    var activityDaysTracked: Int? = nil
+
     let streak: Int
     let streakStart: String?
     let trend: TrendType
@@ -63,4 +68,34 @@ struct AnalyticsDay: Codable, Sendable {
     let fatPct: Int?
     let carbsPct: Int?
     let waterPct: Int?
+}
+
+extension AnalyticsResponse {
+    // Fallbacks keep old cached payloads (without the new flags) working.
+    var hasFoodData: Bool {
+        if let foodDaysTracked { return foodDaysTracked > 0 }
+        return daily.contains {
+            $0.calories > 0 || $0.protein > 0 || $0.fat > 0 || $0.carbs > 0
+        }
+    }
+
+    var hasWaterData: Bool {
+        if let waterDaysTracked { return waterDaysTracked > 0 }
+        return daily.contains { $0.water > 0 }
+    }
+
+    var hasStepsData: Bool {
+        if let activityDaysTracked { return activityDaysTracked > 0 }
+        return (avgSteps ?? 0) > 0
+    }
+
+    var hasActiveCaloriesData: Bool {
+        if let activityDaysTracked { return activityDaysTracked > 0 }
+        return (avgActiveCalories ?? 0) > 0
+    }
+
+    var hasAnyActivityData: Bool {
+        if let activityDaysTracked { return activityDaysTracked > 0 }
+        return (avgSteps ?? 0) > 0 || (avgActiveCalories ?? 0) > 0
+    }
 }
