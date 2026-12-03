@@ -18,6 +18,11 @@ struct EditFoodView: View {
     }
 
     @FocusState private var focusedField: Field?
+
+    private var focusableFields: [Field] {
+        [.name, .calories, .protein, .fat, .carbs, .grams]
+    }
+
     @State private var prefsStore = PreferencesStore.shared
 
     var body: some View {
@@ -60,8 +65,7 @@ struct EditFoodView: View {
 
                     saveButton()
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { dismissKeyboard() }
+                .dismissKeyboardOnTap(focus: $focusedField)
                 .padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -71,7 +75,7 @@ struct EditFoodView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { focusedField = nil; dismiss() }
                         .foregroundColor(AppColors.accent)
                 }
             }
@@ -92,6 +96,7 @@ struct EditFoodView: View {
                 viewModel.clearFieldError("calories")
             }
             .onChange(of: prefsStore.preferredUnits) { old, new in viewModel.convertUnits(from: old, to: new) }
+            .onDisappear { focusedField = nil }
         }
         .tint(AppColors.accent)
     }
@@ -100,17 +105,6 @@ struct EditFoodView: View {
         _viewModel = State(initialValue: viewModel)
         self.onSave = onSave
     }
-
-    private func dismissKeyboard() {
-        focusedField = nil
-    }
-
-    private func nextField(_ field: Field) {
-        Task { @MainActor in
-            focusedField = field
-        }
-    }
-
 
     private func photoSection() -> some View {
         let selectedImage = viewModel.selectedImage
@@ -138,7 +132,7 @@ struct EditFoodView: View {
                     focusValue: .name,
                     errorMessage: viewModel.fieldErrors["name"]
                 ) {
-                    nextField(.calories)
+                    keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                 }
                 AppTextField(
                     title: viewModel.caloriesLabel,
@@ -149,7 +143,7 @@ struct EditFoodView: View {
                     focusValue: .calories,
                     errorMessage: viewModel.fieldErrors["calories"]
                 ) {
-                    nextField(.protein)
+                    keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                 }
             }
         }
@@ -169,7 +163,7 @@ struct EditFoodView: View {
                         focus: $focusedField,
                         focusValue: .protein
                     ) {
-                        nextField(.fat)
+                        keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                     }
                     .onChange(of: viewModel.protein) { _, _ in
                         viewModel.clearFieldError("protein")
@@ -183,7 +177,7 @@ struct EditFoodView: View {
                         focus: $focusedField,
                         focusValue: .fat
                     ) {
-                        nextField(.carbs)
+                        keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                     }
                     .onChange(of: viewModel.fat) { _, _ in
                         viewModel.clearFieldError("fat")
@@ -197,7 +191,7 @@ struct EditFoodView: View {
                         focus: $focusedField,
                         focusValue: .carbs
                     ) {
-                        nextField(.grams)
+                        keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                     }
                     .onChange(of: viewModel.carbs) { _, _ in
                         viewModel.clearFieldError("carbs")
@@ -238,7 +232,7 @@ struct EditFoodView: View {
                     focusValue: .grams,
                     errorMessage: viewModel.fieldErrors["grams"]
                 ) {
-                    focusedField = nil
+                    keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                 }
             }
         }
@@ -375,7 +369,7 @@ struct EditFoodView: View {
     }
 
     private func save() {
-        dismissKeyboard()
+        focusedField = nil
         Task {
             guard await viewModel.save() else { return }
             dismiss()

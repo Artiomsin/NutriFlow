@@ -864,7 +864,10 @@ private struct WeightEntrySheet: View {
 
                 Spacer(minLength: 0)
 
-                Button(action: onSave) {
+                Button {
+                    isWeightFieldFocused = false
+                    onSave()
+                } label: {
                     HStack(spacing: 8) {
                         if isSaving {
                             ProgressView().tint(AppColors.accentOnPrimary)
@@ -884,45 +887,78 @@ private struct WeightEntrySheet: View {
                 .opacity(isSaving || weightInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.55 : 1)
             }
             .padding(AppSpacing.paddingHorizontal)
+            .dismissKeyboardOnTap(focus: $isWeightFieldFocused)
             .background(AppColors.background)
             .navigationTitle("Weight")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        isWeightFieldFocused = false
+                        dismiss()
+                    }
                 }
             }
-            .onAppear {
-                isWeightFieldFocused = true
-            }
         }
+        .onDisappear { isWeightFieldFocused = false }
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
     }
 }
 
-#Preview("NutriFlow Progress") {
-    ProgressPreviewContent()
+#Preview("Progress — Today") {
+    ProgressPreviewContent(period: .today)
+}
+
+#Preview("Progress — Week") {
+    ProgressPreviewContent(period: .week)
+}
+
+#Preview("Progress — Month") {
+    ProgressPreviewContent(period: .month)
+}
+
+#Preview("Progress — Custom") {
+    ProgressPreviewContent(period: .custom)
 }
 
 private struct ProgressPreviewContent: View {
+    @State private var analyticsVM: AnalyticsViewModel
+    @State private var chartVM: ProgressChartViewModel
+    @State private var goalsVM: GoalsViewModel
+    @State private var goalsProgressVM: GoalsProgressViewModel
+    @State private var periodState: PeriodState
+    private let progressRefreshState = ProgressRefreshState()
+
+    init(period: PeriodType) {
+        let data = Self.makePreviewData(period: period)
+        _analyticsVM = State(initialValue: data.analytics)
+        _chartVM = State(initialValue: data.chart)
+        _goalsVM = State(initialValue: data.goals)
+        _goalsProgressVM = State(initialValue: data.goalsProgress)
+        _periodState = State(initialValue: data.period)
+    }
+
     var body: some View {
-        let data = makePreviewData()
-        return ProgressDashboardView(
-                analyticsVM: data.analytics,
-                chartVM: data.chart,
-                goalsVM: data.goals,
-                goalsProgressVM: data.goalsProgress,
-                periodState: data.period,
-                progressRefreshState: ProgressRefreshState(),
+        ProgressDashboardView(
+                analyticsVM: analyticsVM,
+                chartVM: chartVM,
+                goalsVM: goalsVM,
+                goalsProgressVM: goalsProgressVM,
+                periodState: periodState,
+                progressRefreshState: progressRefreshState,
                 isActive: true
             )
             .background(AppColors.background)
     }
 
-    private func makePreviewData() -> (analytics: AnalyticsViewModel, chart: ProgressChartViewModel, goals: GoalsViewModel, goalsProgress: GoalsProgressViewModel, period: PeriodState) {
+    private static func makePreviewData(period: PeriodType) -> (analytics: AnalyticsViewModel, chart: ProgressChartViewModel, goals: GoalsViewModel, goalsProgress: GoalsProgressViewModel, period: PeriodState) {
         let periodState = PeriodState()
-        periodState.type = .week
+        periodState.type = period
+        if period == .custom {
+            periodState.fromDate = AppDate.calendar.date(byAdding: .day, value: -13, to: Date()) ?? Date()
+            periodState.toDate = Date()
+        }
         let coordinator = AppCoordinator(container: AppDependencyContainer())
         let analyticsVM = AnalyticsViewModel(
             coordinator: coordinator,

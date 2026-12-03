@@ -28,11 +28,9 @@ struct ServingPickerView: View {
             }
             .padding(20)
             .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                gramFieldFocused = false
-            }
+            .dismissKeyboardOnTap(focus: $gramFieldFocused)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(AppColors.background)
         .navigationTitle("Add Portion")
         .navigationBarTitleDisplayMode(.inline)
@@ -40,7 +38,7 @@ struct ServingPickerView: View {
             isActive = true
             viewModel.trackScreenView()
         }
-        .onDisappear { isActive = false }
+        .onDisappear { isActive = false; gramFieldFocused = false }
         .onChange(of: prefsStore.preferredUnits) { old, new in viewModel.convertUnits(from: old, to: new) }
     }
 
@@ -234,6 +232,7 @@ struct ServingPickerView: View {
 
     private var saveButton: some View {
         Button {
+            gramFieldFocused = false
             Task {
                 guard await viewModel.save() else { return }
                 if isActive { onSave() }

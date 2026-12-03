@@ -16,10 +16,8 @@ struct EditProfileView: View {
 
     @FocusState private var focusedField: Field?
 
-    private func nextField(_ field: Field) {
-        Task { @MainActor in
-            focusedField = field
-        }
+    private var focusableFields: [Field] {
+        [.email, .firstName, .lastName, .height, .age]
     }
 
     var body: some View {
@@ -43,7 +41,7 @@ struct EditProfileView: View {
                         focusValue: .email,
                         errorMessage: viewModel.fieldErrors["email"],
                         onSubmit: {
-                            nextField(.firstName)
+                            keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                         }
                     )
 
@@ -56,7 +54,7 @@ struct EditProfileView: View {
                         focusValue: .firstName,
                         errorMessage: viewModel.fieldErrors["firstName"],
                         onSubmit: {
-                            nextField(.lastName)
+                            keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                         }
                     )
 
@@ -69,7 +67,7 @@ struct EditProfileView: View {
                         focusValue: .lastName,
                         errorMessage: viewModel.fieldErrors["lastName"],
                         onSubmit: {
-                            nextField(.height)
+                            keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                         }
                     )
 
@@ -82,7 +80,7 @@ struct EditProfileView: View {
                         focusValue: .height,
                         errorMessage: viewModel.fieldErrors["height"],
                         onSubmit: {
-                            nextField(.age)
+                            keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                         }
                     )
 
@@ -95,7 +93,7 @@ struct EditProfileView: View {
                         focusValue: .age,
                         errorMessage: viewModel.fieldErrors["age"],
                         onSubmit: {
-                            dismissKeyboard()
+                            keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                         }
                     )
 
@@ -111,7 +109,7 @@ struct EditProfileView: View {
 
                     PrimaryButton(title: "Save") {
 
-                        dismissKeyboard()
+                        focusedField = nil
 
                         Task {
                             await viewModel.saveAll()
@@ -125,14 +123,13 @@ struct EditProfileView: View {
                     .padding(.top, 10)
                 }
                 .padding(20)
+                .dismissKeyboardOnTap(focus: $focusedField)
             }
             .scrollDismissesKeyboard(.interactively)
         }
         .navigationTitle("Edit Profile")
         .navigationBarTitleDisplayMode(.inline)
-        .onTapGesture {
-            dismissKeyboard()
-        }
+        .onDisappear { focusedField = nil }
         .onChange(of: viewModel.email) { _, _ in
             viewModel.clearFieldError("email")
         }
@@ -161,7 +158,7 @@ struct EditProfileView: View {
                 title: level.displayName,
                 isSelected: viewModel.activityLevel == level
             ) {
-                dismissKeyboard()
+                focusedField = nil
                 viewModel.activityLevel = level
             }
         }
@@ -240,16 +237,13 @@ struct EditProfileView: View {
                 title: gender.displayName,
                 isSelected: viewModel.gender == gender
             ) {
-                dismissKeyboard()
+                focusedField = nil
                 viewModel.gender = gender
                 viewModel.clearFieldError("gender")
             }
         }
     }
 
-    private func dismissKeyboard() {
-        focusedField = nil
-    }
 }
 
 #Preview("Edit Profile") {

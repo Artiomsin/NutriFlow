@@ -5,9 +5,13 @@ struct CategorySearchBar: View {
     @Binding var searchText: String
     @Binding var scope: SearchScope
 
+    var focus: FocusState<CategoryKeyboardField?>.Binding
+    var focusValue: CategoryKeyboardField
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             TextField("Search categories", text: $searchText)
+                .focused(focus, equals: focusValue)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .frame(height: 48)

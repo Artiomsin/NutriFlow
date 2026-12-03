@@ -86,8 +86,10 @@ struct GoalPlanView: View {
             }
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 24)
+            .dismissKeyboardOnTap(focus: $focusedField)
         }
         .scrollDismissesKeyboard(.interactively)
+        .onDisappear { focusedField = nil }
         // This screen can be opened again after a cycle was created elsewhere.
         // Always use the server's active cycle rather than values left in the
         // shared profile form from a previous visit.
@@ -412,6 +414,7 @@ struct GoalPlanView: View {
     }
 
     private func save() {
+        focusedField = nil
         let snapshot = planChangeSnapshot()
         if profileVM.hasChangedGoalDirection {
             pendingNewCycle = profileVM.makeNewGoalCycleRequest()
@@ -429,6 +432,7 @@ struct GoalPlanView: View {
     }
 
     private func startNewCycle() {
+        focusedField = nil
         guard let request = pendingNewCycle else { return }
         let snapshot = planChangeSnapshot()
 

@@ -1,6 +1,16 @@
 import Foundation
 import SwiftUI
 
+private enum ProfileField: Hashable {
+    case weight
+    case height
+    case age
+    case targetWeight
+    case maintainMin
+    case maintainMax
+    case weeklyRate
+}
+
 struct ProfileOnboardingView: View {
     @Bindable var viewModel: ProfileViewModel
     @Bindable var reviewViewModel: InitialPlanReviewViewModel
@@ -8,6 +18,8 @@ struct ProfileOnboardingView: View {
     @State private var step: ProfileStep = .about
     @State private var previewDraft: GoalsPreviewDraftRequest?
     @State private var isTransitioning = false
+
+    @FocusState private var focusedField: ProfileField?
 
     private enum ProfileStep: Int, CaseIterable {
         case about
@@ -62,10 +74,13 @@ struct ProfileOnboardingView: View {
                     .padding(.horizontal, 24)
                     .padding(.top, 28)
                     .padding(.bottom, 24)
+                    .dismissKeyboardOnTap(focus: $focusedField)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 50)
                         .onEnded { value in
+                            guard focusedField == nil else { return }
                             let horizontal = value.translation.width
                             let vertical = value.translation.height
                             guard abs(horizontal) > abs(vertical) * 1.5 else { return }
@@ -82,6 +97,7 @@ struct ProfileOnboardingView: View {
             }
         }
         .tint(AppColors.accent)
+        .onDisappear { focusedField = nil }
         .onAppear { viewModel.trackScreen("profile_personalization") }
         .onChange(of: viewModel.weight) { _, _ in viewModel.validateLiveValue(.weight) }
         .onChange(of: viewModel.height) { _, _ in viewModel.validateLiveValue(.height) }
@@ -149,7 +165,9 @@ struct ProfileOnboardingView: View {
                 unit: UnitConversion.bodyWeightUnitLabel(preferred: viewModel.preferredUnits),
                 text: $viewModel.weight,
                 error: viewModel.fieldErrors["weight"],
-                keyboard: .decimalPad
+                keyboard: .decimalPad,
+                focus: $focusedField,
+                focusValue: .weight
             )
 
             ProfileInput(
@@ -158,7 +176,9 @@ struct ProfileOnboardingView: View {
                 unit: UnitConversion.heightUnitLabel(preferred: viewModel.preferredUnits),
                 text: $viewModel.height,
                 error: viewModel.fieldErrors["height"],
-                keyboard: .decimalPad
+                keyboard: .decimalPad,
+                focus: $focusedField,
+                focusValue: .height
             )
 
             ProfileInput(
@@ -167,7 +187,9 @@ struct ProfileOnboardingView: View {
                 unit: "years",
                 text: $viewModel.age,
                 error: viewModel.fieldErrors["age"],
-                keyboard: .numberPad
+                keyboard: .numberPad,
+                focus: $focusedField,
+                focusValue: .age
             )
 
             SelectionSection(
@@ -230,7 +252,9 @@ struct ProfileOnboardingView: View {
                     unit: UnitConversion.bodyWeightUnitLabel(preferred: viewModel.preferredUnits),
                     text: $viewModel.targetWeight,
                     error: viewModel.fieldErrors["targetWeightKg"],
-                    keyboard: .decimalPad
+                    keyboard: .decimalPad,
+                    focus: $focusedField,
+                    focusValue: .targetWeight
                 )
 
                 inputHint(targetWeightHint)
@@ -253,7 +277,9 @@ struct ProfileOnboardingView: View {
                         unit: UnitConversion.bodyWeightUnitLabel(preferred: viewModel.preferredUnits),
                         text: $viewModel.maintainWeightMin,
                         error: viewModel.fieldErrors["targetWeightMinKg"],
-                        keyboard: .decimalPad
+                        keyboard: .decimalPad,
+                        focus: $focusedField,
+                        focusValue: .maintainMin
                     )
                     ProfileInput(
                         title: "To",
@@ -261,7 +287,9 @@ struct ProfileOnboardingView: View {
                         unit: UnitConversion.bodyWeightUnitLabel(preferred: viewModel.preferredUnits),
                         text: $viewModel.maintainWeightMax,
                         error: viewModel.fieldErrors["targetWeightMaxKg"],
-                        keyboard: .decimalPad
+                        keyboard: .decimalPad,
+                        focus: $focusedField,
+                        focusValue: .maintainMax
                     )
                 }
 
@@ -308,7 +336,9 @@ struct ProfileOnboardingView: View {
                 unit: "kg / week",
                 text: $viewModel.weeklyRateKg,
                 error: viewModel.fieldErrors["weeklyRateKg"],
-                keyboard: .decimalPad
+                keyboard: .decimalPad,
+                focus: $focusedField,
+                focusValue: .weeklyRate
             )
 
         }
@@ -633,6 +663,7 @@ struct ProfileOnboardingView: View {
     }
 
     private func advance() {
+        focusedField = nil
         guard !isTransitioning else { return }
 
         switch step {
@@ -681,6 +712,7 @@ struct ProfileOnboardingView: View {
     }
 
     private func goBack() {
+        focusedField = nil
         guard step != .about, !isTransitioning else { return }
         step = ProfileStep(rawValue: step.rawValue - 1) ?? .about
     }
@@ -727,6 +759,8 @@ private struct ProfileInput: View {
     @Binding var text: String
     let error: String?
     let keyboard: UIKeyboardType
+    var focus: FocusState<ProfileField?>.Binding? = nil
+    var focusValue: ProfileField? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -735,10 +769,18 @@ private struct ProfileInput: View {
                 .foregroundStyle(AppColors.textPrimary)
 
             HStack(spacing: 10) {
-                TextField(placeholder, text: $text)
-                    .keyboardType(keyboard)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(AppColors.textPrimary)
+                if let focus, let focusValue {
+                    TextField(placeholder, text: $text)
+                        .focused(focus, equals: focusValue)
+                        .keyboardType(keyboard)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AppColors.textPrimary)
+                } else {
+                    TextField(placeholder, text: $text)
+                        .keyboardType(keyboard)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(AppColors.textPrimary)
+                }
 
                 Text(unit)
                     .font(.subheadline)

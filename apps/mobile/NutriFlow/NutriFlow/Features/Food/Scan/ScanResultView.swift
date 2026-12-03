@@ -6,6 +6,19 @@ struct ScanResultView: View {
 
     @State private var viewModel: ScanResultViewModel
     @State private var isActive = true
+    private enum Field: Hashable {
+        case name(UUID)
+        case barcodeWater(UUID)
+        case waterAmount(UUID)
+        case grams(UUID)
+        case calories(UUID)
+        case protein(UUID)
+        case fat(UUID)
+        case carbs(UUID)
+    }
+
+    @FocusState private var focusedField: Field?
+
     let onFinished: () -> Void
 
     init(viewModel: ScanResultViewModel, onFinished: @escaping () -> Void) {
@@ -17,8 +30,11 @@ struct ScanResultView: View {
         ScrollView {
             VStack(spacing: 16) {
                 headerSection
+
                 if let categoriesError = viewModel.categoriesError {
-                    ErrorView(error: categoriesError) { viewModel.retryCategories() }
+                    ErrorView(error: categoriesError) {
+                        viewModel.retryCategories()
+                    }
                 }
 
                 ForEach(viewModel.items) { item in
@@ -40,7 +56,9 @@ struct ScanResultView: View {
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.top, 12)
             .padding(.bottom, 30)
+            .dismissKeyboardOnTap(focus: $focusedField)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(AppColors.background)
         .navigationTitle("Scan Result")
         .navigationBarTitleDisplayMode(.inline)
@@ -48,7 +66,10 @@ struct ScanResultView: View {
             isActive = true
             viewModel.trackScreenView()
         }
-        .onDisappear { isActive = false }
+        .onDisappear {
+            isActive = false
+            focusedField = nil
+        }
     }
 
     private var headerSection: some View {
@@ -118,6 +139,30 @@ struct ScanResultView: View {
         }
     }
 
+    private var focusableFields: [Field] {
+        viewModel.items.flatMap { item -> [Field] in
+            switch item {
+            case .food(let food):
+                if food.isWaterTracking {
+                    return [.barcodeWater(food.id)]
+                }
+
+                return [
+                    .name(food.id),
+                    .calories(food.id),
+                    .protein(food.id),
+                    .fat(food.id),
+                    .carbs(food.id),
+                    .grams(food.id)
+                ]
+
+            case .water(let water):
+                return [.waterAmount(water.id)]
+            }
+        }
+    }
+
+
     private func foodItemRow(_ item: EditableScanFood) -> some View {
         VStack(spacing: 14) {
             HStack(spacing: 14) {
@@ -145,6 +190,11 @@ struct ScanResultView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(AppColors.textPrimary)
                         .tint(AppColors.accent)
+                        .focused($focusedField, equals: .name(item.id))
+                        .submitLabel(.next)
+                        .onSubmit {
+                            keyboardMoveFocus(in: focusableFields, focus: $focusedField, by: 1)
+                        }
                     }
                     .padding(.horizontal, 12)
                     .frame(height: 40)
@@ -232,6 +282,7 @@ struct ScanResultView: View {
                             )
                         )
                         .keyboardType(.numberPad)
+                        .focused($focusedField, equals: .barcodeWater(item.id))
                         .multilineTextAlignment(.center)
                         .frame(width: 48)
 
@@ -375,6 +426,7 @@ struct ScanResultView: View {
                         set: { viewModel.updateWaterAmount(id: item.id, $0) }
                     ))
                     .keyboardType(.numberPad)
+                    .focused($focusedField, equals: .waterAmount(item.id))
                     .multilineTextAlignment(.center)
                     .frame(width: 52)
 
@@ -405,6 +457,7 @@ struct ScanResultView: View {
                     set: { viewModel.updateGramsText(id: item.id, $0) }
                 ))
                 .keyboardType(.decimalPad)
+                .focused($focusedField, equals: .grams(item.id))
                 .multilineTextAlignment(.center)
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(AppColors.textPrimary)
@@ -432,6 +485,7 @@ struct ScanResultView: View {
     private func macroFields(_ item: EditableScanFood) -> some View {
         HStack(spacing: 8) {
             macroField(
+                field: .calories(item.id),
                 label: "Cal",
                 unit: viewModel.preferredUnits.energy == .kj ? "kJ" : "kcal",
                 color: .orange,
@@ -440,7 +494,9 @@ struct ScanResultView: View {
                     set: { viewModel.updateCaloriesText(id: item.id, $0) }
                 )
             )
+
             macroField(
+                field: .protein(item.id),
                 label: "Protein",
                 unit: viewModel.preferredUnits.weight == .imperial ? "oz" : "g",
                 color: Color(red: 0.9, green: 0.3, blue: 0.3),
@@ -449,7 +505,9 @@ struct ScanResultView: View {
                     set: { viewModel.updateMacroText(id: item.id, field: .protein, $0) }
                 )
             )
+
             macroField(
+                field: .fat(item.id),
                 label: "Fat",
                 unit: viewModel.preferredUnits.weight == .imperial ? "oz" : "g",
                 color: Color(red: 0.2, green: 0.5, blue: 0.9),
@@ -458,7 +516,9 @@ struct ScanResultView: View {
                     set: { viewModel.updateMacroText(id: item.id, field: .fat, $0) }
                 )
             )
+
             macroField(
+                field: .carbs(item.id),
                 label: "Carbs",
                 unit: viewModel.preferredUnits.weight == .imperial ? "oz" : "g",
                 color: Color(red: 0.2, green: 0.7, blue: 0.3),
@@ -471,7 +531,13 @@ struct ScanResultView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func macroField(label: String, unit: String, color: Color, text: Binding<String>) -> some View {
+    private func macroField(
+        field: Field,
+        label: String,
+        unit: String,
+        color: Color,
+        text: Binding<String>
+    ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
                 .font(.system(size: 13, weight: .semibold))
@@ -480,6 +546,7 @@ struct ScanResultView: View {
             HStack(spacing: 4) {
                 TextField("0", text: text)
                     .keyboardType(.decimalPad)
+                    .focused($focusedField, equals: field)
                     .multilineTextAlignment(.center)
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(AppColors.textPrimary)
@@ -518,6 +585,7 @@ struct ScanResultView: View {
 
     private var addToDiaryButton: some View {
         Button {
+            focusedField = nil
             Task {
                 guard await viewModel.addToDiary() else { return }
                 if isActive { onFinished() }

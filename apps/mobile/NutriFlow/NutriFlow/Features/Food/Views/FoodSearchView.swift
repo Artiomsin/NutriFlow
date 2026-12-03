@@ -16,13 +16,13 @@ struct FoodSearchView: View {
         VStack(spacing: 0) {
             searchBar
             content
-                .contentShape(Rectangle())
-                .onTapGesture { searchFocused = false }
+                .dismissKeyboardOnTap(focus: $searchFocused)
         }
         .background(AppColors.background)
         .navigationTitle("Search Food")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { foodSearchVM.trackScreenView() }
+        .onDisappear { searchFocused = false }
     }
     
     private var searchBar: some View {
