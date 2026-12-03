@@ -16,7 +16,7 @@ struct WaterChartView: View {
     let onBarTap: ((ChartDataPoint) -> Void)?
     let initialScrollX: String
     @State private var prefsStore = PreferencesStore.shared
-    @State private var selection: String?
+    @State private var selectedPointLabel: String?
 
     init(data: [ChartDataPoint], totalMl: Int, valueDescription: String, canTap: Bool = false, onBarTap: ((ChartDataPoint) -> Void)? = nil, initialScrollX: String = "") {
         self.data = data
@@ -25,6 +25,11 @@ struct WaterChartView: View {
         self.canTap = canTap
         self.onBarTap = onBarTap
         self.initialScrollX = initialScrollX
+        _selectedPointLabel = State(
+            initialValue: canTap
+                ? data.last(where: { $0.waterMl > 0 })?.label
+                : nil
+        )
     }
 
     var body: some View {
@@ -53,20 +58,65 @@ struct WaterChartView: View {
                     AxisValueLabel().foregroundStyle(AppColors.textTertiary )
                 }
             }
-            .chartXSelection(value: $selection)
+            .chartXSelection(
+                value: Binding<String?>(
+                    get: { nil },
+                    set: { label in
+                        guard canTap,
+                              let label,
+                              filteredData.contains(where: { $0.label == label })
+                        else {
+                            return
+                        }
+
+                        togglePopover(for: label)
+                    }
+                )
+            )
             .chartScrollableAxes(.horizontal)
             .chartScrollPosition(initialX: initialScrollX)
-            .onChange(of: selection) { _, newVal in
-                if canTap, let label = newVal, let point = data.first(where: { $0.label == label }) {
-                    onBarTap?(point)
-                    selection = nil
+            .chartOverlay { proxy in
+                GeometryReader { geometry in
+                    if let selectedPoint,
+                       let plotFrame = proxy.plotFrame,
+                       let xPosition = proxy.position(forX: selectedPoint.label),
+                       let yPosition = proxy.position(forY: selectedPoint.waterMl) {
+                        let plotArea = geometry[plotFrame]
+
+                        WaterSelectionPopover(
+                            point: selectedPoint,
+                            preferredUnits: prefsStore.preferredUnits,
+                            onShowDetails: { openDayDetail(for: selectedPoint) }
+                        )
+                        .position(
+                            x: plotArea.minX + xPosition,
+                            y: max(plotArea.minY + 52, plotArea.minY + yPosition - 62)
+                        )
+                    }
                 }
+                .clipped()
             }
             Text(valueDescription)
                 .font(.caption)
                 .foregroundStyle(AppColors.textSecondary)
         }
         .padding().appGlassSurface()
+    }
+
+    private var selectedPoint: ChartDataPoint? {
+        guard let selectedPointLabel else { return nil }
+        return filteredData.first { $0.label == selectedPointLabel }
+    }
+
+    private func togglePopover(for label: String) {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            selectedPointLabel = selectedPointLabel == label ? nil : label
+        }
+    }
+
+    private func openDayDetail(for point: ChartDataPoint) {
+        //selectedPointLabel = nil
+        onBarTap?(point)
     }
 
     /// Show only points that actually have water, so deleted-water hours
@@ -79,5 +129,43 @@ struct WaterChartView: View {
         let max = data.map { $0.waterMl }.max() ?? 0
         if max == 0 { return 2000 }
         return max + (max * 20 / 100)
+    }
+}
+
+private struct WaterSelectionPopover: View {
+    let point: ChartDataPoint
+    let preferredUnits: PreferredUnits
+    let onShowDetails: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(point.date, format: .dateTime.weekday(.abbreviated))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(AppColors.textSecondary)
+
+            Label(
+                UnitConversion.formatAmount(
+                    grams: point.waterMl,
+                    unit: "ml",
+                    preferred: preferredUnits
+                ),
+                systemImage: "drop.fill"
+            )
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(AppColors.textPrimary)
+            .symbolRenderingMode(.hierarchical)
+
+            Button(action: onShowDetails) {
+                Label("Show details", systemImage: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.blue)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the daily details")
+        }
+        .padding(12)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14))
+        .fixedSize()
+        .transition(.opacity.combined(with: .scale(scale: 0.95)))
     }
 }

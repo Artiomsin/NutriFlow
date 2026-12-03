@@ -10,16 +10,10 @@ import Charts
 
 struct ActivityChartView: View {
     let data: [ChartDataPoint]
-    let canTap: Bool
-    let onBarTap: ((ChartDataPoint) -> Void)?
     let initialScrollX: String
-    @State private var prefsStore = PreferencesStore.shared
-    @State private var selection: String?
 
-    init(data: [ChartDataPoint], canTap: Bool = false, onBarTap: ((ChartDataPoint) -> Void)? = nil, initialScrollX: String = "") {
+    init(data: [ChartDataPoint], initialScrollX: String = "") {
         self.data = data
-        self.canTap = canTap
-        self.onBarTap = onBarTap
         self.initialScrollX = initialScrollX
     }
 
@@ -79,15 +73,8 @@ struct ActivityChartView: View {
                     AxisValueLabel().foregroundStyle(AppColors.textTertiary )
                 }
             }
-            .chartXSelection(value: $selection)
             .chartScrollableAxes(.horizontal)
             .chartScrollPosition(initialX: initialScrollX)
-            .onChange(of: selection) { _, newVal in
-                if canTap, let label = newVal, let point = data.first(where: { $0.label == label }) {
-                    onBarTap?(point)
-                    selection = nil
-                }
-            }
         }
         .padding()
         .appGlassSurface()

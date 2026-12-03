@@ -603,7 +603,10 @@ struct ProgressDashboardView: View {
                         }
 
                         if let firstActivity = data.first(where: { $0.calories > 0 || $0.activeCalories > 0 || $0.basalCalories > 0 }) {
-                            ActivityChartView(data: data, canTap: chartVM.canTapBars, onBarTap: { chartVM.handleBarTap(point: $0) }, initialScrollX: initialScrollLabel(in: data, firstDataPoint: firstActivity))
+                            ActivityChartView(
+                                data: data,
+                                initialScrollX: initialScrollLabel(in: data, firstDataPoint: firstActivity)
+                            )
                         }
                     }
                 } else if case .empty = analyticsVM.state {

@@ -264,6 +264,9 @@
     "Cancel" : {
 
     },
+    "Carbs" : {
+
+    },
     "Categories" : {
 
     },
@@ -868,6 +871,9 @@
     "Failed to load. Retry" : {
 
     },
+    "Fat" : {
+
+    },
     "First record in this period" : {
 
     },
@@ -1318,6 +1324,9 @@
     "Open Settings" : {
 
     },
+    "Opens the daily details" : {
+
+    },
     "Organize your foods" : {
 
     },
@@ -1371,6 +1380,9 @@
 
     },
     "Progress period" : {
+
+    },
+    "Protein" : {
 
     },
     "Recalculate automatically" : {
@@ -1500,6 +1512,9 @@
 
     },
     "Show %@ period" : {
+
+    },
+    "Show details" : {
 
     },
     "Show less" : {
