@@ -839,26 +839,6 @@ private struct WeightEntrySheet: View {
                     .accessibilityLabel("Date of weight entry")
                 }
 
-                if existingEntry != nil {
-                    Label("A record already exists for \(selectedDateText). Saving replaces it.", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.footnote)
-                        .foregroundStyle(AppColors.accent)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if let lastWeightText {
-                    Label("Last recorded: \(lastWeightText)", systemImage: "clock.arrow.circlepath")
-                        .font(.footnote)
-                        .foregroundColor(AppColors.textSecondary)
-                }
-
-                if let unusualChangeMessage {
-                    Label(unusualChangeMessage, systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(AppColors.warning)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
                 Spacer(minLength: 0)
 
                 Button {
@@ -897,13 +877,32 @@ private struct WeightEntrySheet: View {
                 }
             }
             .overlay(alignment: .top) {
-                if let error {
-                    VStack {
-                        ErrorView(error: error)
-                        Spacer()
+                VStack(alignment: .leading, spacing: 8) {
+                    if existingEntry != nil {
+                        Label("A record already exists for \(selectedDateText). Saving replaces it.", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.footnote)
+                            .foregroundStyle(AppColors.accent)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, AppSpacing.paddingHorizontal)
+
+                    if let lastWeightText {
+                        Label("Last recorded: \(lastWeightText)", systemImage: "clock.arrow.circlepath")
+                            .font(.footnote)
+                            .foregroundColor(AppColors.textSecondary)
+                    }
+
+                    if let unusualChangeMessage {
+                        Label(unusualChangeMessage, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(AppColors.warning)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if let error {
+                        ErrorView(error: error)
+                    }
                 }
+                .padding(.horizontal, AppSpacing.paddingHorizontal)
             }
         }
         .onDisappear { isWeightFieldFocused = false }
