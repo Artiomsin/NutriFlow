@@ -859,10 +859,6 @@ private struct WeightEntrySheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if let error {
-                    ErrorView(error: error)
-                }
-
                 Spacer(minLength: 0)
 
                 Button {
@@ -898,6 +894,15 @@ private struct WeightEntrySheet: View {
                         isWeightFieldFocused = false
                         dismiss()
                     }
+                }
+            }
+            .overlay(alignment: .top) {
+                if let error {
+                    VStack {
+                        ErrorView(error: error)
+                        Spacer()
+                    }
+                    .padding(.horizontal, AppSpacing.paddingHorizontal)
                 }
             }
         }
