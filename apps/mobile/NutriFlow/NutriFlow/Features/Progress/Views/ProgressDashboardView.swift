@@ -359,7 +359,8 @@ struct ProgressDashboardView: View {
         }
 
         let calendar = AppDate.calendar
-        guard weightEntryDate <= calendar.startOfDay(for: .now) else {
+        guard calendar.startOfDay(for: weightEntryDate)
+            <= calendar.startOfDay(for: .now) else {
             weightEntryError = .validation(message: "Choose today or a past date.")
             return
         }
