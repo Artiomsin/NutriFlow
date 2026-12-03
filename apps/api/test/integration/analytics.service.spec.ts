@@ -165,6 +165,7 @@ describe('AnalyticsService.getCustomRange', () => {
     expect(result.goalProteinPct).toBe(29);
     expect(result.goalWaterPct).toBe(29);
     expect(result.averageCalories).toBe(571.4);
+    expect(result.sleepNightsTracked).toBe(0);
   });
 
   it('does not let water-only days dilute food percentages', async () => {

@@ -179,6 +179,7 @@ export class AnalyticsService {
     const sleepMinMinutes = goals?.nightlySleepMinMinutes ?? null;
     const sleepMaxMinutes = goals?.nightlySleepMaxMinutes ?? null;
     const sleepNights = sleepRows.filter((n) => n.asleepSeconds != null);
+    const sleepNightsTracked = sleepNights.length;
     // Denominator is the period length (variant A): missed nights count as 0.
     const sleepTotalNights = totalDays;
     const sleepNightsInRange =
@@ -263,6 +264,7 @@ export class AnalyticsService {
       goalActiveCalories,
       goalActiveCaloriesPct,
       sleepTotalNights,
+      sleepNightsTracked,
       sleepNightsInRange,
       workoutsDone,
       workoutMinutes,
