@@ -36,6 +36,8 @@ struct AnalyticsResponse: Codable, Sendable {
     let goalActiveCalories: Int?
     let goalActiveCaloriesPct: Int?
     let sleepTotalNights: Int?
+    // Optional so previously cached responses still decode.
+    var sleepNightsTracked: Int? = nil
     let sleepNightsInRange: Int?
     let workoutsDone: Int?
     let workoutMinutes: Int?
@@ -71,6 +73,55 @@ struct AnalyticsDay: Codable, Sendable {
 }
 
 extension AnalyticsResponse {
+    /// Placeholder payload for a period with no tracked data. Progress rings
+    /// still need to render, so every metric exists and resolves to 0%.
+    static func zero(
+        period: String,
+        fromDate: String,
+        toDate: String
+    ) -> AnalyticsResponse {
+        AnalyticsResponse(
+            period: period,
+            fromDate: fromDate,
+            toDate: toDate,
+            averageCalories: 0,
+            averageProtein: 0,
+            averageFat: 0,
+            averageCarbs: 0,
+            averageWater: 0,
+            goalCalories: nil,
+            goalCaloriesPct: nil,
+            goalProtein: nil,
+            goalProteinPct: nil,
+            goalFat: nil,
+            goalFatPct: nil,
+            goalCarbs: nil,
+            goalCarbsPct: nil,
+            goalWater: nil,
+            goalWaterPct: nil,
+            avgSteps: 0,
+            avgActiveCalories: 0,
+            goalSteps: nil,
+            goalStepsPct: nil,
+            goalActiveCalories: nil,
+            goalActiveCaloriesPct: nil,
+            sleepTotalNights: 0,
+            sleepNightsTracked: 0,
+            sleepNightsInRange: 0,
+            workoutsDone: 0,
+            workoutMinutes: 0,
+            daysTracked: 0,
+            totalDays: 0,
+            foodDaysTracked: 0,
+            waterDaysTracked: 0,
+            activityDaysTracked: 0,
+            streak: 0,
+            streakStart: nil,
+            trend: .insufficientData,
+            daily: []
+        )
+    }
+
     // Fallbacks keep old cached payloads (without the new flags) working.
     var hasFoodData: Bool {
         if let foodDaysTracked { return foodDaysTracked > 0 }
@@ -97,5 +148,9 @@ extension AnalyticsResponse {
     var hasAnyActivityData: Bool {
         if let activityDaysTracked { return activityDaysTracked > 0 }
         return (avgSteps ?? 0) > 0 || (avgActiveCalories ?? 0) > 0
+    }
+
+    var hasSleepData: Bool {
+        (sleepNightsTracked ?? 0) > 0
     }
 }

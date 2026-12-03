@@ -15,7 +15,6 @@ struct FitnessGoalRowData {
     let goalValue: Double
     let value: Int
     let unit: String
-    let show: Bool
     let valueText: String?
 
     var percent: Int {

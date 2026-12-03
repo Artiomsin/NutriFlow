@@ -401,15 +401,15 @@ final class MockAuthService: AuthServiceProtocol {
 
 final class MockAnalyticsService: AnalyticsServiceProtocol {
     func getWeekAnalytics() async throws -> AnalyticsResponse {
-        makeMockResponse(period: "week")
+        Self.previewResponse(period: "week")
     }
     func getMonthAnalytics() async throws -> AnalyticsResponse {
-        makeMockResponse(period: "month")
+        Self.previewResponse(period: "month")
     }
     func getCustomRange(from: String, to: String) async throws -> AnalyticsResponse {
-        makeMockResponse(period: "custom")
+        Self.previewResponse(period: "custom")
     }
-    private func makeMockResponse(period: String) -> AnalyticsResponse {
+    static func previewResponse(period: String) -> AnalyticsResponse {
         let fmt = DateFormatter()
         fmt.dateFormat = "yyyy-MM-dd"
         let today = fmt.string(from: Date())
@@ -455,6 +455,7 @@ final class MockAnalyticsService: AnalyticsServiceProtocol {
             goalActiveCalories: 500,
             goalActiveCaloriesPct: 86,
             sleepTotalNights: 7,
+            sleepNightsTracked: 7,
             sleepNightsInRange: 4,
             workoutsDone: 3,
             workoutMinutes: 135,
