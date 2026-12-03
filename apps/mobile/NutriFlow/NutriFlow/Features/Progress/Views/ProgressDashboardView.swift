@@ -803,7 +803,7 @@ private struct WeightEntrySheet: View {
                             .focused($isWeightFieldFocused)
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.leading)
-                            .font(.system(size: 44, weight: .bold, design: .rounded))
+                            .font(.system(size: 30, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .foregroundColor(AppColors.textPrimary)
                             .tint(AppColors.accent)
@@ -837,6 +837,30 @@ private struct WeightEntrySheet: View {
                     .background(AppColors.surfaceSecondary)
                     .clipShape(RoundedRectangle(cornerRadius: AppRadius.medium))
                     .accessibilityLabel("Date of weight entry")
+                }
+
+                if existingEntry != nil {
+                    Label("A record already exists for \(selectedDateText). Saving replaces it.", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let lastWeightText {
+                    Label("Last recorded: \(lastWeightText)", systemImage: "clock.arrow.circlepath")
+                        .font(.footnote)
+                        .foregroundColor(AppColors.textSecondary)
+                }
+
+                if let unusualChangeMessage {
+                    Label(unusualChangeMessage, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let error {
+                    ErrorView(error: error)
                 }
 
                 Spacer(minLength: 0)
@@ -876,37 +900,9 @@ private struct WeightEntrySheet: View {
                     }
                 }
             }
-            .overlay(alignment: .top) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if existingEntry != nil {
-                        Label("A record already exists for \(selectedDateText). Saving replaces it.", systemImage: "arrow.triangle.2.circlepath")
-                            .font(.footnote)
-                            .foregroundStyle(AppColors.accent)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    if let lastWeightText {
-                        Label("Last recorded: \(lastWeightText)", systemImage: "clock.arrow.circlepath")
-                            .font(.footnote)
-                            .foregroundColor(AppColors.textSecondary)
-                    }
-
-                    if let unusualChangeMessage {
-                        Label(unusualChangeMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(AppColors.warning)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    if let error {
-                        ErrorView(error: error)
-                    }
-                }
-                .padding(.horizontal, AppSpacing.paddingHorizontal)
-            }
         }
         .onDisappear { isWeightFieldFocused = false }
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 }
