@@ -1324,7 +1324,13 @@
     "Open Settings" : {
 
     },
+    "Opens sleep history" : {
+
+    },
     "Opens the daily details" : {
+
+    },
+    "Opens workout history" : {
 
     },
     "Organize your foods" : {
@@ -1541,6 +1547,9 @@
     "Sleep" : {
 
     },
+    "Sleep history" : {
+
+    },
     "Some HealthKit data is unavailable right now." : {
 
     },
@@ -1750,6 +1759,9 @@
 
     },
     "Will be saved without a category" : {
+
+    },
+    "Workout history" : {
 
     },
     "Workouts" : {

@@ -102,9 +102,22 @@ struct LastWorkoutCard: View {
         
                     )
                 }
+
+                HStack(spacing: 8) {
+                    Label("Workout history", systemImage: "clock.arrow.circlepath")
+                    Image(systemName: "arrow.right")
+                }
+                .font(.subheadline)
+                .bold()
+                .foregroundStyle(AppColors.accent)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(AppColors.accent.opacity(0.12), in: Capsule())
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .buttonStyle(.plain)
+        .accessibilityHint("Opens workout history")
         .padding()
         .frame(maxWidth: .infinity)
         .appGlassSurface(level: .prominent)
