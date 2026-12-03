@@ -312,10 +312,16 @@
     "Choose an icon that makes this category easy to spot." : {
 
     },
+    "Choose barcode photo from gallery" : {
+
+    },
     "Choose Category" : {
 
     },
     "Choose category icon" : {
+
+    },
+    "Choose food photo from gallery" : {
 
     },
     "Color" : {
@@ -1335,6 +1341,9 @@
 
     },
     "Personal" : {
+
+    },
+    "Photo Library" : {
 
     },
     "Pick a common pace or enter a custom value." : {
