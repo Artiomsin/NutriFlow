@@ -102,6 +102,14 @@ final class EditFoodViewModel {
         analyticsTracker?.track(.screenView(screen: "edit_food"))
     }
 
+    func loadInitialData() async {
+        trackScreenView()
+
+        async let categories: Void = loadCategories()
+        async let servings: Void = loadServings()
+        _ = await (categories, servings)
+    }
+
     private var foodDisplayFractionDigits: Int {
         prefsStore.preferredUnits.weight == .imperial ? 3 : UnitConversion.nutritionFractionDigits
     }
@@ -288,6 +296,11 @@ final class EditFoodViewModel {
     /// the linked dish, or from the entry's base nutrition for manual entries,
     /// mirroring a manual weight change.
     func selectPreset(_ serving: FoodServing) {
+        guard selectedServingID != serving.id else {
+            selectedServingID = nil
+            return
+        }
+
         let unit = UnitConversion.displayUnit(for: "g", preferred: prefsStore.preferredUnits)
         let value = UnitConversion.displayValue(
             fromGrams: serving.grams,
@@ -423,7 +436,7 @@ final class EditFoodViewModel {
             !approximatelyEqual(fatInGrams, entry.fat) ||
             !approximatelyEqual(carbsInGrams, entry.carbs)
         let needsPersonalFoodUpdateChoice =
-            catalogFood?.source == "user" &&
+            source == "user" &&
             nutritionWasEdited &&
             !usesDerivedNutrition
         guard !needsPersonalFoodUpdateChoice || updatePersonalFood != nil else {

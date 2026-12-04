@@ -16,9 +16,11 @@ final class ServingPickerViewModel {
     var selectedServing: FoodServing?
     var isLoading = false
     var error: AppError?
+    var servingsError: AppError?
     var fieldErrors = FormFieldErrors()
 
     private var pinnedGrams: Double?
+    @ObservationIgnored private var hasLoadedServings = false
 
     private let service: FoodServiceProtocol
     private let prefsStore = PreferencesStore.shared
@@ -53,6 +55,30 @@ final class ServingPickerViewModel {
     }
 
     var canManageServings: Bool { !food.id.isEmpty }
+
+    func loadServings() async {
+        guard canManageServings, !hasLoadedServings, !isLoading else { return }
+
+        isLoading = true
+        servingsError = nil
+        defer { isLoading = false }
+
+        do {
+            let refreshed = try await service.getFoodById(food.id)
+            hasLoadedServings = true
+            apply(refreshed.servings ?? [])
+        } catch {
+            let mapped = ErrorMapper.map(error)
+            servingsError = mapped == .cancelled ? nil : mapped
+            if mapped == .unauthorized || mapped == .sessionExpired {
+                coordinator?.goToAuth()
+            }
+        }
+    }
+
+    func retryLoadServings() {
+        Task { await loadServings() }
+    }
 
     func makeFoodServingsViewModel() -> FoodServingsViewModel {
         FoodServingsViewModel(
@@ -110,6 +136,12 @@ final class ServingPickerViewModel {
     }
 
     func selectPreset(_ serving: FoodServing) {
+        guard selectedServing?.id != serving.id else {
+            selectedServing = nil
+            pinnedGrams = nil
+            return
+        }
+
         selectedServing = serving
         setText(gramsToDisplay(serving.grams), pinned: serving.grams)
     }

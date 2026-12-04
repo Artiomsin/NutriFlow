@@ -68,10 +68,8 @@ struct EditFoodView: View {
                 }
             }
             .task {
-            viewModel.trackScreenView()
-            await viewModel.loadCategories()
-            await viewModel.loadServings()
-        }
+                await viewModel.loadInitialData()
+            }
             .onChange(of: viewModel.photosItem) { _, item in viewModel.loadImage(item) }
             .onChange(of: viewModel.grams) { _, newValue in
                 viewModel.recalculateMacros(from: newValue)
