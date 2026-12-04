@@ -781,7 +781,8 @@ export class FoodService {
             // A changed portion is authoritative. Recalculate from the
             // catalog's per-100g values using the validated three-decimal
             // amount, instead of accepting stale client-side totals.
-            const foodChanged = existing.foodId != null && newFoodId !== existing.foodId;
+            const foodChanged =
+              existing.foodId != null && newFoodId !== existing.foodId;
             // Recompute from the catalog when the product or the portion size changes.
             const weightChanged = data.grams !== undefined || foodChanged;
             newCalories = weightChanged
