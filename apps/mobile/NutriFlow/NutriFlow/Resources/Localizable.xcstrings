@@ -1749,7 +1749,7 @@
     "Use automatic goals" : {
 
     },
-    "Use catalog nutrition" : {
+    "Restore nutrition from this food" : {
 
     },
     "Use subtle glass on supported interface elements." : {

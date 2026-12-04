@@ -157,7 +157,7 @@ struct EditFoodView: View {
                         Button {
                             viewModel.useCatalogNutrition()
                         } label: {
-                            Label("Use catalog nutrition", systemImage: "arrow.uturn.backward")
+                            Label("Restore nutrition from this food", systemImage: "arrow.uturn.backward")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(AppColors.accent)
                                 .padding(.horizontal, 10)
