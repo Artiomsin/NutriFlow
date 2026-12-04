@@ -148,6 +148,13 @@
       "when": 1796381818007,
       "tag": "0021_food_entry_nutrition_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796640000000,
+      "tag": "0022_personal_serving_templates",
+      "breakpoints": true
     }
   ]
 }

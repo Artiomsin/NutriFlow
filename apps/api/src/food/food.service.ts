@@ -14,6 +14,10 @@ import {
   SERVING_SOURCE_USER,
 } from '../db/schema/foodServings';
 import type { FoodServing } from '../db/schema/foodServings';
+import {
+  personalServingFoodLinks,
+  personalServingTemplates,
+} from '../db/schema/personalServingTemplates';
 import { userFoodStats } from '../db/schema/userFoodStats';
 import {
   eq,
@@ -42,6 +46,8 @@ import type {
   UpdateFoodCategoryDto,
   CreateFoodServingDto,
   UpdateFoodServingDto,
+  CreatePersonalServingDto,
+  UpdatePersonalServingDto,
   SearchFoodQueryDto,
   BulkUpdateFoodCategoryDto,
   GetFoodsQueryDto,
@@ -269,26 +275,48 @@ export class FoodService {
     userId?: string,
     executor: Db | Transaction = this.db,
   ) {
-    return executor
+    const systemServings = await executor
       .select()
       .from(foodServings)
       .where(
         and(
           eq(foodServings.foodId, foodId),
-          this.servingVisibilityClause(userId),
+          eq(foodServings.source, SERVING_SOURCE_SYSTEM),
         ),
       )
       .orderBy(foodServings.grams, foodServings.name);
-  }
 
-  /** Every write of a personal portion goes through the owner scope. */
-  private servingOwnershipClause(userId: string, foodId: string, id: string) {
-    return and(
-      eq(foodServings.id, id),
-      eq(foodServings.foodId, foodId),
-      eq(foodServings.source, SERVING_SOURCE_USER),
-      eq(foodServings.createdBy, userId),
-    );
+    if (!userId) return systemServings;
+
+    const personalServings = await executor
+      .select({
+        id: personalServingTemplates.id,
+        foodId: personalServingFoodLinks.foodId,
+        name: personalServingTemplates.name,
+        grams: personalServingTemplates.grams,
+        createdBy: personalServingTemplates.createdBy,
+        createdAt: personalServingTemplates.createdAt,
+      })
+      .from(personalServingFoodLinks)
+      .innerJoin(
+        personalServingTemplates,
+        eq(personalServingFoodLinks.servingId, personalServingTemplates.id),
+      )
+      .where(
+        and(
+          eq(personalServingFoodLinks.foodId, foodId),
+          eq(personalServingTemplates.createdBy, userId),
+        ),
+      )
+      .orderBy(personalServingTemplates.grams, personalServingTemplates.name);
+
+    return [
+      ...systemServings,
+      ...personalServings.map((serving) => ({
+        ...serving,
+        source: 'user',
+      })),
+    ].sort((left, right) => left.grams - right.grams || left.name.localeCompare(right.name));
   }
 
   async create(userId: string, data: CreateFoodEntryDto) {
@@ -450,15 +478,17 @@ export class FoodService {
           foodId = created!.id;
 
           if (data.servingGrams && data.servingGrams > 0) {
-            // The portion is created together with a private product, so it
-            // belongs to the same user and stays editable afterwards.
-            await tx.insert(foodServings).values({
-              foodId,
+            const [serving] = await tx.insert(personalServingTemplates).values({
               name: `serving (${data.servingGrams}g)`,
               grams: data.servingGrams,
-              source: SERVING_SOURCE_USER,
               createdBy: userId,
-            });
+            }).returning({ id: personalServingTemplates.id });
+            if (serving) {
+              await tx.insert(personalServingFoodLinks).values({
+                servingId: serving.id,
+                foodId,
+              });
+            }
           }
         }
       }
@@ -1736,32 +1766,172 @@ export class FoodService {
 
   // ── Servings (portions of a product) ─────────────────────────
 
-  /**
-   * Adds a personal portion to any visible product, catalog ones included.
-   * Catalog portions stay untouched and read-only for everyone.
-   */
+  /** Returns every reusable serving owned by the current user and its foods. */
+  async listPersonalServings(userId: string) {
+    const rows = await this.db
+      .select({
+        id: personalServingTemplates.id,
+        name: personalServingTemplates.name,
+        grams: personalServingTemplates.grams,
+        createdAt: personalServingTemplates.createdAt,
+        foodId: foods.id,
+        foodName: foods.name,
+        foodImageUrl: foods.imageUrl,
+      })
+      .from(personalServingTemplates)
+      .leftJoin(
+        personalServingFoodLinks,
+        eq(personalServingFoodLinks.servingId, personalServingTemplates.id),
+      )
+      .leftJoin(foods, eq(personalServingFoodLinks.foodId, foods.id))
+      .where(eq(personalServingTemplates.createdBy, userId))
+      .orderBy(personalServingTemplates.name, personalServingTemplates.grams);
+
+    const templates = new Map<string, {
+      id: string;
+      name: string;
+      grams: number;
+      createdAt: Date;
+      foods: Array<{ id: string; name: string; imageUrl: string | null }>;
+    }>();
+
+    for (const row of rows) {
+      let template = templates.get(row.id);
+      if (!template) {
+        template = {
+          id: row.id,
+          name: row.name,
+          grams: row.grams,
+          createdAt: row.createdAt,
+          foods: [],
+        };
+        templates.set(row.id, template);
+      }
+
+      if (row.foodId && row.foodName) {
+        template.foods.push({
+          id: row.foodId,
+          name: row.foodName,
+          imageUrl: row.foodImageUrl,
+        });
+      }
+    }
+
+    return Array.from(templates.values());
+  }
+
+  private async assertPersonalServingOwner(userId: string, servingId: string) {
+    const [serving] = await this.db
+      .select({ id: personalServingTemplates.id })
+      .from(personalServingTemplates)
+      .where(
+        and(
+          eq(personalServingTemplates.id, servingId),
+          eq(personalServingTemplates.createdBy, userId),
+        ),
+      )
+      .limit(1);
+
+    if (!serving) throw new NotFoundException('Serving not found');
+  }
+
+  private async personalServingById(userId: string, servingId: string) {
+    const servings = await this.listPersonalServings(userId);
+    const serving = servings.find((item) => item.id === servingId);
+    if (!serving) throw new NotFoundException('Serving not found');
+    return serving;
+  }
+
+  async createPersonalServing(userId: string, data: CreatePersonalServingDto) {
+    const [serving] = await this.db
+      .insert(personalServingTemplates)
+      .values({
+        name: data.name,
+        grams: data.grams,
+        createdBy: userId,
+      })
+      .returning({ id: personalServingTemplates.id });
+
+    if (!serving) throw new Error('Failed to create serving');
+
+    if (data.foodId) {
+      await this.linkPersonalServingFood(userId, serving.id, data.foodId);
+    }
+
+    return this.personalServingById(userId, serving.id);
+  }
+
+  async updatePersonalServing(
+    userId: string,
+    servingId: string,
+    data: UpdatePersonalServingDto,
+  ) {
+    await this.assertPersonalServingOwner(userId, servingId);
+
+    await this.db
+      .update(personalServingTemplates)
+      .set({
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.grams !== undefined ? { grams: data.grams } : {}),
+      })
+      .where(eq(personalServingTemplates.id, servingId));
+
+    return this.personalServingById(userId, servingId);
+  }
+
+  async deletePersonalServing(userId: string, servingId: string) {
+    await this.assertPersonalServingOwner(userId, servingId);
+    await this.db
+      .delete(personalServingTemplates)
+      .where(eq(personalServingTemplates.id, servingId));
+    return { id: servingId };
+  }
+
+  async linkPersonalServingFood(userId: string, servingId: string, foodId: string) {
+    await this.assertPersonalServingOwner(userId, servingId);
+    const food = await this.findVisibleFood(foodId, userId);
+    if (!food) throw new NotFoundException('Food not found');
+
+    await this.db
+      .insert(personalServingFoodLinks)
+      .values({ servingId, foodId })
+      .onConflictDoNothing();
+
+    return this.personalServingById(userId, servingId);
+  }
+
+  async unlinkPersonalServingFood(userId: string, servingId: string, foodId: string) {
+    await this.assertPersonalServingOwner(userId, servingId);
+    const [deleted] = await this.db
+      .delete(personalServingFoodLinks)
+      .where(
+        and(
+          eq(personalServingFoodLinks.servingId, servingId),
+          eq(personalServingFoodLinks.foodId, foodId),
+        ),
+      )
+      .returning({ foodId: personalServingFoodLinks.foodId });
+
+    if (!deleted) throw new NotFoundException('Serving link not found');
+    return { servingId, foodId };
+  }
+
+  /** Adds a reusable personal portion and attaches it to this product. */
   async addServing(
     userId: string,
     foodId: string,
     data: CreateFoodServingDto,
   ): Promise<FoodServing> {
-    const food = await this.findVisibleFood(foodId, userId);
-    if (!food) throw new NotFoundException('Food not found');
-
-    await this.assertServingNameFree(foodId, userId, data.name);
-
-    const [serving] = await this.db
-      .insert(foodServings)
-      .values({
-        foodId,
-        name: data.name,
-        grams: data.grams,
-        source: SERVING_SOURCE_USER,
-        createdBy: userId,
-      })
-      .returning();
-
-    return serving!;
+    const serving = await this.createPersonalServing(userId, { ...data, foodId });
+    return {
+      id: serving.id,
+      foodId,
+      name: serving.name,
+      grams: serving.grams,
+      source: SERVING_SOURCE_USER,
+      createdBy: userId,
+      createdAt: serving.createdAt,
+    };
   }
 
   async updateServing(
@@ -1770,70 +1940,38 @@ export class FoodService {
     servingId: string,
     data: UpdateFoodServingDto,
   ): Promise<FoodServing> {
-    if (data.name !== undefined) {
-      await this.assertServingNameFree(foodId, userId, data.name, servingId);
-    }
+    const linked = await this.db
+      .select({ servingId: personalServingFoodLinks.servingId })
+      .from(personalServingFoodLinks)
+      .innerJoin(
+        personalServingTemplates,
+        eq(personalServingFoodLinks.servingId, personalServingTemplates.id),
+      )
+      .where(
+        and(
+          eq(personalServingFoodLinks.servingId, servingId),
+          eq(personalServingFoodLinks.foodId, foodId),
+          eq(personalServingTemplates.createdBy, userId),
+        ),
+      )
+      .limit(1);
+    if (!linked[0]) throw new NotFoundException('Serving not found');
 
-    const [updated] = await this.db
-      .update(foodServings)
-      .set({
-        ...(data.name !== undefined ? { name: data.name } : {}),
-        ...(data.grams !== undefined ? { grams: data.grams } : {}),
-      })
-      .where(this.servingOwnershipClause(userId, foodId, servingId))
-      .returning();
-
-    // A catalog portion or someone else's portion reports as missing: a 403
-    // would confirm rows the caller must not learn about.
-    if (!updated) throw new NotFoundException('Serving not found');
-
-    return updated;
+    const serving = await this.updatePersonalServing(userId, servingId, data);
+    return {
+      id: serving.id,
+      foodId,
+      name: serving.name,
+      grams: serving.grams,
+      source: SERVING_SOURCE_USER,
+      createdBy: userId,
+      createdAt: serving.createdAt,
+    };
   }
 
   async removeServing(userId: string, foodId: string, servingId: string) {
-    const [deleted] = await this.db
-      .delete(foodServings)
-      .where(this.servingOwnershipClause(userId, foodId, servingId))
-      .returning({ id: foodServings.id });
-
-    if (!deleted) throw new NotFoundException('Serving not found');
-
+    await this.unlinkPersonalServingFood(userId, servingId, foodId);
     return { id: servingId };
-  }
-
-  /**
-   * Portions are identified by name inside the product as seen by this user:
-   * system portions and the user's own portions share one visible namespace.
-   */
-  private async assertServingNameFree(
-    foodId: string,
-    userId: string,
-    name: string,
-    excludeServingId?: string,
-  ) {
-    const conditions = [
-      eq(foodServings.foodId, foodId),
-      eq(foodServings.name, name),
-      or(
-        eq(foodServings.source, SERVING_SOURCE_SYSTEM),
-        and(
-          eq(foodServings.source, SERVING_SOURCE_USER),
-          eq(foodServings.createdBy, userId),
-        ),
-      ),
-    ];
-
-    if (excludeServingId) {
-      conditions.push(ne(foodServings.id, excludeServingId));
-    }
-
-    const [duplicate] = await this.db
-      .select({ id: foodServings.id })
-      .from(foodServings)
-      .where(and(...conditions))
-      .limit(1);
-
-    if (duplicate) throw new ConflictException('Serving already exists');
   }
 
   async createFood(userId: string, data: CreateFoodDto) {
@@ -1861,14 +1999,18 @@ export class FoodService {
       if (!food) throw new Error('Failed to create food');
 
       if (data.servings?.length) {
-        await tx.insert(foodServings).values(
-          data.servings.map((s) => ({
-            foodId: food.id,
-            name: s.name,
-            grams: s.grams,
-            source: SERVING_SOURCE_USER,
-            createdBy: userId,
-          })),
+        const created = await tx
+          .insert(personalServingTemplates)
+          .values(
+            data.servings.map((serving) => ({
+              name: serving.name,
+              grams: serving.grams,
+              createdBy: userId,
+            })),
+          )
+          .returning({ id: personalServingTemplates.id });
+        await tx.insert(personalServingFoodLinks).values(
+          created.map((serving) => ({ servingId: serving.id, foodId: food.id })),
         );
       }
 

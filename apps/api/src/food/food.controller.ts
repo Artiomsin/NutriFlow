@@ -35,6 +35,9 @@ import {
   createFoodSchema,
   createFoodServingSchema,
   updateFoodServingSchema,
+  createPersonalServingSchema,
+  updatePersonalServingSchema,
+  personalServingFoodLinkSchema,
   createFoodCategorySchema,
   updateFoodCategorySchema,
   searchFoodQuerySchema,
@@ -54,6 +57,9 @@ import type {
   CreateFoodDto,
   CreateFoodServingDto,
   UpdateFoodServingDto,
+  CreatePersonalServingDto,
+  UpdatePersonalServingDto,
+  PersonalServingFoodLinkDto,
   CreateFoodCategoryDto,
   UpdateFoodCategoryDto,
   SearchFoodQueryDto,
@@ -336,6 +342,57 @@ export class FoodController {
   }
 
   // ── Servings (portions of a product) ─────────────────────────
+
+  @Get('personal-servings')
+  listPersonalServings(@User() user: AuthPayload) {
+    return this.foodService.listPersonalServings(user.userId);
+  }
+
+  @Post('personal-servings')
+  createPersonalServing(
+    @User() user: AuthPayload,
+    @Body(new ZodValidationPipe(createPersonalServingSchema))
+    data: CreatePersonalServingDto,
+  ) {
+    return this.foodService.createPersonalServing(user.userId, data);
+  }
+
+  @Patch('personal-servings/:servingId')
+  updatePersonalServing(
+    @User() user: AuthPayload,
+    @Param('servingId', ParseUUIDPipe) servingId: string,
+    @Body(new ZodValidationPipe(updatePersonalServingSchema))
+    data: UpdatePersonalServingDto,
+  ) {
+    return this.foodService.updatePersonalServing(user.userId, servingId, data);
+  }
+
+  @Delete('personal-servings/:servingId')
+  deletePersonalServing(
+    @User() user: AuthPayload,
+    @Param('servingId', ParseUUIDPipe) servingId: string,
+  ) {
+    return this.foodService.deletePersonalServing(user.userId, servingId);
+  }
+
+  @Post('personal-servings/:servingId/foods')
+  linkPersonalServingFood(
+    @User() user: AuthPayload,
+    @Param('servingId', ParseUUIDPipe) servingId: string,
+    @Body(new ZodValidationPipe(personalServingFoodLinkSchema))
+    data: PersonalServingFoodLinkDto,
+  ) {
+    return this.foodService.linkPersonalServingFood(user.userId, servingId, data.foodId);
+  }
+
+  @Delete('personal-servings/:servingId/foods/:foodId')
+  unlinkPersonalServingFood(
+    @User() user: AuthPayload,
+    @Param('servingId', ParseUUIDPipe) servingId: string,
+    @Param('foodId', ParseUUIDPipe) foodId: string,
+  ) {
+    return this.foodService.unlinkPersonalServingFood(user.userId, servingId, foodId);
+  }
 
   @Post('foods/:id/servings')
   addServing(

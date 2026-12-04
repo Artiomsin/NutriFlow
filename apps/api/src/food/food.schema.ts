@@ -161,6 +161,22 @@ export const updateFoodServingSchema = createFoodServingSchema.partial();
 export type CreateFoodServingDto = z.infer<typeof createFoodServingSchema>;
 export type UpdateFoodServingDto = z.infer<typeof updateFoodServingSchema>;
 
+// ── Reusable personal servings ──────────────────────────────────
+
+export const createPersonalServingSchema = createFoodServingSchema.extend({
+  foodId: z.string().uuid().optional(),
+});
+
+export const updatePersonalServingSchema = updateFoodServingSchema;
+
+export const personalServingFoodLinkSchema = z.object({
+  foodId: z.string().uuid(),
+});
+
+export type CreatePersonalServingDto = z.infer<typeof createPersonalServingSchema>;
+export type UpdatePersonalServingDto = z.infer<typeof updatePersonalServingSchema>;
+export type PersonalServingFoodLinkDto = z.infer<typeof personalServingFoodLinkSchema>;
+
 export const searchFoodQuerySchema = z.object({
   q: z.string().trim().min(1).max(100),
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
