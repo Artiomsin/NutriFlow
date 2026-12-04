@@ -59,10 +59,11 @@ struct UpdateFoodEntryRequest: Encodable, Sendable {
     let categoryName: String?
     let categoryNameChanged: Bool
     let nutritionMode: FoodNutritionMode?
+    let updatePersonalFood: Bool?
 
     enum CodingKeys: String, CodingKey {
         case name, calories, protein, fat, carbs
-        case grams, unit, foodId, date, imageUrl, categoryName, nutritionMode
+        case grams, unit, foodId, date, imageUrl, categoryName, nutritionMode, updatePersonalFood
     }
 
     func encode(to encoder: Encoder) throws {
@@ -84,6 +85,7 @@ struct UpdateFoodEntryRequest: Encodable, Sendable {
             try container.encode(categoryName, forKey: .categoryName)
         }
         try container.encodeIfPresent(nutritionMode, forKey: .nutritionMode)
+        try container.encodeIfPresent(updatePersonalFood, forKey: .updatePersonalFood)
     }
 }
 

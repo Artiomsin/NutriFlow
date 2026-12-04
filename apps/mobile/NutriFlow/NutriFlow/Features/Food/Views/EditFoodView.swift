@@ -25,6 +25,7 @@ struct EditFoodView: View {
 
     @State private var prefsStore = PreferencesStore.shared
     @State private var isManagingServings = false
+    @State private var isChoosingPersonalFoodUpdate = false
 
     var body: some View {
         NavigationStack {
@@ -84,6 +85,21 @@ struct EditFoodView: View {
             }
             .onChange(of: prefsStore.preferredUnits) { old, new in viewModel.convertUnits(from: old, to: new) }
             .onDisappear { focusedField = nil }
+            .confirmationDialog(
+                "Where should these nutrition changes apply?",
+                isPresented: $isChoosingPersonalFoodUpdate,
+                titleVisibility: .visible
+            ) {
+                Button("This entry only") {
+                    save(updatePersonalFood: false)
+                }
+                Button("Update my food") {
+                    save(updatePersonalFood: true)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Updating your food changes its nutrition for future entries.")
+            }
             .sheet(isPresented: $isManagingServings) {
                 if let servingsViewModel = viewModel.makeFoodServingsViewModel() {
                     FoodServingsView(viewModel: servingsViewModel)
@@ -441,12 +457,18 @@ struct EditFoodView: View {
         .opacity((viewModel.name.trimmingCharacters(in: .whitespaces).isEmpty || viewModel.isLoading) ? 0.6 : 1)
     }
 
-    private func save() {
+    private func save(updatePersonalFood: Bool? = nil) {
         focusedField = nil
         Task {
-            guard await viewModel.save() else { return }
-            dismiss()
-            await onSave()
+            switch await viewModel.save(updatePersonalFood: updatePersonalFood) {
+            case .saved:
+                dismiss()
+                await onSave()
+            case .needsPersonalFoodUpdateChoice:
+                isChoosingPersonalFoodUpdate = true
+            case .failed:
+                break
+            }
         }
     }
 }

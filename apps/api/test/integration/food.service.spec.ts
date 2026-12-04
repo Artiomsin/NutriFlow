@@ -423,6 +423,63 @@ describe('FoodService.update', () => {
     expect(updated!.nutritionMode).toBe('manual');
   });
 
+  it('updates personal food nutrition only when explicitly requested', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'My oats',
+      caloriesPer100g: 200,
+      proteinPer100g: 10,
+      fatPer100g: 6,
+      carbsPer100g: 30,
+      source: 'user',
+      createdBy: user.id,
+    });
+    const entry = await service.create(user.id, {
+      name: food.name,
+      foodId: food.id,
+      grams: 150,
+      calories: 300,
+      protein: 15,
+      fat: 9,
+      carbs: 45,
+      date: '2026-09-03',
+    });
+
+    const entryOnly = await service.update(user.id, entry!.id, {
+      calories: 330,
+      protein: 30,
+      fat: 12,
+      carbs: 18,
+    });
+    const [unchangedFood] = await tx
+      .select()
+      .from(foods)
+      .where(eq(foods.id, food.id));
+
+    expect(entryOnly!.nutritionMode).toBe('manual');
+    expect(unchangedFood!.caloriesPer100g).toBe(200);
+    expect(unchangedFood!.proteinPer100g).toBe(10);
+
+    const productUpdate = await service.update(user.id, entry!.id, {
+      calories: 360,
+      protein: 30,
+      fat: 12,
+      carbs: 18,
+      updatePersonalFood: true,
+    });
+    const [updatedFood] = await tx
+      .select()
+      .from(foods)
+      .where(eq(foods.id, food.id));
+
+    expect(productUpdate!.nutritionMode).toBe('derived');
+    expect(productUpdate!.calories).toBe(360);
+    expect(updatedFood!.caloriesPer100g).toBe(240);
+    expect(updatedFood!.proteinPer100g).toBe(20);
+    expect(updatedFood!.fatPer100g).toBe(8);
+    expect(updatedFood!.carbsPer100g).toBe(12);
+  });
+
   it('restores catalog nutrition when a manual entry switches to derived', async () => {
     const user = await createUser(tx);
     const food = await createCatalogFood(tx, {

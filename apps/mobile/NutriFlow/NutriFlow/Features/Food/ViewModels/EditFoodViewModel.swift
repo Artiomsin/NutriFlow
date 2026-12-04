@@ -7,6 +7,12 @@ import PhotosUI
 @Observable
 @MainActor
 final class EditFoodViewModel {
+    enum SaveResult {
+        case saved
+        case needsPersonalFoodUpdateChoice
+        case failed
+    }
+
     let entry: FoodEntry
     private let foodService: FoodServiceProtocol
     @ObservationIgnored private weak var coordinator: AppCoordinator?
@@ -343,8 +349,8 @@ final class EditFoodViewModel {
         error = nil
     }
 
-    func save() async -> Bool {
-        guard !isLoading else { return false }
+    func save(updatePersonalFood: Bool? = nil) async -> SaveResult {
+        guard !isLoading else { return .failed }
 
         fieldErrors.removeAll()
 
@@ -383,7 +389,7 @@ final class EditFoodViewModel {
         guard fieldErrors.isEmpty,
               let gramsInG,
               let caloriesValue else {
-            return false
+            return .failed
         }
 
         let caloriesInKcal = UnitConversion.roundedForNutritionStorage(
@@ -416,8 +422,20 @@ final class EditFoodViewModel {
             !approximatelyEqual(proteinInGrams, entry.protein) ||
             !approximatelyEqual(fatInGrams, entry.fat) ||
             !approximatelyEqual(carbsInGrams, entry.carbs)
-        let sendsManualNutrition = !usesDerivedNutrition && nutritionWasEdited
-        let nutritionModeToSend: FoodNutritionMode? = if sendsManualNutrition {
+        let needsPersonalFoodUpdateChoice =
+            catalogFood?.source == "user" &&
+            nutritionWasEdited &&
+            !usesDerivedNutrition
+        guard !needsPersonalFoodUpdateChoice || updatePersonalFood != nil else {
+            return .needsPersonalFoodUpdateChoice
+        }
+        let updatesPersonalFood = needsPersonalFoodUpdateChoice && updatePersonalFood == true
+        let sendsManualNutrition =
+            !usesDerivedNutrition && nutritionWasEdited && !updatesPersonalFood
+        let sendsNutrition = sendsManualNutrition || updatesPersonalFood
+        let nutritionModeToSend: FoodNutritionMode? = if updatesPersonalFood {
+            .derived
+        } else if sendsManualNutrition {
             .manual
         } else if nutritionMode != entry.nutritionMode {
             nutritionMode
@@ -441,10 +459,10 @@ final class EditFoodViewModel {
             try await foodService.updateFoodEntry(
                 id: entry.id,
                 name: trimmedName == entry.name ? nil : trimmedName,
-                calories: sendsManualNutrition ? caloriesInKcal : nil,
-                protein: sendsManualNutrition ? proteinInGrams : nil,
-                fat: sendsManualNutrition ? fatInGrams : nil,
-                carbs: sendsManualNutrition ? carbsInGrams : nil,
+                calories: sendsNutrition ? caloriesInKcal : nil,
+                protein: sendsNutrition ? proteinInGrams : nil,
+                fat: sendsNutrition ? fatInGrams : nil,
+                carbs: sendsNutrition ? carbsInGrams : nil,
                 grams: gramsChanged ? gramsInG : nil,
                 unit: nil,
                 foodId: nil,
@@ -452,13 +470,14 @@ final class EditFoodViewModel {
                 imageUrl: imageUrl,
                 categoryName: selectedCategoryName,
                 categoryNameChanged: categoryNameChanged,
-                nutritionMode: nutritionModeToSend
+                nutritionMode: nutritionModeToSend,
+                updatePersonalFood: updatesPersonalFood ? true : nil
             )
 
-            return true
+            return .saved
         } catch {
             handle(error)
-            return false
+            return .failed
         }
     }
 

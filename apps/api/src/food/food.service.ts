@@ -686,6 +686,12 @@ export class FoodService {
         : [undefined];
     const isUserFood =
       originalFood?.source === 'user' && originalFood?.createdBy === userId;
+    // This is an explicit product correction, not a one-off diary override.
+    // Keep the current entry linked to the corrected product even if an older
+    // client did not send nutritionMode alongside the new flag.
+    const updatesPersonalFood =
+      data.updatePersonalFood === true && isUserFood && hasManualNutritionPatch;
+    if (updatesPersonalFood) newNutritionMode = 'derived';
     const needsFork = !!(
       originalFood &&
       !isUserFood &&
@@ -824,16 +830,18 @@ export class FoodService {
             } else if (
               newFoodId === existing.foodId &&
               food.source === 'user' &&
-              food.createdBy === userId
+              food.createdBy === userId &&
+              (data.name || data.imageUrl || updatesPersonalFood)
             ) {
               const foodUpdates: Record<string, unknown> = {};
               if (data.name) foodUpdates.name = data.name;
               if (data.imageUrl) foodUpdates.imageUrl = data.imageUrl;
               if (
-                data.calories !== undefined ||
-                data.protein !== undefined ||
-                data.fat !== undefined ||
-                data.carbs !== undefined
+                updatesPersonalFood &&
+                (data.calories !== undefined ||
+                  data.protein !== undefined ||
+                  data.fat !== undefined ||
+                  data.carbs !== undefined)
               ) {
                 const per100gRatio = g > 0 ? 100 / g : 1;
                 if (data.calories !== undefined)

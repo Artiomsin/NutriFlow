@@ -1677,6 +1677,9 @@
     "This updates only the targets in the recommendation. You can review or change them later in Goals." : {
 
     },
+    "This entry only" : {
+
+    },
     "Time" : {
 
     },
@@ -1734,6 +1737,9 @@
     "Update my goals to match my stats" : {
 
     },
+    "Update my food" : {
+
+    },
     "Update the plan for your current goal, or choose a new direction to start a new cycle." : {
 
     },
@@ -1741,6 +1747,9 @@
 
     },
     "Updates automatically when you travel." : {
+
+    },
+    "Updating your food changes its nutrition for future entries." : {
 
     },
     "Use automatic" : {
@@ -1813,6 +1822,9 @@
 
     },
     "Will be saved without a category" : {
+
+    },
+    "Where should these nutrition changes apply?" : {
 
     },
     "Workout history" : {
