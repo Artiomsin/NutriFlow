@@ -39,7 +39,9 @@ final class MockFoodService: FoodServiceProtocol {
         foodId: String?,
         date: String?,
         imageUrl: String?,
-        categoryName: String?
+        categoryName: String?,
+        categoryNameChanged: Bool,
+        nutritionMode: FoodNutritionMode?
     ) async throws -> FoodEntry {
         FoodEntry(id: id, userId: "1", name: name ?? "Updated", calories: calories ?? 100, protein: protein, fat: fat, carbs: carbs, foodId: foodId, grams: grams, unit: unit ?? "g", categoryName: categoryName,categoryIcon: nil, imageUrl: nil, createdAt: "2026-05-18T10:00:00Z", updatedAt: "2026-05-18T11:00:00Z")
     }

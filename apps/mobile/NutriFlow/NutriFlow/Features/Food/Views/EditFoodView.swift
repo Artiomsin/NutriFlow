@@ -147,6 +147,13 @@ struct EditFoodView: View {
             VStack(alignment: .leading, spacing: 14) {
                 sectionLabel("Macros", icon: "chart.pie.fill")
 
+                if viewModel.isManualNutrition {
+                    Label("Manual nutrition — changing the weight keeps these values.", systemImage: "hand.draw.fill")
+                        .font(.caption)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 HStack(spacing: 12) {
                     AppTextField(
                         title: viewModel.proteinLabel,

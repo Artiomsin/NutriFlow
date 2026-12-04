@@ -30,6 +30,7 @@ final class EditFoodViewModel {
     var categories: [FoodCategory] = []
     var categoriesError: AppError?
     var selectedCategoryName: String?
+    var nutritionMode: FoodNutritionMode
     var catalogFood: CatalogFood?
     var servings: [FoodServing] = []
     var selectedServingID: String?
@@ -89,6 +90,7 @@ final class EditFoodViewModel {
             return UnitConversion.formatDisplayValue(value, displayUnit: unit)
         } ?? ""
         self.selectedCategoryName = entry.categoryName
+        self.nutritionMode = entry.nutritionMode
     }
 
     func trackScreenView() {
@@ -222,6 +224,8 @@ final class EditFoodViewModel {
     // MARK: - Preset portions
 
     var hasFoodForServings: Bool { entry.foodId != nil }
+
+    var isManualNutrition: Bool { nutritionMode == .manual }
 
     func loadServings() async {
         guard let foodID = entry.foodId,
@@ -393,13 +397,23 @@ final class EditFoodViewModel {
                 .map(UnitConversion.roundedForNutritionStorage)
         }
         let gramsChanged = !approximatelyEqual(gramsInG, entry.grams)
-        let usesAutoCalculatedNutrition = gramsChanged && isAutoCalculatedNutrition(
+        let usesAutoCalculatedNutrition =
+            nutritionMode == .derived &&
+            gramsChanged &&
+            isAutoCalculatedNutrition(
             calories: caloriesInKcal,
             protein: proteinInGrams,
             fat: fatInGrams,
             carbs: carbsInGrams
         )
+        let nutritionWasEdited =
+            !approximatelyEqual(caloriesInKcal, entry.calories) ||
+            !approximatelyEqual(proteinInGrams, entry.protein) ||
+            !approximatelyEqual(fatInGrams, entry.fat) ||
+            !approximatelyEqual(carbsInGrams, entry.carbs)
+        let sendsManualNutrition = !usesAutoCalculatedNutrition && nutritionWasEdited
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let categoryNameChanged = selectedCategoryName != entry.categoryName
 
         error = nil
         isLoading = true
@@ -415,20 +429,18 @@ final class EditFoodViewModel {
             try await foodService.updateFoodEntry(
                 id: entry.id,
                 name: trimmedName == entry.name ? nil : trimmedName,
-                calories: usesAutoCalculatedNutrition ? nil : caloriesInKcal,
-                protein: usesAutoCalculatedNutrition ? nil : proteinInGrams,
-                fat: usesAutoCalculatedNutrition ? nil : fatInGrams,
-                carbs: usesAutoCalculatedNutrition ? nil : carbsInGrams,
+                calories: sendsManualNutrition ? caloriesInKcal : nil,
+                protein: sendsManualNutrition ? proteinInGrams : nil,
+                fat: sendsManualNutrition ? fatInGrams : nil,
+                carbs: sendsManualNutrition ? carbsInGrams : nil,
                 grams: gramsChanged ? gramsInG : nil,
                 unit: nil,
                 foodId: nil,
                 date: nil,
                 imageUrl: imageUrl,
-                // PATCH treats an explicit null as "detach category" and an
-                // omitted field as "leave unchanged", while UpdateFoodEntryRequest
-                // always encodes categoryName. Send the effective value so an
-                // untouched category is preserved; "None" still sends null.
-                categoryName: selectedCategoryName
+                categoryName: selectedCategoryName,
+                categoryNameChanged: categoryNameChanged,
+                nutritionMode: sendsManualNutrition ? .manual : nil
             )
 
             return true
@@ -482,6 +494,12 @@ final class EditFoodViewModel {
     }
 
     func recalculateMacros(from gramsString: String) {
+        // Manual values belong to this diary entry. Changing only its weight
+        // must never silently replace them with catalog-derived nutrition.
+        guard nutritionMode == .derived else {
+            recalculatedNutrition = nil
+            return
+        }
         guard let baseGrams = entry.grams, baseGrams > 0 else {
             recalculatedNutrition = nil
             return

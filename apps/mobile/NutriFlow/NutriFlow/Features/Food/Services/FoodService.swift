@@ -84,7 +84,9 @@ final class FoodService: FoodServiceProtocol, Sendable {
         foodId: String?,
         date: String?,
         imageUrl: String?,
-        categoryName: String?
+        categoryName: String?,
+        categoryNameChanged: Bool,
+        nutritionMode: FoodNutritionMode?
     ) async throws -> FoodEntry {
         let request = APIRequest(
             path: FoodEndpoints.updateFoodEntry(id: id),
@@ -100,7 +102,9 @@ final class FoodService: FoodServiceProtocol, Sendable {
                 foodId: foodId,
                 date: date,
                 imageUrl: imageUrl,
-                categoryName: categoryName
+                categoryName: categoryName,
+                categoryNameChanged: categoryNameChanged,
+                nutritionMode: nutritionMode
             )
         )
         return try await client.send(request)
