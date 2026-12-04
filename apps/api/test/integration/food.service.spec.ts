@@ -367,7 +367,7 @@ describe('FoodService.delete', () => {
 });
 
 describe('FoodService.update', () => {
-  it('scales a non-catalog entry when grams change', async () => {
+  it('keeps manually entered nutrition when grams change', async () => {
     const user = await createUser(tx);
     const [entry] = await tx
       .insert(foodEntries)
@@ -380,15 +380,47 @@ describe('FoodService.update', () => {
         protein: 2,
         fat: 15,
         carbs: 9,
+        nutritionMode: 'manual',
         entryDate: '2026-09-01',
       })
       .returning();
 
     const updated = await service.update(user.id, entry!.id, { grams: 200 });
-    expect(updated!.calories).toBe(320);
-    expect(updated!.protein).toBe(4);
-    expect(updated!.fat).toBe(30);
-    expect(updated!.carbs).toBe(18);
+    expect(updated!.calories).toBe(160);
+    expect(updated!.protein).toBe(2);
+    expect(updated!.fat).toBe(15);
+    expect(updated!.carbs).toBe(9);
+    expect(updated!.nutritionMode).toBe('manual');
+  });
+
+  it('keeps manual catalog-entry nutrition when only grams change', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'Chicken breast',
+      caloriesPer100g: 165,
+      proteinPer100g: 31,
+      source: 'system',
+    });
+    const entry = await service.create(user.id, {
+      name: food.name,
+      foodId: food.id,
+      grams: 100,
+      calories: 165,
+      protein: 31,
+      fat: 0,
+      carbs: 0,
+      date: '2026-09-02',
+    });
+
+    await service.update(user.id, entry!.id, {
+      calories: 180,
+      protein: 35,
+    });
+    const updated = await service.update(user.id, entry!.id, { grams: 200 });
+
+    expect(updated!.calories).toBe(180);
+    expect(updated!.protein).toBe(35);
+    expect(updated!.nutritionMode).toBe('manual');
   });
 
   it('forks a shared catalog product when its name changes', async () => {
@@ -506,6 +538,7 @@ describe('FoodService.update', () => {
         protein: 15,
         fat: 10,
         carbs: 30,
+        nutritionMode: 'manual',
         entryDate: '2026-10-06',
       })
       .returning();

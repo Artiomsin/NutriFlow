@@ -469,11 +469,13 @@ export class FoodService {
         fat: data.fat ?? 0,
         carbs: data.carbs ?? 0,
       };
+      const nutritionMode =
+        data.nutritionMode ?? (foodId ? 'derived' : 'manual');
 
       // A catalog-backed entry always derives its nutrition from the product
       // and the validated portion. This keeps Food Analysis, the iOS preview,
       // and persisted totals from drifting when a person changes the weight.
-      if (foodId && data.grams !== undefined) {
+      if (nutritionMode === 'derived' && foodId && data.grams !== undefined) {
         const [food] = await tx
           .select()
           .from(foods)
@@ -505,6 +507,7 @@ export class FoodService {
           protein: entryNutrition.protein,
           fat: entryNutrition.fat,
           carbs: entryNutrition.carbs,
+          nutritionMode,
           imageUrl: data.imageUrl,
           entryDate,
         })
@@ -577,6 +580,7 @@ export class FoodService {
         protein: foodEntries.protein,
         fat: foodEntries.fat,
         carbs: foodEntries.carbs,
+        nutritionMode: foodEntries.nutritionMode,
         createdAt: foodEntries.createdAt,
         updatedAt: foodEntries.updatedAt,
         categoryName: foodCategories.name,
@@ -660,33 +664,18 @@ export class FoodService {
     let newProtein = data.protein ?? existing.protein ?? 0;
     let newFat = data.fat ?? existing.fat ?? 0;
     let newCarbs = data.carbs ?? existing.carbs ?? 0;
+    const hasManualNutritionPatch =
+      data.calories !== undefined ||
+      data.protein !== undefined ||
+      data.fat !== undefined ||
+      data.carbs !== undefined;
+    let newNutritionMode =
+      data.nutritionMode ??
+      (hasManualNutritionPatch ? 'manual' : existing.nutritionMode);
     let newEntryDate: string | SQL<unknown> =
       data.date ?? existing.entryDate ?? sql`CURRENT_DATE`;
     let newImageUrl = data.imageUrl ?? existing.imageUrl;
     let newUnit = data.unit ?? existing.unit;
-    // A manual/AI entry without a catalog product has nutrients defined
-    // for a specific portion. When grams change we scale them proportionally.
-    if (
-      !existing.foodId &&
-      data.grams !== undefined &&
-      existing.grams &&
-      existing.grams > 0
-    ) {
-      const ratio = data.grams / existing.grams;
-      if (data.calories === undefined) {
-        newCalories = roundNutrition(existing.calories * ratio);
-      }
-      if (data.protein === undefined) {
-        newProtein = roundNutrition((existing.protein ?? 0) * ratio);
-      }
-      if (data.fat === undefined) {
-        newFat = roundNutrition((existing.fat ?? 0) * ratio);
-      }
-      if (data.carbs === undefined) {
-        newCarbs = roundNutrition((existing.carbs ?? 0) * ratio);
-      }
-    }
-
     const [originalFood] =
       existing.foodId && !data.foodId
         ? await this.db
@@ -712,6 +701,7 @@ export class FoodService {
       data.protein !== undefined ||
       data.fat !== undefined ||
       data.carbs !== undefined ||
+      data.nutritionMode !== undefined ||
       data.imageUrl ||
       data.date ||
       data.unit !== undefined ||
@@ -781,21 +771,22 @@ export class FoodService {
             // A changed portion is authoritative. Recalculate from the
             // catalog's per-100g values using the validated three-decimal
             // amount, instead of accepting stale client-side totals.
-            const foodChanged =
-              existing.foodId != null && newFoodId !== existing.foodId;
+            const foodChanged = newFoodId !== existing.foodId;
             // Recompute from the catalog when the product or the portion size changes.
             const weightChanged = data.grams !== undefined || foodChanged;
-            newCalories = weightChanged
+            const shouldDeriveNutrition =
+              newNutritionMode === 'derived' && weightChanged;
+            newCalories = shouldDeriveNutrition
               ? (data.calories ?? roundNutrition(food.caloriesPer100g * ratio))
               : newCalories;
-            newProtein = weightChanged
+            newProtein = shouldDeriveNutrition
               ? (data.protein ??
                 roundNutrition((food.proteinPer100g ?? 0) * ratio))
               : newProtein;
-            newFat = weightChanged
+            newFat = shouldDeriveNutrition
               ? (data.fat ?? roundNutrition((food.fatPer100g ?? 0) * ratio))
               : newFat;
-            newCarbs = weightChanged
+            newCarbs = shouldDeriveNutrition
               ? (data.carbs ?? roundNutrition((food.carbsPer100g ?? 0) * ratio))
               : newCarbs;
 
@@ -883,6 +874,7 @@ export class FoodService {
             protein: newProtein,
             fat: newFat,
             carbs: newCarbs,
+            nutritionMode: newNutritionMode,
             imageUrl: newImageUrl,
             entryDate: newEntryDate as any,
             updatedAt: new Date(),

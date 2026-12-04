@@ -56,6 +56,12 @@ export const foodEntries = app.table(
       mode: 'number',
     }).default(0),
 
+    // Whether the saved totals are calculated from the linked product or were
+    // explicitly entered for this diary entry. This never changes catalog data.
+    nutritionMode: varchar('nutrition_mode', { length: 10 })
+      .notNull()
+      .default('derived'),
+
     imageUrl: varchar('image_url', { length: 500 }),
 
     entryDate: date('entry_date').notNull(),
@@ -80,6 +86,10 @@ export const foodEntries = app.table(
         AND ${table.protein} >= 0 AND ${table.protein} <= 1000
         AND ${table.fat} >= 0 AND ${table.fat} <= 1000
         AND ${table.carbs} >= 0 AND ${table.carbs} <= 1000`,
+    ),
+    nutritionModeValues: check(
+      'food_entries_nutrition_mode_values',
+      sql`${table.nutritionMode} IN ('derived', 'manual')`,
     ),
   }),
 );
