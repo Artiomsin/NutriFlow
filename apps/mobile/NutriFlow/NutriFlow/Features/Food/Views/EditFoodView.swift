@@ -24,6 +24,7 @@ struct EditFoodView: View {
     }
 
     @State private var prefsStore = PreferencesStore.shared
+    @State private var isManagingServings = false
 
     var body: some View {
         NavigationStack {
@@ -33,6 +34,9 @@ struct EditFoodView: View {
                     foodSection()
                     macrosSection()
                     servingSection()
+                    if viewModel.hasFoodForServings {
+                        portionsSection()
+                    }
                     if let categoriesError = viewModel.categoriesError {
                         ErrorView(error: categoriesError) { viewModel.retryCategories() }
                     }
@@ -41,22 +45,6 @@ struct EditFoodView: View {
                         categorySection()
                     } else if viewModel.isCatalogFood {
                         readOnlyCategorySection()
-                    }
-
-                    if viewModel.showNameWarning {
-                        HStack(spacing: 6) {
-                            Image(systemName: "exclamationmark.circle.fill")
-                                .font(.caption)
-                            Text("Change the name to save")
-                                .font(.caption.weight(.semibold))
-                        }
-                        .foregroundColor(.red)
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 14)
-                        .frame(maxWidth: .infinity)
-                        .background(.red.opacity(0.1))
-                        .cornerRadius(AppRadius.medium)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
 
                     if let error = viewModel.error {
@@ -70,7 +58,6 @@ struct EditFoodView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(AppColors.background.ignoresSafeArea())
-            .animation(.easeInOut(duration: 0.25), value: viewModel.showNameWarning)
             .navigationTitle("Edit Food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -82,6 +69,7 @@ struct EditFoodView: View {
             .task {
             viewModel.trackScreenView()
             await viewModel.loadCategories()
+            await viewModel.loadServings()
         }
             .onChange(of: viewModel.photosItem) { _, item in viewModel.loadImage(item) }
             .onChange(of: viewModel.grams) { _, newValue in
@@ -89,7 +77,6 @@ struct EditFoodView: View {
                 viewModel.clearFieldError("grams")
             }
             .onChange(of: viewModel.name) { _, _ in
-                viewModel.showNameWarning = false
                 viewModel.clearFieldError("name")
             }
             .onChange(of: viewModel.calories) { _, _ in
@@ -97,6 +84,12 @@ struct EditFoodView: View {
             }
             .onChange(of: prefsStore.preferredUnits) { old, new in viewModel.convertUnits(from: old, to: new) }
             .onDisappear { focusedField = nil }
+            .sheet(isPresented: $isManagingServings) {
+                if let servingsViewModel = viewModel.makeFoodServingsViewModel() {
+                    FoodServingsView(viewModel: servingsViewModel)
+                        .presentationDetents([.large])
+                }
+            }
         }
         .tint(AppColors.accent)
     }
@@ -233,6 +226,64 @@ struct EditFoodView: View {
                     errorMessage: viewModel.fieldErrors["grams"]
                 ) {
                     keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
+                }
+            }
+        }
+    }
+
+    private func portionsSection() -> some View {
+        AppCard {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    sectionLabel("Preset Portions", icon: "list.bullet.rectangle")
+
+                    Spacer()
+
+                    if viewModel.catalogFood != nil {
+                        Button {
+                            isManagingServings = true
+                        } label: {
+                            Label("Manage", systemImage: "slider.horizontal.3")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(AppColors.accent)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(AppColors.accent.opacity(0.12), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                if viewModel.isLoadingServings && viewModel.servings.isEmpty {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                            .tint(AppColors.accent)
+                        Spacer()
+                    }
+                    .padding(.vertical, 8)
+                } else if let error = viewModel.servingsError {
+                    ErrorView(error: error) { viewModel.retryLoadServings() }
+                } else if viewModel.servings.isEmpty {
+                    Text("No preset portions yet. Add familiar portions so you can fill the weight faster next time.")
+                        .font(.caption)
+                        .foregroundColor(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Tap a portion to fill the weight.")
+                        .font(.caption)
+                        .foregroundColor(AppColors.textSecondary)
+
+                    ServingPresetGrid(
+                        servings: viewModel.servings,
+                        selectedID: viewModel.selectedServingID,
+                        onSelect: { serving in
+                            viewModel.selectPreset(serving)
+                        },
+                        amountText: { serving in
+                            viewModel.formattedServingAmount(serving)
+                        }
+                    )
                 }
             }
         }
@@ -379,6 +430,44 @@ struct EditFoodView: View {
 }
 
 #Preview {
+    let food = CatalogFood(
+        id: "1",
+        name: "Chicken Breast",
+        categoryId: nil,
+        categoryName: "Meat",
+        brand: "Organic Farms",
+        caloriesPer100g: 165,
+        proteinPer100g: 31,
+        fatPer100g: 4,
+        carbsPer100g: 0,
+        barcode: nil,
+        imageUrl: nil,
+        source: "user",
+        createdBy: "1",
+        createdAt: "",
+        updatedAt: "",
+        servings: [
+            FoodServing(
+                id: "user-1",
+                foodId: "1",
+                name: "1 breast",
+                grams: 200,
+                source: .user,
+                createdBy: "1",
+                createdAt: nil
+            ),
+            FoodServing(
+                id: "system-1",
+                foodId: "1",
+                name: "100 g",
+                grams: 100,
+                source: .system,
+                createdBy: nil,
+                createdAt: nil
+            )
+        ]
+    )
+
     EditFoodView(
         viewModel: EditFoodViewModel(
             entry: FoodEntry(
@@ -389,7 +478,7 @@ struct EditFoodView: View {
                 protein: 31,
                 fat: 4,
                 carbs: 0,
-                foodId: nil,
+                foodId: "1",
                 grams: 200,
                 unit: "g",
                 categoryName: "Meat", 
@@ -398,7 +487,7 @@ struct EditFoodView: View {
                 createdAt: "2026-07-13T10:00:00Z",
                 updatedAt: nil
             ),
-            foodService: MockFoodService()
+            foodService: MockFoodService(foodById: food)
         ),
         onSave: {}
     )

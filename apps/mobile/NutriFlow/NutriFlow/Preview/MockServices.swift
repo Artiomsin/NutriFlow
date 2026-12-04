@@ -1,6 +1,15 @@
 import Foundation
 
 final class MockFoodService: FoodServiceProtocol {
+    /// Preview hook: lets a screen that reloads a food by id keep the same
+    /// catalog data instead of falling back to the canned "Mock Food".
+    /// Immutable so the `Sendable` conformance stays valid in Swift 6 mode.
+    let foodById: CatalogFood?
+
+    init(foodById: CatalogFood? = nil) {
+        self.foodById = foodById
+    }
+
     func createFoodEntry(name: String, calories: Double, protein: Double?, fat: Double?, carbs: Double?, foodId: String? = nil, grams: Double? = nil, unit: String? = nil, categoryName: String? = nil, categoryId: String? = nil, createPersonalFood: Bool = false, updatePersonalFood: Bool = false, imageUrl: String? = nil, barcode: String? = nil, date: String? = nil) async throws -> FoodEntry {
         FoodEntry(id: UUID().uuidString, userId: "1", name: name, calories: calories, protein: protein, fat: fat, carbs: carbs, foodId: foodId, grams: grams, unit: unit ?? "g", categoryName: categoryName, categoryIcon: nil,imageUrl: imageUrl, createdAt: "2026-05-18T10:00:00Z", updatedAt: nil)
     }
@@ -136,7 +145,10 @@ final class MockFoodService: FoodServiceProtocol {
         ]
     }
     func getFoodById(_ id: String) async throws -> CatalogFood {
-        CatalogFood(id: id, name: "Mock Food", categoryId: "242542", categoryName: "gjhgh", brand: nil, caloriesPer100g: 100, proteinPer100g: 10, fatPer100g: 5, carbsPer100g: 10, barcode: nil, imageUrl: nil, source: "user", createdBy: nil, createdAt: "", updatedAt: "", servings: nil)
+        if let foodById {
+            return foodById
+        }
+        return CatalogFood(id: id, name: "Mock Food", categoryId: "242542", categoryName: "gjhgh", brand: nil, caloriesPer100g: 100, proteinPer100g: 10, fatPer100g: 5, carbsPer100g: 10, barcode: nil, imageUrl: nil, source: "user", createdBy: nil, createdAt: "", updatedAt: "", servings: nil)
     }
 
     func getFoodByBarcode(_ barcode: String) async throws -> CatalogFood {

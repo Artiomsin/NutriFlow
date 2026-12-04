@@ -7,6 +7,9 @@
     "· %@" : {
 
     },
+    "“%@” will be removed from this food. Diary entries that used it stay unchanged." : {
+
+    },
     "(%lld)" : {
 
     },
@@ -134,6 +137,9 @@
     "A record already exists for %@. Saving replaces it." : {
 
     },
+    "About %@" : {
+
+    },
     "Account" : {
 
     },
@@ -165,10 +171,16 @@
     "Add Category" : {
 
     },
+    "Add familiar portions like “1 cup” or “1 breast” so you can log this food faster next time." : {
+
+    },
     "Add Food" : {
 
     },
     "Add photo" : {
+
+    },
+    "Add portion" : {
 
     },
     "Add Portion" : {
@@ -286,9 +298,6 @@
 
     },
     "Change password" : {
-
-    },
-    "Change the name to save" : {
 
     },
     "Changes the period used to calculate your weight trend." : {
@@ -417,10 +426,16 @@
     "Delete \"%@\"? Your foods will remain without a category." : {
 
     },
+    "Delete %@" : {
+
+    },
     "Delete category?" : {
 
     },
     "Delete Food" : {
+
+    },
+    "Delete portion?" : {
 
     },
     "Delete this weight record?" : {
@@ -441,10 +456,16 @@
     "Done" : {
 
     },
+    "Edit %@" : {
+
+    },
     "Edit Category" : {
 
     },
     "Edit Food" : {
+
+    },
+    "Edit Portion" : {
 
     },
     "Edit profile" : {
@@ -1180,6 +1201,9 @@
     "Maintenance range · optional" : {
 
     },
+    "Manage" : {
+
+    },
     "Manage Categories" : {
 
     },
@@ -1267,6 +1291,15 @@
     "No meals logged today" : {
 
     },
+    "No portions yet" : {
+
+    },
+    "No preset portions yet. Add familiar portions so you can fill the weight faster next time." : {
+
+    },
+    "No preset servings yet. Add one to log this food faster next time." : {
+
+    },
     "No profile data. Please create your profile." : {
 
     },
@@ -1352,6 +1385,9 @@
     "Password successfully changed." : {
 
     },
+    "per 100 g" : {
+
+    },
     "Per 100g" : {
 
     },
@@ -1373,6 +1409,9 @@
     "Popular" : {
 
     },
+    "Portions" : {
+
+    },
     "Preset servings" : {
 
     },
@@ -1389,6 +1428,9 @@
 
     },
     "Protein" : {
+
+    },
+    "Read-only" : {
 
     },
     "Recalculate automatically" : {

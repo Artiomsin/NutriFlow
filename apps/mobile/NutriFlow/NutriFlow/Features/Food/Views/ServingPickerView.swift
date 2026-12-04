@@ -8,6 +8,7 @@ struct ServingPickerView: View {
     @FocusState private var gramFieldFocused: Bool
     @State private var prefsStore = PreferencesStore.shared
     @State private var isActive = true
+    @State private var isManagingServings = false
 
     init(viewModel: ServingPickerViewModel, onSave: @escaping () -> Void) {
         _viewModel = State(initialValue: viewModel)
@@ -19,7 +20,7 @@ struct ServingPickerView: View {
             VStack(spacing: 20) {
                 headerSection
                 macroComparison
-                if (viewModel.food.servings?.isEmpty == false) { servingGrid }
+                servingsSection
                 gramInput
                 if let error = viewModel.error {
                     ErrorView(error: error) { viewModel.retrySave() }
@@ -40,6 +41,10 @@ struct ServingPickerView: View {
         }
         .onDisappear { isActive = false; gramFieldFocused = false }
         .onChange(of: prefsStore.preferredUnits) { old, new in viewModel.convertUnits(from: old, to: new) }
+        .sheet(isPresented: $isManagingServings) {
+            FoodServingsView(viewModel: viewModel.makeFoodServingsViewModel())
+                .presentationDetents([.large])
+        }
     }
 
     private var headerSection: some View {
@@ -132,39 +137,45 @@ struct ServingPickerView: View {
         )
     }
 
-    private var servingGrid: some View {
+    private var servingsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Preset servings")
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(AppColors.textPrimary)
+            HStack {
+                Text("Preset servings")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(AppColors.textPrimary)
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                ForEach(viewModel.food.servings ?? []) { serving in
+                Spacer()
+
+                if viewModel.canManageServings {
                     Button {
-                        viewModel.selectPreset(serving)
+                        isManagingServings = true
                     } label: {
-                        VStack(spacing: 2) {
-                            Text(serving.name)
-                                .font(.caption.weight(.medium))
-                                .foregroundColor(viewModel.selectedServing?.id == serving.id ? .white : AppColors.textPrimary)
-                                .lineLimit(1)
-                            Text("\(viewModel.gramsToDisplay(serving.grams)) \(viewModel.displayUnit)")
-                                .font(.caption2)
-                                .foregroundColor(viewModel.selectedServing?.id == serving.id ? .white.opacity(0.8) : AppColors.textTertiary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .fill(viewModel.selectedServing?.id == serving.id ? AppColors.accent : AppColors.surface)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(viewModel.selectedServing?.id == serving.id ? Color.clear : Color.white.opacity(0.06), lineWidth: 0.5)
-                        )
+                        Label("Manage", systemImage: "slider.horizontal.3")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(AppColors.accent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(AppColors.accent.opacity(0.12), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
+            }
+
+            if viewModel.servings.isEmpty {
+                Text("No preset servings yet. Add one to log this food faster next time.")
+                    .font(.caption)
+                    .foregroundColor(AppColors.textSecondary)
+            } else {
+                ServingPresetGrid(
+                    servings: viewModel.servings,
+                    selectedID: viewModel.selectedServing?.id,
+                    onSelect: { serving in
+                        viewModel.selectPreset(serving)
+                    },
+                    amountText: { serving in
+                        "\(viewModel.gramsToDisplay(serving.grams)) \(viewModel.displayUnit)"
+                    }
+                )
             }
         }
     }
@@ -316,32 +327,61 @@ private struct MacroCard: View {
 }
 
 #Preview {
+    let food = CatalogFood(
+        id: "1",
+        name: "Chicken Breast",
+        categoryId: nil,
+        categoryName: nil,
+        brand: "Organic Farms",
+        caloriesPer100g: 165,
+        proteinPer100g: 31,
+        fatPer100g: 4,
+        carbsPer100g: 0,
+        barcode: nil,
+        imageUrl: nil,
+        source: "openfoodfacts",
+        createdBy: nil,
+        createdAt: "",
+        updatedAt: "",
+        servings: [
+            FoodServing(
+                id: "user-1",
+                foodId: "1",
+                name: "1 breast",
+                grams: 200,
+                source: .user,
+                createdBy: "user-1",
+                createdAt: nil
+            ),
+            FoodServing(
+                id: "system-1",
+                foodId: "1",
+                name: "100 g",
+                grams: 100,
+                source: .system,
+                createdBy: nil,
+                createdAt: nil
+            ),
+            FoodServing(
+                id: "system-2",
+                foodId: "1",
+                name: "1 oz",
+                grams: 28.35,
+                source: .system,
+                createdBy: nil,
+                createdAt: nil
+            )
+        ]
+    )
+
+    let service = MockFoodService(foodById: food)
+
     NavigationStack {
         ServingPickerView(
             viewModel: ServingPickerViewModel(
-                food: CatalogFood(
-                    id: "1",
-                    name: "Chicken Breast",
-                    categoryId: nil,
-                    categoryName: nil,
-                    brand: "Organic Farms",
-                    caloriesPer100g: 165,
-                    proteinPer100g: 31,
-                    fatPer100g: 4,
-                    carbsPer100g: 0,
-                    barcode: nil,
-                    imageUrl: nil,
-                    source: "openfoodfacts",
-                    createdBy: nil,
-                    createdAt: "",
-                    updatedAt: "",
-                    servings: [
-                        FoodServing(id: "1", foodId: "1", name: "100g", grams: 100, createdAt: nil),
-                        FoodServing(id: "2", foodId: "1", name: "1 breast", grams: 200, createdAt: nil)
-                    ]
-                ),
-                service: MockFoodService(),
-                todayFoodVM: TodayFoodViewModel(service: MockFoodService(), coordinator: nil),
+                food: food,
+                service: service,
+                todayFoodVM: TodayFoodViewModel(service: service, coordinator: nil),
                 suggestedGrams: 200,
                 suggestedUnit: nil,
                 coordinator: nil
@@ -349,5 +389,4 @@ private struct MacroCard: View {
             onSave: {}
         )
     }
-    
 }
