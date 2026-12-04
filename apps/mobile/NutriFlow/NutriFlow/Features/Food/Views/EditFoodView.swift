@@ -279,7 +279,7 @@ struct EditFoodView: View {
                         Button {
                             isManagingServings = true
                         } label: {
-                            Label("Manage", systemImage: "slider.horizontal.3")
+                            Label("Configure portions", systemImage: "slider.horizontal.3")
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(AppColors.accent)
                                 .padding(.horizontal, 10)

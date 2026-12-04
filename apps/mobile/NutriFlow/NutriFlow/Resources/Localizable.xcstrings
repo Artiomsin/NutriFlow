@@ -7,7 +7,7 @@
     "· %@" : {
 
     },
-    "“%@” will be removed from this food. Diary entries that used it stay unchanged." : {
+    "“%@” stays in My Portions and can still be used with its other foods. Diary entries stay unchanged." : {
 
     },
     "(%lld)" : {
@@ -29,6 +29,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ — %2$@"
+          }
+        }
+      }
+    },
+    "%@ · %lld food%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld food%3$@"
           }
         }
       }
@@ -216,6 +226,9 @@
     "Amount" : {
 
     },
+    "Amount (g)" : {
+
+    },
     "And %lld more" : {
 
     },
@@ -250,6 +263,9 @@
 
     },
     "At least two weeks from today" : {
+
+    },
+    "Attach food" : {
 
     },
     "Automatic" : {
@@ -342,6 +358,9 @@
     "Comfort range" : {
 
     },
+    "Configure portions" : {
+
+    },
     "Connect Apple Health to see sleep history" : {
 
     },
@@ -369,6 +388,9 @@
     "Couldn’t load %@ from Apple Health." : {
 
     },
+    "Couldn’t load portions" : {
+
+    },
     "Couldn’t load the latest workout from Apple Health." : {
 
     },
@@ -382,6 +404,9 @@
 
     },
     "Create a new password" : {
+
+    },
+    "Create a portion, then attach it to the foods where you use it." : {
 
     },
     "Create account" : {
@@ -435,7 +460,10 @@
     "Delete Food" : {
 
     },
-    "Delete portion?" : {
+    "Delete portion" : {
+
+    },
+    "Delete this portion from all attached foods?" : {
 
     },
     "Delete this weight record?" : {
@@ -1204,9 +1232,6 @@
     "Maintenance range · optional" : {
 
     },
-    "Manage" : {
-
-    },
     "Manage Categories" : {
 
     },
@@ -1249,10 +1274,19 @@
     "My Categories" : {
 
     },
+    "My Portions" : {
+
+    },
+    "Name" : {
+
+    },
     "Need at least 2 other nights to compare" : {
 
     },
     "New plan" : {
+
+    },
+    "New Portion" : {
 
     },
     "Next goal review" : {
@@ -1295,6 +1329,9 @@
 
     },
     "No meals logged today" : {
+
+    },
+    "No personal portions" : {
 
     },
     "No portions yet" : {
@@ -1343,6 +1380,9 @@
 
     },
     "None" : {
+
+    },
+    "Not attached to any food yet." : {
 
     },
     "Notifications are disabled" : {
@@ -1409,10 +1449,16 @@
     "Plan timeline" : {
 
     },
+    "Please try again." : {
+
+    },
     "Point the camera at a barcode" : {
 
     },
     "Popular" : {
+
+    },
+    "Portion" : {
 
     },
     "Portions" : {
@@ -1473,6 +1519,18 @@
 
     },
     "Reminders" : {
+
+    },
+    "Remove" : {
+
+    },
+    "Remove portion from this food?" : {
+
+    },
+    "Restore nutrition from this food" : {
+
+    },
+    "Retry" : {
 
     },
     "Retry loading weight" : {
@@ -1671,13 +1729,13 @@
     "Theme" : {
 
     },
+    "This entry only" : {
+
+    },
     "This text stays readable on any dynamic background thanks to the blur." : {
 
     },
     "This updates only the targets in the recommendation. You can review or change them later in Goals." : {
-
-    },
-    "This entry only" : {
 
     },
     "Time" : {
@@ -1734,10 +1792,13 @@
     "Units" : {
 
     },
-    "Update my goals to match my stats" : {
+    "Unlink" : {
 
     },
     "Update my food" : {
+
+    },
+    "Update my goals to match my stats" : {
 
     },
     "Update the plan for your current goal, or choose a new direction to start a new cycle." : {
@@ -1758,10 +1819,10 @@
     "Use automatic goals" : {
 
     },
-    "Restore nutrition from this food" : {
+    "Use subtle glass on supported interface elements." : {
 
     },
-    "Use subtle glass on supported interface elements." : {
+    "Used for" : {
 
     },
     "Used to calculate your daily energy needs." : {
@@ -1771,6 +1832,9 @@
 
     },
     "Verify your password" : {
+
+    },
+    "View personal portions and the foods they are attached to." : {
 
     },
     "View Result" : {
@@ -1818,13 +1882,13 @@
     "Welcome back" : {
 
     },
+    "Where should these nutrition changes apply?" : {
+
+    },
     "Will be added to Water Tracking" : {
 
     },
     "Will be saved without a category" : {
-
-    },
-    "Where should these nutrition changes apply?" : {
 
     },
     "Workout history" : {

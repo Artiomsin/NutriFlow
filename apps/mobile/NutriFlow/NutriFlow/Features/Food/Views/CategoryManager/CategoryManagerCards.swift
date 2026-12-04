@@ -44,6 +44,21 @@ struct ManagePersonalDishesCard: View {
     }
 }
 
+struct ManagePersonalServingsCard: View {
+    let onTap: () -> Void
+
+    var body: some View {
+        AppCard {
+            Button("My Portions", systemImage: "scalemass") {
+                onTap()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(AppColors.accent)
+            .accessibilityHint("View personal portions and the foods they are attached to.")
+        }
+    }
+}
+
 /// Skeleton loading card shown while categories load.
 struct LoadingCard: View {
     var body: some View {

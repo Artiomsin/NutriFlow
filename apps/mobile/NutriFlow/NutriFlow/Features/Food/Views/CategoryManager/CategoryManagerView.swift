@@ -15,6 +15,7 @@ struct CategoryManagerView: View {
     @State private var categoryToEdit: FoodCategory?
     @State private var categoryToManage: FoodCategory?
     @State private var isManagingAllPersonalDishes = false
+    @State private var isManagingPersonalServings = false
     @State private var allPersonalDishesVM: CategoryFoodsViewModel?
     @State private var isShowingAllSystemCategories = false
     @State private var categorySearchText = ""
@@ -95,6 +96,10 @@ struct CategoryManagerView: View {
 
                         ManagePersonalDishesCard {
                             isManagingAllPersonalDishes = true
+                        }
+
+                        ManagePersonalServingsCard {
+                            isManagingPersonalServings = true
                         }
 
                         if !personalCategories.isEmpty || !systemCategories.isEmpty {
@@ -199,6 +204,11 @@ struct CategoryManagerView: View {
                         Task { await allPersonalDishesVM?.load() }
                     }
                 }
+            }
+            .sheet(isPresented: $isManagingPersonalServings) {
+                PersonalServingsView(
+                    viewModel: viewModel.makePersonalServingsViewModel()
+                )
             }
             .overlay(alignment: .center) {
                 if let category = categoryToDelete {

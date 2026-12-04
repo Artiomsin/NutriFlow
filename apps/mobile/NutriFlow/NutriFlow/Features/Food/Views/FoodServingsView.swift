@@ -86,14 +86,14 @@ struct FoodServingsView: View {
                     .presentationDragIndicator(.visible)
             }
             .alert(
-                "Delete portion?",
+                "Remove portion from this food?",
                 isPresented: Binding(
                     get: { servingToDelete != nil },
                     set: { if !$0 { servingToDelete = nil } }
                 ),
                 presenting: servingToDelete
             ) { serving in
-                Button("Delete", role: .destructive) {
+                Button("Remove", role: .destructive) {
                     servingToDelete = nil
                     Task { _ = await viewModel.delete(serving) }
                 }
@@ -101,7 +101,7 @@ struct FoodServingsView: View {
                     servingToDelete = nil
                 }
             } message: { serving in
-                Text("“\(serving.name)” will be removed from this food. Diary entries that used it stay unchanged.")
+                Text("“\(serving.name)” stays in My Portions and can still be used with its other foods. Diary entries stay unchanged.")
             }
         }
     }

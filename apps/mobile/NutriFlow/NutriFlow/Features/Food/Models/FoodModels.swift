@@ -290,6 +290,30 @@ struct FoodServing: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+struct PersonalServingTemplate: Codable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let grams: Double
+    let createdAt: String
+    let foods: [PersonalServingFood]
+}
+
+struct PersonalServingFood: Codable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let imageUrl: String?
+}
+
+struct CreatePersonalServingRequest: Encodable, Sendable {
+    let name: String
+    let grams: Double
+    let foodId: String?
+}
+
+struct PersonalServingFoodLinkRequest: Encodable, Sendable {
+    let foodId: String
+}
+
 extension FoodServing {
     enum CodingKeys: String, CodingKey {
         case id

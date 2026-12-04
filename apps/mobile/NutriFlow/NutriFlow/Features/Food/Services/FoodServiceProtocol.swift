@@ -92,6 +92,13 @@ protocol FoodServiceProtocol: Sendable {
 
     func deleteServing(foodID: String, servingID: String) async throws
 
+    func getPersonalServings() async throws -> [PersonalServingTemplate]
+    func createPersonalServing(name: String, grams: Double, foodID: String?) async throws -> PersonalServingTemplate
+    func updatePersonalServing(id: String, name: String?, grams: Double?) async throws -> PersonalServingTemplate
+    func deletePersonalServing(id: String) async throws
+    func linkPersonalServing(id: String, foodID: String) async throws -> PersonalServingTemplate
+    func unlinkPersonalServing(id: String, foodID: String) async throws
+
     func getCategories() async throws -> [FoodCategory]
 
     func createCategory(name: String, icon: String?, color: String?) async throws -> FoodCategory
