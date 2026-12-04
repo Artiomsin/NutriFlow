@@ -8,6 +8,8 @@ struct CreateCategoryCardView: View {
 
     /// Callback with (name, icon, color) when the user taps "Add Category".
     let errorMessage: String?
+    var focus: FocusState<CategoryKeyboardField?>.Binding
+    var focusValue: CategoryKeyboardField
     let onNameChanged: () -> Void
     let onCreate: (String, String, String) async -> Bool
 
@@ -22,6 +24,7 @@ struct CreateCategoryCardView: View {
                     "For example, Homemade meals",
                     text: $categoryName
                 )
+                .focused(focus, equals: focusValue)
                 .font(.body)
                 .textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
@@ -73,6 +76,7 @@ struct CreateCategoryCardView: View {
 
         Task {
             guard await onCreate(name, icon, color) else { return }
+            focus.wrappedValue = nil
             categoryName = ""
             selectedIcon = FoodCategoryIcons.defaultIcon
             selectedColor = Color(hex: "#1A7F37") ?? AppColors.accent

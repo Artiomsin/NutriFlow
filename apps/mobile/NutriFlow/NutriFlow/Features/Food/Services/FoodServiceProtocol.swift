@@ -40,7 +40,10 @@ protocol FoodServiceProtocol: Sendable {
         foodId: String?,
         date: String?,
         imageUrl: String?,
-        categoryName: String?
+        categoryName: String?,
+        categoryNameChanged: Bool,
+        nutritionMode: FoodNutritionMode?,
+        updatePersonalFood: Bool?
     ) async throws -> FoodEntry
 
     func deleteFoodEntry(

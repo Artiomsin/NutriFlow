@@ -55,7 +55,7 @@ export class GoalsController {
     @Query(new ZodValidationPipe(goalsQuerySchema))
     query: GoalsQueryDto,
   ) {
-    return this.goalsService.findByUserId(user.userId, query.date, query.tz);
+    return this.goalsService.findByUserId(user.userId, query.date);
   }
 
   @Get('preview')

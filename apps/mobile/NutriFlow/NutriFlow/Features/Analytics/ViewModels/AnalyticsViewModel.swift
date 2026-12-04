@@ -207,17 +207,12 @@ final class AnalyticsViewModel {
     }
 
     private func startPeriodLoad() {
-        let keepsPreviousAnalytics: Bool
-        if case .loaded = state {
-            keepsPreviousAnalytics = true
-        } else {
-            keepsPreviousAnalytics = false
-        }
-
         loadTask?.cancel()
         loadTaskID &+= 1
+        // Never pair a newly selected period with analytics from the old one.
+        state = .loading
         loadTask = Task { [weak self] in
-            await self?.loadAnalytics(keepLoadedData: keepsPreviousAnalytics)
+            await self?.loadAnalytics(keepLoadedData: false)
         }
     }
 

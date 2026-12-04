@@ -24,7 +24,6 @@ enum SleepMapper {
         SleepSyncEntry(
             startDate: isoString(from: sleep.startDate),
             endDate: isoString(from: sleep.endDate),
-            localDate: localDayString(from: sleep.endDate),
             timeInBedSeconds: sleep.timeInBedSeconds,
             asleepSeconds: sleep.asleepSeconds,
             awakeSeconds: sleep.awakeSeconds,

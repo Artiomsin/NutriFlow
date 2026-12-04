@@ -66,10 +66,7 @@ describe('GoalsController', () => {
     const { controller, goalsService } = setup();
 
     await controller.findMe(user, {});
-    await controller.findMe(user, {
-      date: '2026-11-08',
-      tz: 'Europe/Moscow',
-    });
+    await controller.findMe(user, { date: '2026-11-08' });
 
     await controller.previewDraft({
       weight: 80,
@@ -85,7 +82,6 @@ describe('GoalsController', () => {
     await controller.goalHistory(user, { limit: 20 });
     await controller.goalHistory(user, {
       date: '2026-11-08',
-      tz: 'Europe/Moscow',
       limit: 20,
     });
 
@@ -93,13 +89,11 @@ describe('GoalsController', () => {
       1,
       'user-1',
       undefined,
-      undefined,
     );
     expect(goalsService.findByUserId).toHaveBeenNthCalledWith(
       2,
       'user-1',
       '2026-11-08',
-      'Europe/Moscow',
     );
 
     expect(goalsService.previewDraft).toHaveBeenCalledWith({
@@ -123,7 +117,6 @@ describe('GoalsController', () => {
     });
     expect(goalsService.getHistory).toHaveBeenNthCalledWith(2, 'user-1', {
       date: '2026-11-08',
-      tz: 'Europe/Moscow',
       limit: 20,
     });
   });

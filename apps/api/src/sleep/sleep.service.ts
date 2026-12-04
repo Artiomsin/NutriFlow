@@ -4,12 +4,19 @@ import type { Db } from '../db/db';
 import { userSleep } from '../db/schema/userSleep';
 import { and, eq, gte, lte, desc, count, notInArray } from 'drizzle-orm';
 import type { SyncSleepDto } from './sleep.schema';
+import {
+  formatDateInTimeZone,
+  profileTimeZone,
+} from '../common/time/user-date';
 
 @Injectable()
 export class SleepService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async sync(userId: string, dto: SyncSleepDto) {
+    // Календарный день сна считаем по таймзоне профиля в БД — это источник
+    // истины. Ночь относится к дню пробуждения, поэтому используем endDate.
+    const timeZone = await profileTimeZone(userId, this.db);
     let synced = 0;
     await this.db.transaction(async (tx) => {
       for (const n of dto.nights) {
@@ -17,7 +24,7 @@ export class SleepService {
           userId,
           startDate: new Date(n.startDate),
           endDate: new Date(n.endDate),
-          localDate: n.localDate,
+          localDate: formatDateInTimeZone(new Date(n.endDate), timeZone),
           timeInBedSeconds:
             n.timeInBedSeconds != null ? String(n.timeInBedSeconds) : null,
           asleepSeconds:
@@ -44,7 +51,7 @@ export class SleepService {
             target: [userSleep.userId, userSleep.startDate],
             set: {
               endDate: new Date(n.endDate),
-              localDate: n.localDate,
+              localDate: formatDateInTimeZone(new Date(n.endDate), timeZone),
               timeInBedSeconds:
                 n.timeInBedSeconds != null ? String(n.timeInBedSeconds) : null,
               asleepSeconds:

@@ -367,7 +367,7 @@ describe('FoodService.delete', () => {
 });
 
 describe('FoodService.update', () => {
-  it('scales a non-catalog entry when grams change', async () => {
+  it('keeps manually entered nutrition when grams change', async () => {
     const user = await createUser(tx);
     const [entry] = await tx
       .insert(foodEntries)
@@ -380,15 +380,141 @@ describe('FoodService.update', () => {
         protein: 2,
         fat: 15,
         carbs: 9,
+        nutritionMode: 'manual',
         entryDate: '2026-09-01',
       })
       .returning();
 
     const updated = await service.update(user.id, entry!.id, { grams: 200 });
-    expect(updated!.calories).toBe(320);
-    expect(updated!.protein).toBe(4);
-    expect(updated!.fat).toBe(30);
-    expect(updated!.carbs).toBe(18);
+    expect(updated!.calories).toBe(160);
+    expect(updated!.protein).toBe(2);
+    expect(updated!.fat).toBe(15);
+    expect(updated!.carbs).toBe(9);
+    expect(updated!.nutritionMode).toBe('manual');
+  });
+
+  it('keeps manual catalog-entry nutrition when only grams change', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'Chicken breast',
+      caloriesPer100g: 165,
+      proteinPer100g: 31,
+      source: 'system',
+    });
+    const entry = await service.create(user.id, {
+      name: food.name,
+      foodId: food.id,
+      grams: 100,
+      calories: 165,
+      protein: 31,
+      fat: 0,
+      carbs: 0,
+      date: '2026-09-02',
+    });
+
+    await service.update(user.id, entry!.id, {
+      calories: 180,
+      protein: 35,
+    });
+    const updated = await service.update(user.id, entry!.id, { grams: 200 });
+
+    expect(updated!.calories).toBe(180);
+    expect(updated!.protein).toBe(35);
+    expect(updated!.nutritionMode).toBe('manual');
+  });
+
+  it('updates personal food nutrition only when explicitly requested', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'My oats',
+      caloriesPer100g: 200,
+      proteinPer100g: 10,
+      fatPer100g: 6,
+      carbsPer100g: 30,
+      source: 'user',
+      createdBy: user.id,
+    });
+    const entry = await service.create(user.id, {
+      name: food.name,
+      foodId: food.id,
+      grams: 150,
+      calories: 300,
+      protein: 15,
+      fat: 9,
+      carbs: 45,
+      date: '2026-09-03',
+    });
+
+    const entryOnly = await service.update(user.id, entry!.id, {
+      calories: 330,
+      protein: 30,
+      fat: 12,
+      carbs: 18,
+    });
+    const [unchangedFood] = await tx
+      .select()
+      .from(foods)
+      .where(eq(foods.id, food.id));
+
+    expect(entryOnly!.nutritionMode).toBe('manual');
+    expect(unchangedFood!.caloriesPer100g).toBe(200);
+    expect(unchangedFood!.proteinPer100g).toBe(10);
+
+    const productUpdate = await service.update(user.id, entry!.id, {
+      calories: 360,
+      protein: 30,
+      fat: 12,
+      carbs: 18,
+      updatePersonalFood: true,
+    });
+    const [updatedFood] = await tx
+      .select()
+      .from(foods)
+      .where(eq(foods.id, food.id));
+
+    expect(productUpdate!.nutritionMode).toBe('derived');
+    expect(productUpdate!.calories).toBe(360);
+    expect(updatedFood!.caloriesPer100g).toBe(240);
+    expect(updatedFood!.proteinPer100g).toBe(20);
+    expect(updatedFood!.fatPer100g).toBe(8);
+    expect(updatedFood!.carbsPer100g).toBe(12);
+  });
+
+  it('restores catalog nutrition when a manual entry switches to derived', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'Chicken breast',
+      caloriesPer100g: 165,
+      proteinPer100g: 31,
+      fatPer100g: 4,
+      carbsPer100g: 0,
+      source: 'system',
+    });
+    const [entry] = await tx
+      .insert(foodEntries)
+      .values({
+        userId: user.id,
+        name: food.name,
+        foodId: food.id,
+        grams: 200,
+        calories: 400,
+        protein: 10,
+        fat: 20,
+        carbs: 5,
+        nutritionMode: 'manual',
+        entryDate: '2026-09-03',
+      })
+      .returning();
+
+    const updated = await service.update(user.id, entry!.id, {
+      nutritionMode: 'derived',
+    });
+
+    expect(updated!.calories).toBe(330);
+    expect(updated!.protein).toBe(62);
+    expect(updated!.fat).toBe(8);
+    expect(updated!.carbs).toBe(0);
+    expect(updated!.nutritionMode).toBe('derived');
   });
 
   it('forks a shared catalog product when its name changes', async () => {
@@ -506,6 +632,7 @@ describe('FoodService.update', () => {
         protein: 15,
         fat: 10,
         carbs: 30,
+        nutritionMode: 'manual',
         entryDate: '2026-10-06',
       })
       .returning();

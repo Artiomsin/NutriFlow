@@ -6,9 +6,13 @@ import { dailyActivity } from '../db/schema/dailyActivity';
 import { userGoals } from '../db/schema/userGoals';
 import { userSleep } from '../db/schema/userSleep';
 import { userWorkouts } from '../db/schema/userWorkouts';
-import { userProfiles } from '../db/schema/userProfiles';
 import { eq, and, gte, lte, gt, lt, isNull, or, desc } from 'drizzle-orm';
-import { currentUserDate, zonedDayRange } from '../common/time/user-date';
+import {
+  currentUserDate,
+  formatDateInTimeZone,
+  profileTimeZone,
+  zonedDayRange,
+} from '../common/time/user-date';
 import { roundNutrition } from '../common/nutrition/precision';
 
 @Injectable()
@@ -18,15 +22,15 @@ export class AnalyticsService {
   async getAnalytics(userId: string, period: 'week' | 'month') {
     const [toDate, timeZone] = await Promise.all([
       currentUserDate(userId, this.db),
-      this.profileTimeZone(userId),
+      profileTimeZone(userId, this.db),
     ]);
     const from = new Date(`${toDate}T12:00:00Z`);
-    from.setDate(from.getDate() - (period === 'week' ? 6 : 29));
+    from.setUTCDate(from.getUTCDate() - (period === 'week' ? 6 : 29));
     const fromDate = this.toDateStr(from);
     return this.computeAnalytics(userId, fromDate, toDate, period, timeZone);
   }
-  async getCustomRange(userId: string, from: string, to: string, tz?: string) {
-    const timeZone = tz ?? (await this.profileTimeZone(userId));
+  async getCustomRange(userId: string, from: string, to: string) {
+    const timeZone = await profileTimeZone(userId, this.db);
     return this.computeAnalytics(userId, from, to, 'custom', timeZone);
   }
   private async computeAnalytics(
@@ -36,6 +40,17 @@ export class AnalyticsService {
     period: string,
     timeZone: string,
   ) {
+    // Never include future calendar days in the denominator: they are not
+    // missed yet and would unfairly lower percentages.
+    const todayInTz = formatDateInTimeZone(new Date(), timeZone);
+    const effectiveToDate = toDate > todayInTz ? todayInTz : toDate;
+    const fromMs = new Date(`${fromDate}T00:00:00Z`).getTime();
+    const effectiveToMs = new Date(`${effectiveToDate}T00:00:00Z`).getTime();
+    const totalDays = Math.max(
+      0,
+      Math.round((effectiveToMs - fromMs) / 86_400_000) + 1,
+    );
+
     const days = await this.db
       .select()
       .from(dailySummary)
@@ -43,16 +58,13 @@ export class AnalyticsService {
         and(
           eq(dailySummary.userId, userId),
           gte(dailySummary.date, fromDate),
-          lte(dailySummary.date, toDate),
+          lte(dailySummary.date, effectiveToDate),
         ),
       )
       .orderBy(dailySummary.date);
     // Aggregate the period against the goal that was in effect at its end, so
     // past weeks/months do not get compared with a goal changed later.
-    const goals = await this.findGoalsAt(userId, toDate, timeZone);
-    const fromMs = new Date(fromDate).getTime();
-    const toMs = new Date(toDate).getTime();
-    const totalDays = Math.round((toMs - fromMs) / (1000 * 60 * 60 * 24)) + 1;
+    const goals = await this.findGoalsAt(userId, effectiveToDate, timeZone);
     const daysTracked = days.length;
 
     const activityRows = await this.db
@@ -62,7 +74,7 @@ export class AnalyticsService {
         and(
           eq(dailyActivity.userId, userId),
           gte(dailyActivity.date, fromDate),
-          lte(dailyActivity.date, toDate),
+          lte(dailyActivity.date, effectiveToDate),
         ),
       );
 
@@ -74,7 +86,7 @@ export class AnalyticsService {
           and(
             eq(userSleep.userId, userId),
             gte(userSleep.localDate, fromDate),
-            lte(userSleep.localDate, toDate),
+            lte(userSleep.localDate, effectiveToDate),
           ),
         ),
       this.db
@@ -84,95 +96,94 @@ export class AnalyticsService {
           and(
             eq(userWorkouts.userId, userId),
             gte(userWorkouts.localDate, fromDate),
-            lte(userWorkouts.localDate, toDate),
+            lte(userWorkouts.localDate, effectiveToDate),
           ),
         ),
     ]);
-    const avgCalories =
-      daysTracked > 0
-        ? roundNutrition(
-            days.reduce((s, d) => s + (d.totalCalories ?? 0), 0) / daysTracked,
-          )
-        : 0;
-    const avgProtein =
-      daysTracked > 0
-        ? roundNutrition(
-            days.reduce((s, d) => s + (d.totalProtein ?? 0), 0) / daysTracked,
-          )
-        : 0;
-    const avgWater =
-      daysTracked > 0
-        ? Math.round(
-            days.reduce((s, d) => s + (d.totalWaterMl ?? 0), 0) / daysTracked,
-          )
-        : 0;
-    const avgFat =
-      daysTracked > 0
-        ? roundNutrition(
-            days.reduce((s, d) => s + (d.totalFat ?? 0), 0) / daysTracked,
-          )
-        : 0;
-    const avgCarbs =
-      daysTracked > 0
-        ? roundNutrition(
-            days.reduce((s, d) => s + (d.totalCarbs ?? 0), 0) / daysTracked,
-          )
-        : 0;
+
+    // Variant A: missed days count as 0, so denominator is the whole period.
+    const denom = Math.max(totalDays, 1);
+    const hasPeriod = totalDays > 0;
+
+    const sumCalories = days.reduce((s, d) => s + (d.totalCalories ?? 0), 0);
+    const sumProtein = days.reduce((s, d) => s + (d.totalProtein ?? 0), 0);
+    const sumFat = days.reduce((s, d) => s + (d.totalFat ?? 0), 0);
+    const sumCarbs = days.reduce((s, d) => s + (d.totalCarbs ?? 0), 0);
+    const sumWater = days.reduce((s, d) => s + (d.totalWaterMl ?? 0), 0);
+
+    const foodDaysTracked = days.filter(
+      (d) =>
+        (d.totalCalories ?? 0) > 0 ||
+        (d.totalProtein ?? 0) > 0 ||
+        (d.totalFat ?? 0) > 0 ||
+        (d.totalCarbs ?? 0) > 0,
+    ).length;
+    const waterDaysTracked = days.filter(
+      (d) => (d.totalWaterMl ?? 0) > 0,
+    ).length;
+
+    const avgCalories = hasPeriod ? roundNutrition(sumCalories / denom) : 0;
+    const avgProtein = hasPeriod ? roundNutrition(sumProtein / denom) : 0;
+    const avgWater = hasPeriod ? Math.round(sumWater / denom) : 0;
+    const avgFat = hasPeriod ? roundNutrition(sumFat / denom) : 0;
+    const avgCarbs = hasPeriod ? roundNutrition(sumCarbs / denom) : 0;
     const goalCalories = goals?.dailyCaloriesGoal ?? null;
     const goalProtein = goals?.dailyProteinGoal ?? null;
     const goalFat = goals?.dailyFatGoal ?? null;
     const goalCarbs = goals?.dailyCarbsGoal ?? null;
     const goalWater = goals?.dailyWaterGoal ?? null;
     const goalCaloriesPct =
-      goalCalories && goalCalories > 0
-        ? Math.round((avgCalories / goalCalories) * 100)
+      goalCalories && goalCalories > 0 && hasPeriod
+        ? Math.round((sumCalories / (goalCalories * denom)) * 100)
         : null;
     const goalProteinPct =
-      goalProtein && goalProtein > 0
-        ? Math.round((avgProtein / goalProtein) * 100)
+      goalProtein && goalProtein > 0 && hasPeriod
+        ? Math.round((sumProtein / (goalProtein * denom)) * 100)
         : null;
     const goalFatPct =
-      goalFat && goalFat > 0 ? Math.round((avgFat / goalFat) * 100) : null;
+      goalFat && goalFat > 0 && hasPeriod
+        ? Math.round((sumFat / (goalFat * denom)) * 100)
+        : null;
     const goalCarbsPct =
-      goalCarbs && goalCarbs > 0
-        ? Math.round((avgCarbs / goalCarbs) * 100)
+      goalCarbs && goalCarbs > 0 && hasPeriod
+        ? Math.round((sumCarbs / (goalCarbs * denom)) * 100)
         : null;
     const goalWaterPct =
-      goalWater && goalWater > 0
-        ? Math.round((avgWater / goalWater) * 100)
+      goalWater && goalWater > 0 && hasPeriod
+        ? Math.round((sumWater / (goalWater * denom)) * 100)
         : null;
 
-    const avgSteps =
-      activityRows.length > 0
-        ? Math.round(
-            activityRows.reduce((s, d) => s + (d.steps ?? 0), 0) /
-              activityRows.length,
-          )
-        : 0;
-    const avgActiveCalories =
-      activityRows.length > 0
-        ? Math.round(
-            activityRows.reduce((s, d) => s + (d.activeCalories ?? 0), 0) /
-              activityRows.length,
-          )
-        : 0;
+    const sumSteps = activityRows.reduce((s, d) => s + (d.steps ?? 0), 0);
+    const sumActiveCalories = activityRows.reduce(
+      (s, d) => s + (d.activeCalories ?? 0),
+      0,
+    );
+    const activityDaysTracked = activityRows.filter(
+      (d) => (d.steps ?? 0) > 0 || (d.activeCalories ?? 0) > 0,
+    ).length;
+    const avgSteps = hasPeriod ? Math.round(sumSteps / denom) : 0;
+    const avgActiveCalories = hasPeriod
+      ? Math.round(sumActiveCalories / denom)
+      : 0;
     const goalSteps = goals?.dailyStepsGoal ?? null;
     const goalActiveCalories = goals?.dailyActiveCaloriesGoal ?? null;
     const goalStepsPct =
-      goalSteps && goalSteps > 0
-        ? Math.round((avgSteps / goalSteps) * 100)
+      goalSteps && goalSteps > 0 && hasPeriod
+        ? Math.round((sumSteps / (goalSteps * denom)) * 100)
         : null;
     const goalActiveCaloriesPct =
-      goalActiveCalories && goalActiveCalories > 0
-        ? Math.round((avgActiveCalories / goalActiveCalories) * 100)
+      goalActiveCalories && goalActiveCalories > 0 && hasPeriod
+        ? Math.round((sumActiveCalories / (goalActiveCalories * denom)) * 100)
         : null;
 
     const sleepMinMinutes = goals?.nightlySleepMinMinutes ?? null;
     const sleepMaxMinutes = goals?.nightlySleepMaxMinutes ?? null;
     const sleepNights = sleepRows.filter((n) => n.asleepSeconds != null);
-    const sleepTotalNights = sleepNights.length;
+    const sleepNightsTracked = sleepNights.length;
+    // Denominator is the period length (variant A): missed nights count as 0.
+    const sleepTotalNights = totalDays;
     const sleepNightsInRange =
-      sleepTotalNights > 0 && sleepMinMinutes && sleepMaxMinutes
+      sleepNights.length > 0 && sleepMinMinutes && sleepMaxMinutes
         ? sleepNights.filter((n) => {
             const minutes = Number(n.asleepSeconds) / 60;
             return minutes >= sleepMinMinutes && minutes <= sleepMaxMinutes;
@@ -183,7 +194,7 @@ export class AnalyticsService {
     const workoutMinutes = Math.round(
       workoutRows.reduce((s, w) => s + Number(w.durationSeconds) / 60, 0),
     );
-    const streak = this.calculateStreak(days, toDate);
+    const streak = this.calculateStreak(days, effectiveToDate);
     const trend = this.calculateTrend(days);
     const daily = days.map((d) => {
       const cals = d.totalCalories ?? 0;
@@ -221,7 +232,7 @@ export class AnalyticsService {
     return {
       period,
       fromDate,
-      toDate,
+      toDate: effectiveToDate,
       averageCalories: avgCalories,
       averageProtein: avgProtein,
       averageFat: avgFat,
@@ -239,6 +250,9 @@ export class AnalyticsService {
       goalWaterPct,
       daysTracked,
       totalDays,
+      foodDaysTracked,
+      waterDaysTracked,
+      activityDaysTracked,
       streak: streak.count,
       streakStart: streak.start,
       trend,
@@ -250,20 +264,12 @@ export class AnalyticsService {
       goalActiveCalories,
       goalActiveCaloriesPct,
       sleepTotalNights,
+      sleepNightsTracked,
       sleepNightsInRange,
       workoutsDone,
       workoutMinutes,
     };
   }
-  private async profileTimeZone(userId: string): Promise<string> {
-    const [profile] = await this.db
-      .select({ timeZone: userProfiles.timeZone })
-      .from(userProfiles)
-      .where(eq(userProfiles.userId, userId))
-      .limit(1);
-    return profile?.timeZone ?? 'UTC';
-  }
-
   private async findGoalsAt(
     userId: string,
     date: string,
@@ -308,7 +314,7 @@ export class AnalyticsService {
     const dateSet = new Set(days.map((d) => d.date));
     for (let i = 0; i < 365; i++) {
       const check = new Date(today);
-      check.setDate(check.getDate() - i);
+      check.setUTCDate(check.getUTCDate() - i);
       const checkStr = this.toDateStr(check);
       if (dateSet.has(checkStr)) {
         count++;
@@ -340,6 +346,6 @@ export class AnalyticsService {
   }
 
   private toDateStr(date: Date): string {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    return date.toISOString().slice(0, 10);
   }
 }

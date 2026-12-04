@@ -114,7 +114,6 @@ struct WorkoutSyncEntry: Codable, Sendable {
     let type: String
     let startDate: String
     let endDate: String
-    let localDate: String
     let durationSeconds: Double
     let caloriesBurned: Double?
     let distanceMeters: Double?
@@ -139,7 +138,32 @@ struct WorkoutSyncRequest: Codable, Sendable {
 
 struct WorkoutHistoryResponse: Codable, Sendable {
     let total: Int
-    let workouts: [WorkoutSyncEntry]
+    let workouts: [WorkoutHistoryEntry]
+}
+
+struct WorkoutHistoryEntry: Codable, Sendable {
+    let healthKitWorkoutId: String
+    let type: String
+    let startDate: String
+    let endDate: String
+    let localDate: String
+
+    let durationSeconds: Double
+    let caloriesBurned: Double?
+    let distanceMeters: Double?
+    let heartRateAvg: Double?
+    let heartRateMax: Double?
+    let heartRateMin: Double?
+    let avgSpeedMps: Double?
+    let maxSpeedMps: Double?
+    let avgCadence: Double?
+    let maxCadence: Double?
+    let avgPowerWatts: Double?
+    let maxPowerWatts: Double?
+    let elevationGainMeters: Double?
+    let steps: Int?
+    let indoor: Bool?
+    let details: WorkoutDetails?
 }
 
 struct HeartRateBar: Identifiable, Sendable {
@@ -195,7 +219,6 @@ enum WorkoutMapper {
                type: workout.workoutType,
                startDate: isoFormatter.string(from: workout.startDate),
                endDate: isoFormatter.string(from: workout.endDate),
-               localDate: localDayString(from: workout.startDate),
                durationSeconds: workout.durationSeconds,
                caloriesBurned: workout.caloriesBurned,
                distanceMeters: workout.distanceMeters,
@@ -219,7 +242,7 @@ enum WorkoutMapper {
         isoFormatter.string(from: date)
     }
 
-    static func toWorkout(_ entry: WorkoutSyncEntry) -> HealthKitWorkout? {
+    static func toWorkout(_ entry: WorkoutHistoryEntry) -> HealthKitWorkout?{
         guard
             let start = parseDate(entry.startDate),
             let end = parseDate(entry.endDate),

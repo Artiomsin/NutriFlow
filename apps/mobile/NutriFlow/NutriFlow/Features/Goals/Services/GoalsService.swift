@@ -8,11 +8,9 @@ final class GoalsService: GoalsServiceProtocol, Sendable {
     }
     
     func getGoals(date: String? = nil) async throws -> UserGoals {
-        // Always include the profile time zone. The server uses it both for an
-        // explicitly requested calendar day and for its current-day fallback.
-        var queryItems = [
-            URLQueryItem(name: "tz", value: PreferencesStore.shared.timeZone)
-        ]
+        // The server resolves both explicit dates and "today" in the profile
+        // time zone, so no timezone query parameter is needed here.
+        var queryItems: [URLQueryItem] = []
         if let date {
             queryItems.append(URLQueryItem(name: "date", value: date))
         }

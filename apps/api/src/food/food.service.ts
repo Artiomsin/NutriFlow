@@ -196,15 +196,16 @@ export class FoodService {
     userId: string,
     name: string | null | undefined,
   ): Promise<string | null> {
-    const clean = name?.trim();
-    if (!clean) return null;
+    if (!name?.trim()) return null;
+
+    const normalizedName = this.normalizeCategoryName(name);
 
     const [existing] = await executor
       .select({ id: foodCategories.id })
       .from(foodCategories)
       .where(
         and(
-          eq(foodCategories.name, clean),
+          this.categoryNameClause(normalizedName),
           this.categoryVisibilityClause(userId),
         ),
       )
@@ -215,10 +216,28 @@ export class FoodService {
 
     const [created] = await executor
       .insert(foodCategories)
-      .values({ name: clean, createdBy: userId })
+      .values({ name: normalizedName, createdBy: userId })
+      // The partial unique indexes are authoritative under concurrent writes.
+      // Do not surface a duplicate error while creating a food entry: another
+      // request may have created the same personal category moments earlier.
+      .onConflictDoNothing()
       .returning({ id: foodCategories.id });
 
-    return created?.id ?? null;
+    if (created) return created.id;
+
+    const [concurrentCategory] = await executor
+      .select({ id: foodCategories.id })
+      .from(foodCategories)
+      .where(
+        and(
+          this.categoryNameClause(normalizedName),
+          this.categoryVisibilityClause(userId),
+        ),
+      )
+      .orderBy(sql`${foodCategories.createdBy} IS NOT NULL`)
+      .limit(1);
+
+    return concurrentCategory?.id ?? null;
   }
 
   /**
@@ -450,11 +469,13 @@ export class FoodService {
         fat: data.fat ?? 0,
         carbs: data.carbs ?? 0,
       };
+      const nutritionMode =
+        data.nutritionMode ?? (foodId ? 'derived' : 'manual');
 
       // A catalog-backed entry always derives its nutrition from the product
       // and the validated portion. This keeps Food Analysis, the iOS preview,
       // and persisted totals from drifting when a person changes the weight.
-      if (foodId && data.grams !== undefined) {
+      if (nutritionMode === 'derived' && foodId && data.grams !== undefined) {
         const [food] = await tx
           .select()
           .from(foods)
@@ -486,6 +507,7 @@ export class FoodService {
           protein: entryNutrition.protein,
           fat: entryNutrition.fat,
           carbs: entryNutrition.carbs,
+          nutritionMode,
           imageUrl: data.imageUrl,
           entryDate,
         })
@@ -558,6 +580,7 @@ export class FoodService {
         protein: foodEntries.protein,
         fat: foodEntries.fat,
         carbs: foodEntries.carbs,
+        nutritionMode: foodEntries.nutritionMode,
         createdAt: foodEntries.createdAt,
         updatedAt: foodEntries.updatedAt,
         categoryName: foodCategories.name,
@@ -637,34 +660,22 @@ export class FoodService {
     let newFoodId = existing.foodId;
     let newName = data.name ?? existing.name;
     let newGrams = data.grams ?? existing.grams;
-    let newCalories = existing.calories;
-    let newProtein = existing.protein ?? 0;
-    let newFat = existing.fat ?? 0;
-    let newCarbs = existing.carbs ?? 0;
+    let newCalories = data.calories ?? existing.calories;
+    let newProtein = data.protein ?? existing.protein ?? 0;
+    let newFat = data.fat ?? existing.fat ?? 0;
+    let newCarbs = data.carbs ?? existing.carbs ?? 0;
+    const hasManualNutritionPatch =
+      data.calories !== undefined ||
+      data.protein !== undefined ||
+      data.fat !== undefined ||
+      data.carbs !== undefined;
+    let newNutritionMode =
+      data.nutritionMode ??
+      (hasManualNutritionPatch ? 'manual' : existing.nutritionMode);
     let newEntryDate: string | SQL<unknown> =
       data.date ?? existing.entryDate ?? sql`CURRENT_DATE`;
     let newImageUrl = data.imageUrl ?? existing.imageUrl;
     let newUnit = data.unit ?? existing.unit;
-    // Set when a manual entry (no product) is renamed: the product is created as
-    // a copy of the entry snapshot, so its per-100g values must come from the
-    // entry (never zero) and the entry nutrients must not be recalculated from it.
-    let createdFromSnapshot = false;
-
-    // A manual/AI entry without a catalog product has nutrients defined
-    // for a specific portion. When grams change we scale them proportionally.
-    if (
-      !existing.foodId &&
-      data.grams !== undefined &&
-      existing.grams &&
-      existing.grams > 0
-    ) {
-      const ratio = data.grams / existing.grams;
-      newCalories = roundNutrition(existing.calories * ratio);
-      newProtein = roundNutrition((existing.protein ?? 0) * ratio);
-      newFat = roundNutrition((existing.fat ?? 0) * ratio);
-      newCarbs = roundNutrition((existing.carbs ?? 0) * ratio);
-    }
-
     const [originalFood] =
       existing.foodId && !data.foodId
         ? await this.db
@@ -675,6 +686,12 @@ export class FoodService {
         : [undefined];
     const isUserFood =
       originalFood?.source === 'user' && originalFood?.createdBy === userId;
+    // This is an explicit product correction, not a one-off diary override.
+    // Keep the current entry linked to the corrected product even if an older
+    // client did not send nutritionMode alongside the new flag.
+    const updatesPersonalFood =
+      data.updatePersonalFood === true && isUserFood && hasManualNutritionPatch;
+    if (updatesPersonalFood) newNutritionMode = 'derived';
     const needsFork = !!(
       originalFood &&
       !isUserFood &&
@@ -690,6 +707,7 @@ export class FoodService {
       data.protein !== undefined ||
       data.fat !== undefined ||
       data.carbs !== undefined ||
+      data.nutritionMode !== undefined ||
       data.imageUrl ||
       data.date ||
       data.unit !== undefined ||
@@ -742,7 +760,6 @@ export class FoodService {
                 .returning();
               newFoodId = created!.id;
               newName = data.name;
-              createdFromSnapshot = true;
             }
           }
         }
@@ -760,31 +777,29 @@ export class FoodService {
             // A changed portion is authoritative. Recalculate from the
             // catalog's per-100g values using the validated three-decimal
             // amount, instead of accepting stale client-side totals.
-            const weightChanged = data.grams !== undefined;
-            newCalories = weightChanged
-              ? roundNutrition(food.caloriesPer100g * ratio)
-              : (data.calories ??
-                (createdFromSnapshot
-                  ? newCalories
-                  : roundNutrition(food.caloriesPer100g * ratio)));
-            newProtein = weightChanged
-              ? roundNutrition((food.proteinPer100g ?? 0) * ratio)
-              : (data.protein ??
-                (createdFromSnapshot
-                  ? newProtein
-                  : roundNutrition((food.proteinPer100g ?? 0) * ratio)));
-            newFat = weightChanged
-              ? roundNutrition((food.fatPer100g ?? 0) * ratio)
-              : (data.fat ??
-                (createdFromSnapshot
-                  ? newFat
-                  : roundNutrition((food.fatPer100g ?? 0) * ratio)));
-            newCarbs = weightChanged
-              ? roundNutrition((food.carbsPer100g ?? 0) * ratio)
-              : (data.carbs ??
-                (createdFromSnapshot
-                  ? newCarbs
-                  : roundNutrition((food.carbsPer100g ?? 0) * ratio)));
+            const foodChanged = newFoodId !== existing.foodId;
+            const nutritionModeChanged =
+              newNutritionMode !== existing.nutritionMode;
+            // Recompute from the catalog when the product, the portion size,
+            // or the nutrition source changes. Switching a manual entry back
+            // to derived makes the catalog authoritative again.
+            const weightChanged = data.grams !== undefined || foodChanged;
+            const shouldDeriveNutrition =
+              newNutritionMode === 'derived' &&
+              (weightChanged || nutritionModeChanged);
+            newCalories = shouldDeriveNutrition
+              ? (data.calories ?? roundNutrition(food.caloriesPer100g * ratio))
+              : newCalories;
+            newProtein = shouldDeriveNutrition
+              ? (data.protein ??
+                roundNutrition((food.proteinPer100g ?? 0) * ratio))
+              : newProtein;
+            newFat = shouldDeriveNutrition
+              ? (data.fat ?? roundNutrition((food.fatPer100g ?? 0) * ratio))
+              : newFat;
+            newCarbs = shouldDeriveNutrition
+              ? (data.carbs ?? roundNutrition((food.carbsPer100g ?? 0) * ratio))
+              : newCarbs;
 
             if (needsFork && food.source !== 'user') {
               const per100gRatio = g > 0 ? 100 / g : 1;
@@ -815,16 +830,18 @@ export class FoodService {
             } else if (
               newFoodId === existing.foodId &&
               food.source === 'user' &&
-              food.createdBy === userId
+              food.createdBy === userId &&
+              (data.name || data.imageUrl || updatesPersonalFood)
             ) {
               const foodUpdates: Record<string, unknown> = {};
               if (data.name) foodUpdates.name = data.name;
               if (data.imageUrl) foodUpdates.imageUrl = data.imageUrl;
               if (
-                data.calories !== undefined ||
-                data.protein !== undefined ||
-                data.fat !== undefined ||
-                data.carbs !== undefined
+                updatesPersonalFood &&
+                (data.calories !== undefined ||
+                  data.protein !== undefined ||
+                  data.fat !== undefined ||
+                  data.carbs !== undefined)
               ) {
                 const per100gRatio = g > 0 ? 100 / g : 1;
                 if (data.calories !== undefined)
@@ -870,6 +887,7 @@ export class FoodService {
             protein: newProtein,
             fat: newFat,
             carbs: newCarbs,
+            nutritionMode: newNutritionMode,
             imageUrl: newImageUrl,
             entryDate: newEntryDate as any,
             updatedAt: new Date(),

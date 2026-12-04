@@ -52,10 +52,13 @@ struct ChangePasswordView: View {
             .padding(20)
             .frame(maxWidth: 440)
             .frame(maxWidth: .infinity)
+            .dismissKeyboardOnTap(focus: $focusedField)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(AppColors.background.ignoresSafeArea())
         .navigationTitle("Change password")
         .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { focusedField = nil }
     }
 
     private var header: some View {
@@ -123,6 +126,7 @@ struct ChangePasswordView: View {
 
     private var actionButton: some View {
         Button {
+            focusedField = nil
             Task {
                 switch step {
                 case .verifyCurrentPassword:

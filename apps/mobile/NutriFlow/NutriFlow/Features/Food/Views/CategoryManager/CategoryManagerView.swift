@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// Shared focus values for the two editable fields on this screen.
+enum CategoryKeyboardField: Hashable {
+    case newName
+    case search
+}
+
 /// Category Manager: search, create, edit, delete food categories.
 struct CategoryManagerView: View {
     @Environment(\.dismiss) private var dismiss
@@ -13,6 +19,8 @@ struct CategoryManagerView: View {
     @State private var isShowingAllSystemCategories = false
     @State private var categorySearchText = ""
     @State private var searchScope: SearchScope = .all
+
+    @FocusState private var focusedField: CategoryKeyboardField?
 
     private var personalCategories: [FoodCategory] {
         viewModel.categories.filter(\.isPersonal)
@@ -78,6 +86,8 @@ struct CategoryManagerView: View {
                     } else {
                         CreateCategoryCardView(
                             errorMessage: viewModel.categoryNameError,
+                            focus: $focusedField,
+                            focusValue: .newName,
                             onNameChanged: viewModel.clearCategoryNameError
                         ) { name, icon, color in
                             await viewModel.createCategory(named: name, icon: icon, color: color) != nil
@@ -90,7 +100,9 @@ struct CategoryManagerView: View {
                         if !personalCategories.isEmpty || !systemCategories.isEmpty {
                             CategorySearchBar(
                                 searchText: $categorySearchText,
-                                scope: $searchScope
+                                scope: $searchScope,
+                                focus: $focusedField,
+                                focusValue: .search
                             )
 
                             // Global empty state when searching and nothing found anywhere
@@ -134,13 +146,17 @@ struct CategoryManagerView: View {
                     }
                 }
                 .padding()
+                .dismissKeyboardOnTap(focus: $focusedField)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(AppColors.background.ignoresSafeArea())
             .navigationTitle("Categories")
             .navigationBarTitleDisplayMode(.inline)
+            .onDisappear { focusedField = nil }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
+                        focusedField = nil
                         dismiss()
                     }
                     .foregroundStyle(AppColors.accent)

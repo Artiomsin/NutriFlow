@@ -7,6 +7,9 @@
     "· %@" : {
 
     },
+    "“%@” will be removed from this food. Diary entries that used it stay unchanged." : {
+
+    },
     "(%lld)" : {
 
     },
@@ -134,6 +137,9 @@
     "A record already exists for %@. Saving replaces it." : {
 
     },
+    "About %@" : {
+
+    },
     "Account" : {
 
     },
@@ -165,10 +171,16 @@
     "Add Category" : {
 
     },
+    "Add familiar portions like “1 cup” or “1 breast” so you can log this food faster next time." : {
+
+    },
     "Add Food" : {
 
     },
     "Add photo" : {
+
+    },
+    "Add portion" : {
 
     },
     "Add Portion" : {
@@ -264,6 +276,9 @@
     "Cancel" : {
 
     },
+    "Carbs" : {
+
+    },
     "Categories" : {
 
     },
@@ -283,9 +298,6 @@
 
     },
     "Change password" : {
-
-    },
-    "Change the name to save" : {
 
     },
     "Changes the period used to calculate your weight trend." : {
@@ -312,10 +324,16 @@
     "Choose an icon that makes this category easy to spot." : {
 
     },
+    "Choose barcode photo from gallery" : {
+
+    },
     "Choose Category" : {
 
     },
     "Choose category icon" : {
+
+    },
+    "Choose food photo from gallery" : {
 
     },
     "Color" : {
@@ -408,10 +426,16 @@
     "Delete \"%@\"? Your foods will remain without a category." : {
 
     },
+    "Delete %@" : {
+
+    },
     "Delete category?" : {
 
     },
     "Delete Food" : {
+
+    },
+    "Delete portion?" : {
 
     },
     "Delete this weight record?" : {
@@ -432,10 +456,16 @@
     "Done" : {
 
     },
+    "Edit %@" : {
+
+    },
     "Edit Category" : {
 
     },
     "Edit Food" : {
+
+    },
+    "Edit Portion" : {
 
     },
     "Edit profile" : {
@@ -862,6 +892,12 @@
     "Failed to load. Retry" : {
 
     },
+    "Fat" : {
+
+    },
+    "Fills in nutrition calculated from the linked dish for the current weight. Save to apply." : {
+
+    },
     "First record in this period" : {
 
     },
@@ -1168,6 +1204,9 @@
     "Maintenance range · optional" : {
 
     },
+    "Manage" : {
+
+    },
     "Manage Categories" : {
 
     },
@@ -1187,6 +1226,9 @@
 
     },
     "Manual" : {
+
+    },
+    "Manual nutrition — changing the weight keeps these values." : {
 
     },
     "Manual record" : {
@@ -1255,6 +1297,15 @@
     "No meals logged today" : {
 
     },
+    "No portions yet" : {
+
+    },
+    "No preset portions yet. Add familiar portions so you can fill the weight faster next time." : {
+
+    },
+    "No preset servings yet. Add one to log this food faster next time." : {
+
+    },
     "No profile data. Please create your profile." : {
 
     },
@@ -1312,6 +1363,15 @@
     "Open Settings" : {
 
     },
+    "Opens sleep history" : {
+
+    },
+    "Opens the daily details" : {
+
+    },
+    "Opens workout history" : {
+
+    },
     "Organize your foods" : {
 
     },
@@ -1331,10 +1391,16 @@
     "Password successfully changed." : {
 
     },
+    "per 100 g" : {
+
+    },
     "Per 100g" : {
 
     },
     "Personal" : {
+
+    },
+    "Photo Library" : {
 
     },
     "Pick a common pace or enter a custom value." : {
@@ -1347,6 +1413,9 @@
 
     },
     "Popular" : {
+
+    },
+    "Portions" : {
 
     },
     "Preset servings" : {
@@ -1362,6 +1431,12 @@
 
     },
     "Progress period" : {
+
+    },
+    "Protein" : {
+
+    },
+    "Read-only" : {
 
     },
     "Recalculate automatically" : {
@@ -1422,9 +1497,6 @@
 
     },
     "Save Password" : {
-
-    },
-    "Saving…" : {
 
     },
     "Scan barcode" : {
@@ -1496,6 +1568,9 @@
     "Show %@ period" : {
 
     },
+    "Show details" : {
+
+    },
     "Show less" : {
 
     },
@@ -1518,6 +1593,9 @@
 
     },
     "Sleep" : {
+
+    },
+    "Sleep history" : {
 
     },
     "Some HealthKit data is unavailable right now." : {
@@ -1572,6 +1650,9 @@
     "Take another photo" : {
 
     },
+    "Tap a portion to fill the weight." : {
+
+    },
     "Tap to change photo" : {
 
     },
@@ -1594,6 +1675,9 @@
 
     },
     "This updates only the targets in the recommendation. You can review or change them later in Goals." : {
+
+    },
+    "This entry only" : {
 
     },
     "Time" : {
@@ -1653,6 +1737,9 @@
     "Update my goals to match my stats" : {
 
     },
+    "Update my food" : {
+
+    },
     "Update the plan for your current goal, or choose a new direction to start a new cycle." : {
 
     },
@@ -1662,10 +1749,16 @@
     "Updates automatically when you travel." : {
 
     },
+    "Updating your food changes its nutrition for future entries." : {
+
+    },
     "Use automatic" : {
 
     },
     "Use automatic goals" : {
+
+    },
+    "Restore nutrition from this food" : {
 
     },
     "Use subtle glass on supported interface elements." : {
@@ -1729,6 +1822,12 @@
 
     },
     "Will be saved without a category" : {
+
+    },
+    "Where should these nutrition changes apply?" : {
+
+    },
+    "Workout history" : {
 
     },
     "Workouts" : {

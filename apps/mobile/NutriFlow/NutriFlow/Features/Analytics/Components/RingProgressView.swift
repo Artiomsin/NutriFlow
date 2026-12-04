@@ -13,6 +13,11 @@ struct RingProgressView: View {
         Double(min(max(pct, 0), 100)) / 100.0
     }
 
+    // The arc is capped at a full circle, but the number must stay truthful.
+    private var percentText: String {
+        "\(max(pct, 0))%"
+    }
+
     var body: some View {
         if compact {
             compactBody
@@ -36,7 +41,7 @@ struct RingProgressView: View {
             }
             .frame(width: 40, height: 40)
 
-            Text(progress, format: .percent.precision(.fractionLength(0)))
+            Text(percentText)
                 .font(.caption2.bold())
                 .foregroundColor(color)
 
@@ -65,7 +70,7 @@ struct RingProgressView: View {
             .frame(width: 56, height: 56)
             .shadow(color: color.opacity(0.3), radius: 4)
 
-            Text(progress, format: .percent.precision(.fractionLength(0)))
+            Text(percentText)
                 .font(.caption.bold())
                 .foregroundColor(color)
 

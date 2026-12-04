@@ -31,9 +31,11 @@ struct SleepCard: View {
             )
             .padding(.horizontal, AppSpacing.paddingHorizontal)
         case .loaded(let night):
-            sleepContent(night)
-                .contentShape(Rectangle())
-                .onTapGesture { onTap() }
+            Button(action: onTap) {
+                sleepContent(night)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens sleep history")
         }
     }
 
@@ -187,6 +189,18 @@ struct SleepCard: View {
                     
                 )
             }
+
+            HStack(spacing: 8) {
+                Label("Sleep history", systemImage: "clock.arrow.circlepath")
+                Image(systemName: "arrow.right")
+            }
+            .font(.subheadline)
+            .bold()
+            .foregroundStyle(AppColors.accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(AppColors.accent.opacity(0.12), in: Capsule())
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -205,14 +205,9 @@ struct AddWaterView: View {
                 }
             }label: {
 
-            if case .saving = waterViewModel.state {
-                ProgressView()
-                    .tint(AppColors.accentOnPrimary)
-            } else {
-                Text("Add Water")
-                    .font(.headline)
-                    .foregroundStyle(AppColors.accentOnPrimary)
-            }
+            Text("Add Water")
+                .font(.headline)
+                .foregroundStyle(AppColors.accentOnPrimary)
         }
         .frame(maxWidth: .infinity)
         .padding()

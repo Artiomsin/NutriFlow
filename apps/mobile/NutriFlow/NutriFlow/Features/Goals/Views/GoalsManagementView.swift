@@ -15,6 +15,22 @@ struct GoalsManagementView: View {
         let sleepMaxMinutes: Int
     }
 
+    private enum Field: Hashable {
+        case calories
+        case protein
+        case fat
+        case carbs
+        case water
+        case steps
+        case activeCalories
+        case workouts
+        case workoutMinutes
+        case sleepMin
+        case sleepMax
+    }
+
+    @FocusState private var focusedField: Field?
+
     @Bindable var goalsVM: GoalsViewModel
     /// Home opens this screen only to review personalization, so the plan
     /// editor is hidden there. Settings keeps the full flow.
@@ -157,11 +173,14 @@ struct GoalsManagementView: View {
             }
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.bottom, 40)
+            .dismissKeyboardOnTap(focus: $focusedField)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(AppColors.background)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .onDisappear { focusedField = nil }
         .task {
             await goalsVM.loadPersonalization()
             await goalsVM.loadGoals()
@@ -211,35 +230,35 @@ struct GoalsManagementView: View {
 
     private var nutritionSection: some View {
         groupedSection(title: "Nutrition") {
-            nutritionStepperRow(label: "Calories", caption: "per day", value: $calories, range: 1_000...5_000, step: 50, unit: UnitConversion.formatEnergyUnit(preferred: PreferencesStore.shared.preferredUnits), field: "dailyCaloriesGoal", errorMessage: goalsVM.fieldErrors["dailyCaloriesGoal"])
+            nutritionStepperRow(label: "Calories", caption: "per day", value: $calories, range: 1_000...5_000, step: 50, unit: UnitConversion.formatEnergyUnit(preferred: PreferencesStore.shared.preferredUnits), field: "dailyCaloriesGoal", focus: .calories, errorMessage: goalsVM.fieldErrors["dailyCaloriesGoal"])
             divider
-            nutritionStepperRow(label: "Protein", caption: "per day", value: $protein, range: 30...300, step: 5, unit: "g", field: "dailyProteinGoal", errorMessage: goalsVM.fieldErrors["dailyProteinGoal"])
+            nutritionStepperRow(label: "Protein", caption: "per day", value: $protein, range: 30...300, step: 5, unit: "g", field: "dailyProteinGoal", focus: .protein, errorMessage: goalsVM.fieldErrors["dailyProteinGoal"])
             divider
-            nutritionStepperRow(label: "Fat", caption: "per day", value: $fat, range: 20...200, step: 5, unit: "g", field: "dailyFatGoal", errorMessage: goalsVM.fieldErrors["dailyFatGoal"])
+            nutritionStepperRow(label: "Fat", caption: "per day", value: $fat, range: 20...200, step: 5, unit: "g", field: "dailyFatGoal", focus: .fat, errorMessage: goalsVM.fieldErrors["dailyFatGoal"])
             divider
-            nutritionStepperRow(label: "Carbs", caption: "per day", value: $carbs, range: 50...600, step: 5, unit: "g", field: "dailyCarbsGoal", errorMessage: goalsVM.fieldErrors["dailyCarbsGoal"])
+            nutritionStepperRow(label: "Carbs", caption: "per day", value: $carbs, range: 50...600, step: 5, unit: "g", field: "dailyCarbsGoal", focus: .carbs, errorMessage: goalsVM.fieldErrors["dailyCarbsGoal"])
             divider
-            stepperRow(label: "Water", caption: "per day", value: $water, range: 500...6000, step: 100, unit: "ml", field: "dailyWaterGoal", errorMessage: goalsVM.fieldErrors["dailyWaterGoal"])
+            stepperRow(label: "Water", caption: "per day", value: $water, range: 500...6000, step: 100, unit: "ml", field: "dailyWaterGoal", focus: .water, errorMessage: goalsVM.fieldErrors["dailyWaterGoal"])
         }
     }
 
     private var activitySection: some View {
         groupedSection(title: "Activity") {
-            stepperRow(label: "Steps", caption: "per day", value: $steps, range: 1000...30000, step: 500, unit: "steps", field: "dailyStepsGoal", errorMessage: goalsVM.fieldErrors["dailyStepsGoal"])
+            stepperRow(label: "Steps", caption: "per day", value: $steps, range: 1000...30000, step: 500, unit: "steps", field: "dailyStepsGoal", focus: .steps, errorMessage: goalsVM.fieldErrors["dailyStepsGoal"])
             divider
-            stepperRow(label: "Active calories", caption: "per day", value: $activeCalories, range: 100...3000, step: 50, unit: UnitConversion.formatEnergyUnit(preferred: PreferencesStore.shared.preferredUnits), field: "dailyActiveCaloriesGoal", errorMessage: goalsVM.fieldErrors["dailyActiveCaloriesGoal"])
+            stepperRow(label: "Active calories", caption: "per day", value: $activeCalories, range: 100...3000, step: 50, unit: UnitConversion.formatEnergyUnit(preferred: PreferencesStore.shared.preferredUnits), field: "dailyActiveCaloriesGoal", focus: .activeCalories, errorMessage: goalsVM.fieldErrors["dailyActiveCaloriesGoal"])
             divider
-            stepperRow(label: "Workouts", caption: "per week", value: $workouts, range: 1...14, step: 1, unit: "", field: "weeklyWorkoutsGoal", errorMessage: goalsVM.fieldErrors["weeklyWorkoutsGoal"])
+            stepperRow(label: "Workouts", caption: "per week", value: $workouts, range: 1...14, step: 1, unit: "", field: "weeklyWorkoutsGoal", focus: .workouts, errorMessage: goalsVM.fieldErrors["weeklyWorkoutsGoal"])
             divider
-            stepperRow(label: "Workout minutes", caption: "per week", value: $workoutMinutes, range: 15...900, step: 15, unit: "min", field: "weeklyWorkoutMinutesGoal", errorMessage: goalsVM.fieldErrors["weeklyWorkoutMinutesGoal"])
+            stepperRow(label: "Workout minutes", caption: "per week", value: $workoutMinutes, range: 15...900, step: 15, unit: "min", field: "weeklyWorkoutMinutesGoal", focus: .workoutMinutes, errorMessage: goalsVM.fieldErrors["weeklyWorkoutMinutesGoal"])
         }
     }
 
     private var sleepSection: some View {
         groupedSection(title: "Sleep") {
-            stepperRow(label: "Min sleep", caption: "per night", value: $sleepMinMin, range: 180...720, step: 30, unit: "min", field: "nightlySleepMinMinutes", errorMessage: goalsVM.fieldErrors["nightlySleepMinMinutes"])
+            stepperRow(label: "Min sleep", caption: "per night", value: $sleepMinMin, range: 180...720, step: 30, unit: "min", field: "nightlySleepMinMinutes", focus: .sleepMin, errorMessage: goalsVM.fieldErrors["nightlySleepMinMinutes"])
             divider
-            stepperRow(label: "Max sleep", caption: "per night", value: $sleepMaxMin, range: 360...960, step: 30, unit: "min", field: "nightlySleepMaxMinutes", errorMessage: goalsVM.fieldErrors["nightlySleepMaxMinutes"])
+            stepperRow(label: "Max sleep", caption: "per night", value: $sleepMaxMin, range: 360...960, step: 30, unit: "min", field: "nightlySleepMaxMinutes", focus: .sleepMax, errorMessage: goalsVM.fieldErrors["nightlySleepMaxMinutes"])
         }
     }
 
@@ -278,6 +297,7 @@ struct GoalsManagementView: View {
         step: Double,
         unit: String,
         field: String,
+        focus: Field,
         errorMessage: String?
     ) -> some View {
         let stepperValue = Binding(
@@ -317,6 +337,7 @@ struct GoalsManagementView: View {
                         )
                     )
                     .keyboardType(.decimalPad)
+                    .focused($focusedField, equals: focus)
                     .multilineTextAlignment(.trailing)
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .monospacedDigit()
@@ -353,6 +374,7 @@ struct GoalsManagementView: View {
         step: Int,
         unit: String,
         field: String,
+        focus: Field,
         errorMessage: String?
     ) -> some View {
         let stepperValue = Binding(
@@ -399,6 +421,7 @@ struct GoalsManagementView: View {
                     )
                 )
                 .keyboardType(.numberPad)
+                .focused($focusedField, equals: focus)
                 .multilineTextAlignment(.trailing)
                 .font(.system(size: 14, weight: .semibold, design: .rounded))
                 .monospacedDigit()
@@ -440,6 +463,7 @@ struct GoalsManagementView: View {
                 ErrorView(error: saveError, onRetry: retryLastSaveAction)
             }
             Button {
+                focusedField = nil
                 Task { await save() }
             } label: {
                 if isSaving {
@@ -613,6 +637,7 @@ struct GoalsManagementView: View {
     }
 
     private func retryLastSaveAction() {
+        focusedField = nil
         Task { await save() }
     }
 

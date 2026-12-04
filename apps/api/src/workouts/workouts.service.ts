@@ -4,12 +4,19 @@ import type { Db } from '../db/db';
 import { userWorkouts } from '../db/schema/userWorkouts';
 import { and, eq, gte, lte, desc, count, notInArray } from 'drizzle-orm';
 import type { SyncWorkoutsDto } from './workouts.schema';
+import {
+  formatDateInTimeZone,
+  profileTimeZone,
+} from '../common/time/user-date';
 
 @Injectable()
 export class WorkoutsService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async sync(userId: string, dto: SyncWorkoutsDto) {
+    // Календарный день тренировки считаем по таймзоне профиля в БД — это
+    // источник истины. Не доверяем localDate, пришедшему с устройства.
+    const timeZone = await profileTimeZone(userId, this.db);
     let synced = 0;
     await this.db.transaction(async (tx) => {
       for (const w of dto.workouts) {
@@ -19,7 +26,7 @@ export class WorkoutsService {
           type: w.type,
           startDate: new Date(w.startDate),
           endDate: new Date(w.endDate),
-          localDate: w.localDate,
+          localDate: formatDateInTimeZone(new Date(w.startDate), timeZone),
           durationSeconds: String(w.durationSeconds),
           caloriesBurned:
             w.caloriesBurned != null ? String(w.caloriesBurned) : null,
@@ -53,7 +60,7 @@ export class WorkoutsService {
               type: w.type,
               startDate: new Date(w.startDate),
               endDate: new Date(w.endDate),
-              localDate: w.localDate,
+              localDate: formatDateInTimeZone(new Date(w.startDate), timeZone),
               durationSeconds: String(w.durationSeconds),
               caloriesBurned:
                 w.caloriesBurned != null ? String(w.caloriesBurned) : null,

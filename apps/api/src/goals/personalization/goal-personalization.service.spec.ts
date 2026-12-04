@@ -576,6 +576,9 @@ describe('GoalPersonalizationService.stabilization v2', () => {
       id: 'goal-2',
       startedAt: new Date(),
     };
+    const futureTargetDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
 
     const { service } = setup({
       updateQueue: [
@@ -586,7 +589,7 @@ describe('GoalPersonalizationService.stabilization v2', () => {
             acceptedAt: new Date(),
             suggestedPlan: {
               weeklyRateKg: 0.4,
-              targetDate: '2026-12-01',
+              targetDate: futureTargetDate,
               previousWeeklyRateKg: 0.5,
               previousTargetDate: null,
             },

@@ -1,6 +1,15 @@
 import Foundation
 
 final class MockFoodService: FoodServiceProtocol {
+    /// Preview hook: lets a screen that reloads a food by id keep the same
+    /// catalog data instead of falling back to the canned "Mock Food".
+    /// Immutable so the `Sendable` conformance stays valid in Swift 6 mode.
+    let foodById: CatalogFood?
+
+    init(foodById: CatalogFood? = nil) {
+        self.foodById = foodById
+    }
+
     func createFoodEntry(name: String, calories: Double, protein: Double?, fat: Double?, carbs: Double?, foodId: String? = nil, grams: Double? = nil, unit: String? = nil, categoryName: String? = nil, categoryId: String? = nil, createPersonalFood: Bool = false, updatePersonalFood: Bool = false, imageUrl: String? = nil, barcode: String? = nil, date: String? = nil) async throws -> FoodEntry {
         FoodEntry(id: UUID().uuidString, userId: "1", name: name, calories: calories, protein: protein, fat: fat, carbs: carbs, foodId: foodId, grams: grams, unit: unit ?? "g", categoryName: categoryName, categoryIcon: nil,imageUrl: imageUrl, createdAt: "2026-05-18T10:00:00Z", updatedAt: nil)
     }
@@ -30,7 +39,10 @@ final class MockFoodService: FoodServiceProtocol {
         foodId: String?,
         date: String?,
         imageUrl: String?,
-        categoryName: String?
+        categoryName: String?,
+        categoryNameChanged: Bool,
+        nutritionMode: FoodNutritionMode?,
+        updatePersonalFood: Bool?
     ) async throws -> FoodEntry {
         FoodEntry(id: id, userId: "1", name: name ?? "Updated", calories: calories ?? 100, protein: protein, fat: fat, carbs: carbs, foodId: foodId, grams: grams, unit: unit ?? "g", categoryName: categoryName,categoryIcon: nil, imageUrl: nil, createdAt: "2026-05-18T10:00:00Z", updatedAt: "2026-05-18T11:00:00Z")
     }
@@ -136,7 +148,10 @@ final class MockFoodService: FoodServiceProtocol {
         ]
     }
     func getFoodById(_ id: String) async throws -> CatalogFood {
-        CatalogFood(id: id, name: "Mock Food", categoryId: "242542", categoryName: "gjhgh", brand: nil, caloriesPer100g: 100, proteinPer100g: 10, fatPer100g: 5, carbsPer100g: 10, barcode: nil, imageUrl: nil, source: "user", createdBy: nil, createdAt: "", updatedAt: "", servings: nil)
+        if let foodById {
+            return foodById
+        }
+        return CatalogFood(id: id, name: "Mock Food", categoryId: "242542", categoryName: "gjhgh", brand: nil, caloriesPer100g: 100, proteinPer100g: 10, fatPer100g: 5, carbsPer100g: 10, barcode: nil, imageUrl: nil, source: "user", createdBy: nil, createdAt: "", updatedAt: "", servings: nil)
     }
 
     func getFoodByBarcode(_ barcode: String) async throws -> CatalogFood {
@@ -401,15 +416,15 @@ final class MockAuthService: AuthServiceProtocol {
 
 final class MockAnalyticsService: AnalyticsServiceProtocol {
     func getWeekAnalytics() async throws -> AnalyticsResponse {
-        makeMockResponse(period: "week")
+        Self.previewResponse(period: "week")
     }
     func getMonthAnalytics() async throws -> AnalyticsResponse {
-        makeMockResponse(period: "month")
+        Self.previewResponse(period: "month")
     }
     func getCustomRange(from: String, to: String) async throws -> AnalyticsResponse {
-        makeMockResponse(period: "custom")
+        Self.previewResponse(period: "custom")
     }
-    private func makeMockResponse(period: String) -> AnalyticsResponse {
+    static func previewResponse(period: String) -> AnalyticsResponse {
         let fmt = DateFormatter()
         fmt.dateFormat = "yyyy-MM-dd"
         let today = fmt.string(from: Date())
@@ -455,6 +470,7 @@ final class MockAnalyticsService: AnalyticsServiceProtocol {
             goalActiveCalories: 500,
             goalActiveCaloriesPct: 86,
             sleepTotalNights: 7,
+            sleepNightsTracked: 7,
             sleepNightsInRange: 4,
             workoutsDone: 3,
             workoutMinutes: 135,
@@ -744,7 +760,7 @@ final class MockWorkoutService: WorkoutServiceProtocol {
         }
         
         let cal = Calendar.current
-        var workouts: [WorkoutSyncEntry] = []
+        var workouts: [WorkoutHistoryEntry] = []
         let templates: [(type: String, hour: Int, minute: Int, minutes: Int, kcal: Double, meters: Double?)] = [
             ("Running", 8, 30, 45, 340, 5200),
             ("Strength Training", 18, 0, 30, 240, nil),
@@ -755,7 +771,7 @@ final class MockWorkoutService: WorkoutServiceProtocol {
             comps.hour = template.hour
             comps.minute = template.minute
             guard let start = cal.date(from: comps) else { continue }
-            workouts.append(WorkoutSyncEntry(
+            workouts.append(WorkoutHistoryEntry(
                 healthKitWorkoutId: UUID().uuidString,
                 type: template.type,
                 startDate: WorkoutMapper.isoString(from: start),
@@ -808,7 +824,6 @@ final class MockSleepService: SleepServiceProtocol {
             nights.append(SleepSyncEntry(
                 startDate: SleepMapper.isoString(from: sleepStart),
                 endDate: SleepMapper.isoString(from: sleepStart.addingTimeInterval(inRange ? 8 * 3600 : 5 * 3600)),
-                localDate: SleepMapper.localDayString(from: day),
                 timeInBedSeconds: inRange ? 8 * 3600 : 5 * 3600,
                 asleepSeconds: inRange ? 7 * 3600 : 3 * 3600,
                 awakeSeconds: inRange ? 1 * 3600 : 2 * 3600,

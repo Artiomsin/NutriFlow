@@ -1,11 +1,13 @@
 import SwiftUI
 import UIKit
+import PhotosUI
 
 struct BarcodeScanView: View {
 
     let onFound: (CatalogFood) -> Void
 
     @State private var viewModel: BarcodeScanViewModel
+    @State private var selectedPhoto: PhotosPickerItem?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -38,6 +40,14 @@ struct BarcodeScanView: View {
         .toolbarBackground(.black, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                    Image(systemName: "photo.on.rectangle.angled")
+                }
+                .tint(.white)
+                .accessibilityLabel("Choose barcode photo from gallery")
+            }
+
             if viewModel.scanner.isTorchAvailable {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -55,7 +65,7 @@ struct BarcodeScanView: View {
         }
         .task {
             viewModel.trackScreenView()
-            await viewModel.start()
+            viewModel.beginScanning()
         }
         .onDisappear {
             viewModel.stop()
@@ -63,6 +73,22 @@ struct BarcodeScanView: View {
         .onChange(of: viewModel.foundFood) { _, food in
             guard let food else { return }
             onFound(food)
+        }
+        .onChange(of: selectedPhoto) { _, item in
+            guard let item else { return }
+
+            Task {
+                defer { selectedPhoto = nil }
+                do {
+                    guard let imageData = try await item.loadTransferable(type: Data.self) else {
+                        viewModel.photoImportFailed()
+                        return
+                    }
+                    await viewModel.scan(imageData: imageData)
+                } catch {
+                    viewModel.photoImportFailed()
+                }
+            }
         }
     }
 

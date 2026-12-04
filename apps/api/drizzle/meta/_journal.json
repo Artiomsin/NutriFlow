@@ -141,6 +141,13 @@
       "when": 1795723350205,
       "tag": "0020_suggested_goal_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796381818007,
+      "tag": "0021_food_entry_nutrition_mode",
+      "breakpoints": true
     }
   ]
 }

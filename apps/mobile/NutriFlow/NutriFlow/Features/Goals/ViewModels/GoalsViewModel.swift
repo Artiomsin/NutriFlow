@@ -266,69 +266,71 @@ final class GoalsViewModel {
         workoutMinutes: Int,
         daysCount: Int
     ) -> [FitnessGoalRowData] {
-        let goals: UserGoals
+        let goals: UserGoals?
         if let periodGoals {
             goals = periodGoals
         } else if case .loaded(let current) = state {
             goals = current
         } else {
-            return []
+            goals = nil
         }
-        let stepsGoal = goals.dailyStepsGoal ?? 0
-        let activeGoal = goals.dailyActiveCaloriesGoal ?? 0
-        let sleepMin = goals.nightlySleepMinMinutes ?? 0
-        let sleepMax = goals.nightlySleepMaxMinutes ?? 0
-        let workoutsGoal = scaledGoal(goals.weeklyWorkoutsGoal ?? 0, days: daysCount)
-        let workoutMinutesGoal = scaledGoal(goals.weeklyWorkoutMinutesGoal ?? 0, days: daysCount)
+
+        let stepsGoal = goals?.dailyStepsGoal ?? 0
+        let activeGoal = goals?.dailyActiveCaloriesGoal ?? 0
+        let workoutsGoalValue = scaledGoal(goals?.weeklyWorkoutsGoal ?? 0, days: daysCount)
+        let workoutMinutesGoalValue = scaledGoal(goals?.weeklyWorkoutMinutesGoal ?? 0, days: daysCount)
+        // Display a whole number, but keep the exact value for percentages.
+        let workoutsGoal = max(1, Int(workoutsGoalValue.rounded()))
+        let workoutMinutesGoal = max(1, Int(workoutMinutesGoalValue.rounded()))
 
         return [
             FitnessGoalRowData(
                 kind: .steps,
                 goal: stepsGoal,
+                goalValue: Double(stepsGoal),
                 value: Int(avgSteps),
                 unit: "",
-                show: stepsGoal > 0,
                 valueText: nil
             ),
             FitnessGoalRowData(
                 kind: .activeCalories,
                 goal: activeGoal,
+                goalValue: Double(activeGoal),
                 value: Int(avgActiveCalories),
                 unit: UnitConversion.formatEnergyUnit(preferred: PreferencesStore.shared.preferredUnits),
-                show: activeGoal > 0,
                 valueText: nil
             ),
             FitnessGoalRowData(
                 kind: .sleep,
                 goal: sleepTotalNights,
+                goalValue: Double(sleepTotalNights),
                 value: sleepNightsInRange,
                 unit: "nights",
-                show: sleepMin > 0 && sleepMax > 0 && sleepTotalNights > 0,
                 valueText: "\(sleepNightsInRange)/\(sleepTotalNights)"
             ),
             FitnessGoalRowData(
                 kind: .workouts,
                 goal: workoutsGoal,
+                goalValue: workoutsGoalValue,
                 value: workoutsDone,
                 unit: "",
-                show: workoutsGoal > 0 && workoutsDone > 0,
                 valueText: "\(workoutsDone)/\(workoutsGoal)"
             ),
             FitnessGoalRowData(
                 kind: .workoutMinutes,
                 goal: workoutMinutesGoal,
+                goalValue: workoutMinutesGoalValue,
                 value: workoutMinutes,
                 unit: "min",
-                show: workoutMinutesGoal > 0 && workoutMinutes > 0,
                 valueText: "\(workoutMinutes)/\(workoutMinutesGoal)"
             )
         ]
     }
 
-    private func scaledGoal(_ weeklyGoal: Int, days: Int) -> Int {
+    private func scaledGoal(_ weeklyGoal: Int, days: Int) -> Double {
         guard weeklyGoal > 0 else { return 0 }
-        guard days > 0 else { return weeklyGoal }
-        return Int((Double(weeklyGoal) * Double(days) / 7.0).rounded())
+        guard days > 0 else { return Double(weeklyGoal) }
+        return Double(weeklyGoal) * Double(days) / 7.0
     }
     
     func loadPersonalization(forceNetwork: Bool = false) async {

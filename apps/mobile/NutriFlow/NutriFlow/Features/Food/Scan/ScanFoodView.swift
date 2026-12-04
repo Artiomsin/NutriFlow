@@ -7,6 +7,7 @@
 
 import SwiftUI
 import UIKit
+import PhotosUI
 
 struct ScanFoodView: View {
     
@@ -14,6 +15,7 @@ struct ScanFoodView: View {
     
     @State
     private var viewModel: ScanFoodViewModel
+    @State private var selectedPhoto: PhotosPickerItem?
     
     private let analyticsTracker: AnalyticsTracking?
     
@@ -50,6 +52,9 @@ struct ScanFoodView: View {
                     dismiss()
                 }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                galleryPickerLabel
+            }
         }
         .task {
             print("[Scan] view appear, preparing camera")
@@ -59,6 +64,22 @@ struct ScanFoodView: View {
         .onDisappear{
             print("[Scan] view disappear, stopping camera")
             viewModel.stopCamera()
+        }
+        .onChange(of: selectedPhoto) { _, item in
+            guard let item else { return }
+
+            Task {
+                defer { selectedPhoto = nil }
+                do {
+                    guard let imageData = try await item.loadTransferable(type: Data.self) else {
+                        viewModel.photoImportFailed()
+                        return
+                    }
+                    await viewModel.scan(imageData: imageData)
+                } catch {
+                    viewModel.photoImportFailed()
+                }
+            }
         }
     }
     @ViewBuilder
@@ -91,8 +112,11 @@ struct ScanFoodView: View {
                 .ignoresSafeArea()
             VStack {
                 Spacer()
-                
-                shutterButton
+
+                HStack(spacing: 34) {
+                    galleryButton
+                    shutterButton
+                }
             }
             .padding(.bottom, 30)
         }
@@ -112,6 +136,24 @@ struct ScanFoodView: View {
                     .frame(width: 88, height: 88)
             }
         }
+    }
+
+    private var galleryButton: some View {
+        galleryPickerLabel
+            .labelStyle(.iconOnly)
+            .frame(width: 76, height: 76)
+            .background(.black.opacity(0.45), in: Circle())
+            .overlay {
+                Circle()
+                    .stroke(.white.opacity(0.35), lineWidth: 1)
+            }
+    }
+
+    private var galleryPickerLabel: some View {
+        PhotosPicker(selection: $selectedPhoto, matching: .images) {
+            Label("Photo Library", systemImage: "photo.on.rectangle.angled")
+        }
+        .accessibilityLabel("Choose food photo from gallery")
     }
     
     private func loadingView(title: String) -> some View {

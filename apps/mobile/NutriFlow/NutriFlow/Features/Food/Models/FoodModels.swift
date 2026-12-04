@@ -45,7 +45,7 @@ struct CreateFoodRequest: Codable, Sendable {
     }
 }
 
-struct UpdateFoodEntryRequest: Codable, Sendable {
+struct UpdateFoodEntryRequest: Encodable, Sendable {
     let name: String?
     let calories: Double?
     let protein: Double?
@@ -57,10 +57,13 @@ struct UpdateFoodEntryRequest: Codable, Sendable {
     let date: String?
     let imageUrl: String?
     let categoryName: String?
+    let categoryNameChanged: Bool
+    let nutritionMode: FoodNutritionMode?
+    let updatePersonalFood: Bool?
 
     enum CodingKeys: String, CodingKey {
         case name, calories, protein, fat, carbs
-        case grams, unit, foodId, date, imageUrl, categoryName
+        case grams, unit, foodId, date, imageUrl, categoryName, nutritionMode, updatePersonalFood
     }
 
     func encode(to encoder: Encoder) throws {
@@ -78,8 +81,17 @@ struct UpdateFoodEntryRequest: Codable, Sendable {
         try container.encodeIfPresent(imageUrl, forKey: .imageUrl)
 
         // Explicit null clears the category; omission leaves it unchanged.
-        try container.encode(categoryName, forKey: .categoryName)
+        if categoryNameChanged {
+            try container.encode(categoryName, forKey: .categoryName)
+        }
+        try container.encodeIfPresent(nutritionMode, forKey: .nutritionMode)
+        try container.encodeIfPresent(updatePersonalFood, forKey: .updatePersonalFood)
     }
+}
+
+enum FoodNutritionMode: String, Codable, Sendable {
+    case derived
+    case manual
 }
 
 struct FoodEntry: Codable, Identifiable, Sendable {
@@ -100,6 +112,7 @@ struct FoodEntry: Codable, Identifiable, Sendable {
     let createdAt: String
     let updatedAt: String?
     var foodSource: String?
+    var nutritionMode: FoodNutritionMode = .derived
 }
 
 struct CatalogFood: Codable, Identifiable, Hashable, Sendable {

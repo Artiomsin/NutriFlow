@@ -18,7 +18,14 @@ struct EditFoodView: View {
     }
 
     @FocusState private var focusedField: Field?
+
+    private var focusableFields: [Field] {
+        [.name, .calories, .protein, .fat, .carbs, .grams]
+    }
+
     @State private var prefsStore = PreferencesStore.shared
+    @State private var isManagingServings = false
+    @State private var isChoosingPersonalFoodUpdate = false
 
     var body: some View {
         NavigationStack {
@@ -28,6 +35,9 @@ struct EditFoodView: View {
                     foodSection()
                     macrosSection()
                     servingSection()
+                    if viewModel.hasFoodForServings {
+                        portionsSection()
+                    }
                     if let categoriesError = viewModel.categoriesError {
                         ErrorView(error: categoriesError) { viewModel.retryCategories() }
                     }
@@ -38,46 +48,29 @@ struct EditFoodView: View {
                         readOnlyCategorySection()
                     }
 
-                    if viewModel.showNameWarning {
-                        HStack(spacing: 6) {
-                            Image(systemName: "exclamationmark.circle.fill")
-                                .font(.caption)
-                            Text("Change the name to save")
-                                .font(.caption.weight(.semibold))
-                        }
-                        .foregroundColor(.red)
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 14)
-                        .frame(maxWidth: .infinity)
-                        .background(.red.opacity(0.1))
-                        .cornerRadius(AppRadius.medium)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-
                     if let error = viewModel.error {
                         ErrorView(error: error) { viewModel.retrySave() }
                     }
 
                     saveButton()
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { dismissKeyboard() }
+                .dismissKeyboardOnTap(focus: $focusedField)
                 .padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(AppColors.background.ignoresSafeArea())
-            .animation(.easeInOut(duration: 0.25), value: viewModel.showNameWarning)
             .navigationTitle("Edit Food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { focusedField = nil; dismiss() }
                         .foregroundColor(AppColors.accent)
                 }
             }
             .task {
             viewModel.trackScreenView()
             await viewModel.loadCategories()
+            await viewModel.loadServings()
         }
             .onChange(of: viewModel.photosItem) { _, item in viewModel.loadImage(item) }
             .onChange(of: viewModel.grams) { _, newValue in
@@ -85,13 +78,34 @@ struct EditFoodView: View {
                 viewModel.clearFieldError("grams")
             }
             .onChange(of: viewModel.name) { _, _ in
-                viewModel.showNameWarning = false
                 viewModel.clearFieldError("name")
             }
             .onChange(of: viewModel.calories) { _, _ in
                 viewModel.clearFieldError("calories")
             }
             .onChange(of: prefsStore.preferredUnits) { old, new in viewModel.convertUnits(from: old, to: new) }
+            .onDisappear { focusedField = nil }
+            .confirmationDialog(
+                "Where should these nutrition changes apply?",
+                isPresented: $isChoosingPersonalFoodUpdate,
+                titleVisibility: .visible
+            ) {
+                Button("This entry only") {
+                    save(updatePersonalFood: false)
+                }
+                Button("Update my food") {
+                    save(updatePersonalFood: true)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Updating your food changes its nutrition for future entries.")
+            }
+            .sheet(isPresented: $isManagingServings) {
+                if let servingsViewModel = viewModel.makeFoodServingsViewModel() {
+                    FoodServingsView(viewModel: servingsViewModel)
+                        .presentationDetents([.large])
+                }
+            }
         }
         .tint(AppColors.accent)
     }
@@ -100,17 +114,6 @@ struct EditFoodView: View {
         _viewModel = State(initialValue: viewModel)
         self.onSave = onSave
     }
-
-    private func dismissKeyboard() {
-        focusedField = nil
-    }
-
-    private func nextField(_ field: Field) {
-        Task { @MainActor in
-            focusedField = field
-        }
-    }
-
 
     private func photoSection() -> some View {
         let selectedImage = viewModel.selectedImage
@@ -138,7 +141,7 @@ struct EditFoodView: View {
                     focusValue: .name,
                     errorMessage: viewModel.fieldErrors["name"]
                 ) {
-                    nextField(.calories)
+                    keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                 }
                 AppTextField(
                     title: viewModel.caloriesLabel,
@@ -149,7 +152,7 @@ struct EditFoodView: View {
                     focusValue: .calories,
                     errorMessage: viewModel.fieldErrors["calories"]
                 ) {
-                    nextField(.protein)
+                    keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                 }
             }
         }
@@ -160,6 +163,28 @@ struct EditFoodView: View {
             VStack(alignment: .leading, spacing: 14) {
                 sectionLabel("Macros", icon: "chart.pie.fill")
 
+                if viewModel.isManualNutrition {
+                    Label("Manual nutrition — changing the weight keeps these values.", systemImage: "hand.draw.fill")
+                        .font(.caption)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if viewModel.canUseCatalogNutrition {
+                        Button {
+                            viewModel.useCatalogNutrition()
+                        } label: {
+                            Label("Restore nutrition from this food", systemImage: "arrow.uturn.backward")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppColors.accent)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(AppColors.accent.opacity(0.12), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Fills in nutrition calculated from the linked dish for the current weight. Save to apply.")
+                    }
+                }
+
                 HStack(spacing: 12) {
                     AppTextField(
                         title: viewModel.proteinLabel,
@@ -169,7 +194,7 @@ struct EditFoodView: View {
                         focus: $focusedField,
                         focusValue: .protein
                     ) {
-                        nextField(.fat)
+                        keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                     }
                     .onChange(of: viewModel.protein) { _, _ in
                         viewModel.clearFieldError("protein")
@@ -183,7 +208,7 @@ struct EditFoodView: View {
                         focus: $focusedField,
                         focusValue: .fat
                     ) {
-                        nextField(.carbs)
+                        keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                     }
                     .onChange(of: viewModel.fat) { _, _ in
                         viewModel.clearFieldError("fat")
@@ -197,7 +222,7 @@ struct EditFoodView: View {
                         focus: $focusedField,
                         focusValue: .carbs
                     ) {
-                        nextField(.grams)
+                        keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                     }
                     .onChange(of: viewModel.carbs) { _, _ in
                         viewModel.clearFieldError("carbs")
@@ -238,7 +263,65 @@ struct EditFoodView: View {
                     focusValue: .grams,
                     errorMessage: viewModel.fieldErrors["grams"]
                 ) {
-                    focusedField = nil
+                    keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
+                }
+            }
+        }
+    }
+
+    private func portionsSection() -> some View {
+        AppCard {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    sectionLabel("Preset Portions", icon: "list.bullet.rectangle")
+
+                    Spacer()
+
+                    if viewModel.catalogFood != nil {
+                        Button {
+                            isManagingServings = true
+                        } label: {
+                            Label("Manage", systemImage: "slider.horizontal.3")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(AppColors.accent)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(AppColors.accent.opacity(0.12), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                if viewModel.isLoadingServings && viewModel.servings.isEmpty {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                            .tint(AppColors.accent)
+                        Spacer()
+                    }
+                    .padding(.vertical, 8)
+                } else if let error = viewModel.servingsError {
+                    ErrorView(error: error) { viewModel.retryLoadServings() }
+                } else if viewModel.servings.isEmpty {
+                    Text("No preset portions yet. Add familiar portions so you can fill the weight faster next time.")
+                        .font(.caption)
+                        .foregroundColor(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Tap a portion to fill the weight.")
+                        .font(.caption)
+                        .foregroundColor(AppColors.textSecondary)
+
+                    ServingPresetGrid(
+                        servings: viewModel.servings,
+                        selectedID: viewModel.selectedServingID,
+                        onSelect: { serving in
+                            viewModel.selectPreset(serving)
+                        },
+                        amountText: { serving in
+                            viewModel.formattedServingAmount(serving)
+                        }
+                    )
                 }
             }
         }
@@ -374,17 +457,61 @@ struct EditFoodView: View {
         .opacity((viewModel.name.trimmingCharacters(in: .whitespaces).isEmpty || viewModel.isLoading) ? 0.6 : 1)
     }
 
-    private func save() {
-        dismissKeyboard()
+    private func save(updatePersonalFood: Bool? = nil) {
+        focusedField = nil
         Task {
-            guard await viewModel.save() else { return }
-            dismiss()
-            await onSave()
+            switch await viewModel.save(updatePersonalFood: updatePersonalFood) {
+            case .saved:
+                dismiss()
+                await onSave()
+            case .needsPersonalFoodUpdateChoice:
+                isChoosingPersonalFoodUpdate = true
+            case .failed:
+                break
+            }
         }
     }
 }
 
 #Preview {
+    let food = CatalogFood(
+        id: "1",
+        name: "Chicken Breast",
+        categoryId: nil,
+        categoryName: "Meat",
+        brand: "Organic Farms",
+        caloriesPer100g: 165,
+        proteinPer100g: 31,
+        fatPer100g: 4,
+        carbsPer100g: 0,
+        barcode: nil,
+        imageUrl: nil,
+        source: "user",
+        createdBy: "1",
+        createdAt: "",
+        updatedAt: "",
+        servings: [
+            FoodServing(
+                id: "user-1",
+                foodId: "1",
+                name: "1 breast",
+                grams: 200,
+                source: .user,
+                createdBy: "1",
+                createdAt: nil
+            ),
+            FoodServing(
+                id: "system-1",
+                foodId: "1",
+                name: "100 g",
+                grams: 100,
+                source: .system,
+                createdBy: nil,
+                createdAt: nil
+            )
+        ]
+    )
+
     EditFoodView(
         viewModel: EditFoodViewModel(
             entry: FoodEntry(
@@ -395,7 +522,7 @@ struct EditFoodView: View {
                 protein: 31,
                 fat: 4,
                 carbs: 0,
-                foodId: nil,
+                foodId: "1",
                 grams: 200,
                 unit: "g",
                 categoryName: "Meat", 
@@ -404,7 +531,7 @@ struct EditFoodView: View {
                 createdAt: "2026-07-13T10:00:00Z",
                 updatedAt: nil
             ),
-            foodService: MockFoodService()
+            foodService: MockFoodService(foodById: food)
         ),
         onSave: {}
     )

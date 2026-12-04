@@ -11,6 +11,8 @@ struct CategoryEditorView: View {
     @State private var icon: String
     @State private var selectedColor: Color
 
+    @FocusState private var isNameFocused: Bool
+
     init(
         category: FoodCategory,
         viewModel: AddFoodViewModel
@@ -42,6 +44,7 @@ struct CategoryEditorView: View {
                         .clipShape(.circle)
 
                         TextField("Category name", text: $name)
+                            .focused($isNameFocused)
                             .font(.title2.weight(.semibold))
                             .foregroundStyle(AppColors.textPrimary)
                             .multilineTextAlignment(.center)
@@ -79,13 +82,17 @@ struct CategoryEditorView: View {
                     Spacer(minLength: 40)
                 }
                 .padding(20)
+                .dismissKeyboardOnTap(focus: $isNameFocused)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(AppColors.background.ignoresSafeArea())
             .navigationTitle("Edit Category")
             .navigationBarTitleDisplayMode(.inline)
+            .onDisappear { isNameFocused = false }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
+                        isNameFocused = false
                         dismiss()
                     }
                     .foregroundStyle(AppColors.textSecondary)
@@ -93,6 +100,7 @@ struct CategoryEditorView: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
+                        isNameFocused = false
                         save()
                     }
                     .disabled(trimmedName.isEmpty)

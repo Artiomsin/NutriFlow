@@ -13,6 +13,12 @@ struct AuthView: View {
     @State private var lastPasswordChange: Date?
     @State private var autoLoginTriggered = false
 
+    private var focusableFields: [AuthFormView.Field] {
+        isLogin
+            ? [.email, .password]
+            : [.email, .password, .firstName, .lastName]
+    }
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 20) {
@@ -20,10 +26,7 @@ struct AuthView: View {
 
                 authenticationControls
             }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                dismissKeyboard()
-            }
+            .dismissKeyboardOnTap(focus: $focusedField)
             .padding(.horizontal, 20)
             .padding(.top, 80)
             .frame(maxWidth: 360)
@@ -34,6 +37,7 @@ struct AuthView: View {
                 .ignoresSafeArea()
         )
         .scrollDismissesKeyboard(.interactively)
+        .onDisappear { focusedField = nil }
         .onChange(of: viewModel.email) { _, _ in
             viewModel.clearFieldError("email")
             lastEmailChange = Date()
@@ -60,6 +64,7 @@ struct AuthView: View {
             AuthFormView(
                 viewModel: viewModel,
                 isLogin: isLogin,
+                fields: focusableFields,
                 focusedField: $focusedField
             )
             .disabled(viewModel.isLoading)
@@ -68,7 +73,7 @@ struct AuthView: View {
                 title: isLogin ? "Sign in" : "Create account",
                 isLoading: viewModel.isLoading
             ) {
-                dismissKeyboard()
+                focusedField = nil
 
                 Task {
                     if isLogin {
@@ -81,7 +86,7 @@ struct AuthView: View {
 
             if isLogin {
                 GoogleAuthButton(isLoading: viewModel.isLoading) {
-                    dismissKeyboard()
+                    focusedField = nil
 
                     Task {
                         await viewModel.signInWithGoogle()
@@ -110,7 +115,7 @@ struct AuthView: View {
                     ErrorView(error: appError)
                 } else {
                     ErrorView(error: appError) {
-                        dismissKeyboard()
+                        focusedField = nil
 
                         Task {
                             await viewModel.retry(operation)
@@ -144,7 +149,7 @@ struct AuthView: View {
                     return
                 }
 
-                dismissKeyboard()
+                focusedField = nil
 
                 Task {
                     await viewModel.signInWithApple(
@@ -170,12 +175,8 @@ struct AuthView: View {
         }
     }
 
-    private func dismissKeyboard() {
-        focusedField = nil
-    }
-
     private func switchMode() {
-        dismissKeyboard()
+        focusedField = nil
 
         isLogin.toggle()
 
@@ -203,7 +204,7 @@ struct AuthView: View {
         }
 
         autoLoginTriggered = true
-        dismissKeyboard()
+        focusedField = nil
 
         Task {
             await viewModel.login()

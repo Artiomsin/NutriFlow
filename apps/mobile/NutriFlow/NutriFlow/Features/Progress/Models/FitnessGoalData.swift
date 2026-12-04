@@ -11,13 +11,14 @@ enum FitnessGoalKind {
 struct FitnessGoalRowData {
     let kind: FitnessGoalKind
     let goal: Int
+    // Exact period goal (weekly goals scaled to the period length).
+    let goalValue: Double
     let value: Int
     let unit: String
-    let show: Bool
     let valueText: String?
 
     var percent: Int {
-        guard goal > 0 else { return 0 }
-        return Int((Double(value) / Double(goal) * 100).rounded())
+        guard goalValue > 0 else { return 0 }
+        return Int((Double(value) / goalValue * 100).rounded())
     }
 }

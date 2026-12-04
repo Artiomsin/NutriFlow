@@ -212,9 +212,10 @@ struct ProgressDashboardView: View {
             async let analytics: () = analyticsVM.loadAnalytics()
             async let charts: () = chartVM.loadChartData()
             async let goals: () = goalsVM.loadGoals()
+            async let periodGoals: () = goalsVM.loadPeriodGoals(endingOn: periodState.toDate)
             async let weight: () = chartVM.loadWeightSummary()
             async let goalProgress: () = goalsProgressVM.load()
-            (_, _, _, _, _) = await (analytics, charts, goals, weight, goalProgress)
+            (_, _, _, _, _, _) = await (analytics, charts, goals, periodGoals, weight, goalProgress)
             handledFullReloadRevision = fullReloadRevision
             handledGoalsRevision = progressRefreshState.goalsRevision
 
@@ -259,31 +260,45 @@ struct ProgressDashboardView: View {
             ProgressAnalyticsSkeleton()
         case .loaded(let analytics):
             VStack(spacing: 20) {
-                AnalyticsHeroView(
-                    streak: analytics.streak,
-                    trend: analytics.trend,
-                    showStreak: periodState.type != .today
-                )
+                if periodState.type != .today {
+                    AnalyticsHeroView(
+                        streak: analytics.streak,
+                        trend: analytics.trend
+                    )
+                }
 
                 ringsGrid(analytics: analytics)
 
-                AnalyticsStatsView(
-                    avgCalories: analytics.averageCalories,
-                    avgProtein: analytics.averageProtein,
-                    avgFat: analytics.averageFat,
-                    avgCarbs: analytics.averageCarbs,
-                    avgWater: analytics.averageWater,
-                    daysTracked: analytics.daysTracked,
-                    totalDays: analytics.totalDays
-                )
+                if periodState.type != .today {
+                    AnalyticsStatsView(
+                        avgCalories: analytics.averageCalories,
+                        avgProtein: analytics.averageProtein,
+                        avgFat: analytics.averageFat,
+                        avgCarbs: analytics.averageCarbs,
+                        avgWater: analytics.averageWater,
+                        daysTracked: analytics.daysTracked,
+                        totalDays: analytics.totalDays
+                    )
+                }
             }
         case .empty:
-            emptyState
+            VStack(spacing: 20) {
+                ringsGrid(analytics: zeroAnalytics)
+                emptyState
+            }
         case .error(let error):
             ErrorView(error: error) {
                 Task { await analyticsVM.refreshData() }
             }
         }
+    }
+
+    private var zeroAnalytics: AnalyticsResponse {
+        AnalyticsResponse.zero(
+            period: periodState.type.rawValue,
+            fromDate: AppDate.dateOnlyFormatter().string(from: periodState.fromDate),
+            toDate: AppDate.dateOnlyFormatter().string(from: periodState.toDate)
+        )
     }
 
     private var todayWeightCard: some View {
@@ -344,7 +359,8 @@ struct ProgressDashboardView: View {
         }
 
         let calendar = AppDate.calendar
-        guard weightEntryDate <= calendar.startOfDay(for: .now) else {
+        guard calendar.startOfDay(for: weightEntryDate)
+            <= calendar.startOfDay(for: .now) else {
             weightEntryError = .validation(message: "Choose today or a past date.")
             return
         }
@@ -587,7 +603,10 @@ struct ProgressDashboardView: View {
                         }
 
                         if let firstActivity = data.first(where: { $0.calories > 0 || $0.activeCalories > 0 || $0.basalCalories > 0 }) {
-                            ActivityChartView(data: data, canTap: chartVM.canTapBars, onBarTap: { chartVM.handleBarTap(point: $0) }, initialScrollX: initialScrollLabel(in: data, firstDataPoint: firstActivity))
+                            ActivityChartView(
+                                data: data,
+                                initialScrollX: initialScrollLabel(in: data, firstDataPoint: firstActivity)
+                            )
                         }
                     }
                 } else if case .empty = analyticsVM.state {
@@ -630,18 +649,22 @@ struct ProgressDashboardView: View {
         firstDataPoint.label
     }
 
-    private struct RingItem: Identifiable {
-        let icon: String
-        let color: Color
-        let title: String
-        let pct: Int
-        let source: String // "nutrition" | "fitness" — защита от дублей id при совпадении title+icon
-
-        var id: String { "\(source)-\(title)-\(icon)" }
-    }
-
-    @ViewBuilder
     private func ringsGrid(analytics: AnalyticsResponse) -> some View {
+        func nutritionItem(
+            icon: String,
+            color: Color,
+            title: String,
+            pct: Int?
+        ) -> ProgressRingItem {
+            ProgressRingItem(
+                icon: icon,
+                color: color,
+                title: title,
+                pct: max(pct ?? 0, 0),
+                source: "nutrition"
+            )
+        }
+
         let fitnessRows = goalsVM.fitnessGoalRows(
             avgSteps: Double(analytics.avgSteps ?? 0),
             avgActiveCalories: Double(analytics.avgActiveCalories ?? 0),
@@ -650,42 +673,44 @@ struct ProgressDashboardView: View {
             workoutsDone: analytics.workoutsDone ?? 0,
             workoutMinutes: analytics.workoutMinutes ?? 0,
             daysCount: chartVM.periodDays
-        ).filter(\.show)
+        )
 
-        let nutrition: [RingItem] = [
-            RingItem(icon: "flame.fill", color: .orange, title: "Calories", pct: analytics.goalCaloriesPct ?? 0, source: "nutrition"),
-            RingItem(icon: "bolt.fill", color: .indigo, title: "Protein", pct: analytics.goalProteinPct ?? 0, source: "nutrition"),
-            RingItem(icon: "drop.degreesign.fill", color: .green, title: "Fat", pct: analytics.goalFatPct ?? 0, source: "nutrition"),
-            RingItem(icon: "leaf.arrow.circlepath", color: .purple, title: "Carbs", pct: analytics.goalCarbsPct ?? 0, source: "nutrition"),
-            RingItem(icon: "drop.fill", color: .cyan, title: "Water", pct: analytics.goalWaterPct ?? 0, source: "nutrition")
+        let primaryNutrition: [ProgressRingItem] = [
+            nutritionItem(icon: "flame.fill", color: .orange, title: "Calories", pct: analytics.goalCaloriesPct),
+            nutritionItem(icon: "drop.fill", color: .cyan, title: "Water", pct: analytics.goalWaterPct)
         ]
 
-        let items = fitnessRows.map { row in
-            RingItem(
+        let macroNutrients: [ProgressRingItem] = [
+            nutritionItem(icon: "bolt.fill", color: .indigo, title: "Protein", pct: analytics.goalProteinPct),
+            nutritionItem(icon: "drop.degreesign.fill", color: .green, title: "Fat", pct: analytics.goalFatPct),
+            nutritionItem(icon: "leaf.arrow.circlepath", color: .purple, title: "Carbs", pct: analytics.goalCarbsPct)
+        ]
+
+        var dailyActivity: [ProgressRingItem] = []
+        var trainingAndRecovery: [ProgressRingItem] = []
+        for row in fitnessRows {
+            let item = ProgressRingItem(
                 icon: row.kind.icon,
                 color: row.kind.color,
                 title: row.kind.title,
                 pct: row.percent,
                 source: "fitness"
             )
-        } + nutrition
 
-        LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5),
-            spacing: 14
-        ) {
-            ForEach(items) { item in
-                RingProgressView(
-                    pct: item.pct,
-                    color: item.color,
-                    icon: item.icon,
-                    title: item.title,
-                    value: "",
-                    unit: "",
-                    compact: true
-                )
+            switch row.kind {
+            case .steps, .activeCalories:
+                dailyActivity.append(item)
+            case .workouts, .workoutMinutes, .sleep:
+                trainingAndRecovery.append(item)
             }
         }
+
+        return ProgressRingSectionsView(
+            primaryNutrition: primaryNutrition,
+            macroNutrients: macroNutrients,
+            dailyActivity: dailyActivity,
+            trainingAndRecovery: trainingAndRecovery
+        )
     }
 
     private var emptyState: some View {
@@ -781,7 +806,7 @@ private struct WeightEntrySheet: View {
                             .focused($isWeightFieldFocused)
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.leading)
-                            .font(.system(size: 44, weight: .bold, design: .rounded))
+                            .font(.system(size: 30, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .foregroundColor(AppColors.textPrimary)
                             .tint(AppColors.accent)
@@ -843,7 +868,10 @@ private struct WeightEntrySheet: View {
 
                 Spacer(minLength: 0)
 
-                Button(action: onSave) {
+                Button {
+                    isWeightFieldFocused = false
+                    onSave()
+                } label: {
                     HStack(spacing: 8) {
                         if isSaving {
                             ProgressView().tint(AppColors.accentOnPrimary)
@@ -863,45 +891,78 @@ private struct WeightEntrySheet: View {
                 .opacity(isSaving || weightInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.55 : 1)
             }
             .padding(AppSpacing.paddingHorizontal)
+            .dismissKeyboardOnTap(focus: $isWeightFieldFocused)
             .background(AppColors.background)
             .navigationTitle("Weight")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        isWeightFieldFocused = false
+                        dismiss()
+                    }
                 }
             }
-            .onAppear {
-                isWeightFieldFocused = true
-            }
         }
-        .presentationDetents([.medium])
+        .onDisappear { isWeightFieldFocused = false }
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 }
 
-#Preview("NutriFlow Progress") {
-    ProgressPreviewContent()
+#Preview("Progress — Today") {
+    ProgressPreviewContent(period: .today)
+}
+
+#Preview("Progress — Week") {
+    ProgressPreviewContent(period: .week)
+}
+
+#Preview("Progress — Month") {
+    ProgressPreviewContent(period: .month)
+}
+
+#Preview("Progress — Custom") {
+    ProgressPreviewContent(period: .custom)
 }
 
 private struct ProgressPreviewContent: View {
+    @State private var analyticsVM: AnalyticsViewModel
+    @State private var chartVM: ProgressChartViewModel
+    @State private var goalsVM: GoalsViewModel
+    @State private var goalsProgressVM: GoalsProgressViewModel
+    @State private var periodState: PeriodState
+    private let progressRefreshState = ProgressRefreshState()
+
+    init(period: PeriodType) {
+        let data = Self.makePreviewData(period: period)
+        _analyticsVM = State(initialValue: data.analytics)
+        _chartVM = State(initialValue: data.chart)
+        _goalsVM = State(initialValue: data.goals)
+        _goalsProgressVM = State(initialValue: data.goalsProgress)
+        _periodState = State(initialValue: data.period)
+    }
+
     var body: some View {
-        let data = makePreviewData()
-        return ProgressDashboardView(
-                analyticsVM: data.analytics,
-                chartVM: data.chart,
-                goalsVM: data.goals,
-                goalsProgressVM: data.goalsProgress,
-                periodState: data.period,
-                progressRefreshState: ProgressRefreshState(),
+        ProgressDashboardView(
+                analyticsVM: analyticsVM,
+                chartVM: chartVM,
+                goalsVM: goalsVM,
+                goalsProgressVM: goalsProgressVM,
+                periodState: periodState,
+                progressRefreshState: progressRefreshState,
                 isActive: true
             )
             .background(AppColors.background)
     }
 
-    private func makePreviewData() -> (analytics: AnalyticsViewModel, chart: ProgressChartViewModel, goals: GoalsViewModel, goalsProgress: GoalsProgressViewModel, period: PeriodState) {
+    private static func makePreviewData(period: PeriodType) -> (analytics: AnalyticsViewModel, chart: ProgressChartViewModel, goals: GoalsViewModel, goalsProgress: GoalsProgressViewModel, period: PeriodState) {
         let periodState = PeriodState()
-        periodState.type = .week
+        periodState.type = period
+        if period == .custom {
+            periodState.fromDate = AppDate.calendar.date(byAdding: .day, value: -13, to: Date()) ?? Date()
+            periodState.toDate = Date()
+        }
         let coordinator = AppCoordinator(container: AppDependencyContainer())
         let analyticsVM = AnalyticsViewModel(
             coordinator: coordinator,
@@ -926,6 +987,10 @@ private struct ProgressPreviewContent: View {
         let goalsProgressVM = GoalsProgressViewModel(
             coordinator: coordinator,
             service: MockGoalsService()
+        )
+
+        analyticsVM.state = .loaded(
+            MockAnalyticsService.previewResponse(period: period.rawValue)
         )
 
         goalsVM.state = .loaded(UserGoals(

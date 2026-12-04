@@ -39,14 +39,8 @@ enum GoalsEndpoints {
     ) -> (path: String, query: [URLQueryItem]) {
         var query: [URLQueryItem] = []
         if let date {
+            // Calendar-day resolution uses the profile zone stored on the server.
             query.append(URLQueryItem(name: "date", value: date))
-            // Versions are resolved by calendar day in the profile zone.
-            query.append(
-                URLQueryItem(
-                    name: "tz",
-                    value: PreferencesStore.shared.timeZone
-                )
-            )
         }
         if let limit {
             query.append(URLQueryItem(name: "limit", value: String(limit)))

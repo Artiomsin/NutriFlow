@@ -22,6 +22,11 @@ struct AddFoodView: View {
     }
 
     @FocusState private var focusedField: Field?
+
+    private var focusableFields: [Field] {
+        [.name, .grams, .calories, .protein, .fat, .carbs]
+    }
+
     @State private var isActive = true
     @State private var isManagingCategories = false
 
@@ -60,8 +65,7 @@ struct AddFoodView: View {
                 categorySection()
                 saveSection
             }
-            .contentShape(Rectangle())
-            .onTapGesture { dismissKeyboard() }
+            .dismissKeyboardOnTap(focus: $focusedField)
             .padding()
         }
         .scrollDismissesKeyboard(.interactively)
@@ -79,7 +83,7 @@ struct AddFoodView: View {
             CategoryManagerView(viewModel: viewModel)
         }
         .onAppear { isActive = true }
-        .onDisappear { isActive = false }
+        .onDisappear { isActive = false; focusedField = nil }
     }
 
     private var popularSection: some View {
@@ -199,7 +203,7 @@ struct AddFoodView: View {
                     focusValue: .name,
                     errorMessage: viewModel.fieldErrors["name"]
                 ) {
-                    nextField(.grams)
+                    keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                 }
                 .onChange(of: viewModel.name) { _, _ in
                     viewModel.clearFieldError("name")
@@ -214,7 +218,7 @@ struct AddFoodView: View {
                     focusValue: .grams,
                     errorMessage: viewModel.fieldErrors["grams"]
                 ) {
-                    nextField(.calories)
+                    keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                 }
                 .onChange(of: viewModel.grams) { _, _ in
                     viewModel.clearFieldError("grams")
@@ -229,7 +233,7 @@ struct AddFoodView: View {
                     focusValue: .calories,
                     errorMessage: viewModel.fieldErrors["calories"]
                 ) {
-                    nextField(.protein)
+                    keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                 }
                 .onChange(of: viewModel.calories) { _, _ in
                     viewModel.clearFieldError("calories")
@@ -245,7 +249,7 @@ struct AddFoodView: View {
                         focusValue: .protein,
                         errorMessage: viewModel.fieldErrors["protein"]
                     ) {
-                        nextField(.fat)
+                        keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                     }
                     .onChange(of: viewModel.protein) { _, _ in
                         viewModel.clearFieldError("protein")
@@ -260,7 +264,7 @@ struct AddFoodView: View {
                         focusValue: .fat,
                         errorMessage: viewModel.fieldErrors["fat"]
                     ) {
-                        nextField(.carbs)
+                        keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                     }
                     .onChange(of: viewModel.fat) { _, _ in
                         viewModel.clearFieldError("fat")
@@ -275,7 +279,7 @@ struct AddFoodView: View {
                         focusValue: .carbs,
                         errorMessage: viewModel.fieldErrors["carbs"]
                     ) {
-                        focusedField = nil
+                        keyboardSubmitFocus(in: focusableFields, focus: $focusedField)
                     }
                     .onChange(of: viewModel.carbs) { _, _ in
                         viewModel.clearFieldError("carbs")
@@ -375,22 +379,13 @@ struct AddFoodView: View {
     }
 
     private func submit() {
-        dismissKeyboard()
+        focusedField = nil
         Task {
             guard await viewModel.createEntry() else { return }
             if isActive { onSave() }
         }
     }
 
-    private func dismissKeyboard() {
-        focusedField = nil
-    }
-
-    private func nextField(_ field: Field) {
-        Task { @MainActor in
-            focusedField = field
-        }
-    }
 }
 
 private struct PopularCard: View {

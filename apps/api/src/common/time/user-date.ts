@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../../db/db';
 import { userProfiles } from '../../db/schema/userProfiles';
 
-export async function currentUserDate(
+export async function profileTimeZone(
   userId: string,
   executor: Pick<Db, 'select'>,
 ): Promise<string> {
@@ -12,7 +12,17 @@ export async function currentUserDate(
     .where(eq(userProfiles.userId, userId))
     .limit(1);
 
-  return formatDateInTimeZone(new Date(), profile?.timeZone ?? 'UTC');
+  return profile?.timeZone ?? 'UTC';
+}
+
+export async function currentUserDate(
+  userId: string,
+  executor: Pick<Db, 'select'>,
+): Promise<string> {
+  return formatDateInTimeZone(
+    new Date(),
+    await profileTimeZone(userId, executor),
+  );
 }
 
 export function formatDateInTimeZone(date: Date, timeZone: string): string {

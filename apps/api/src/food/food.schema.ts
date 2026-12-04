@@ -15,6 +15,8 @@ const gramsNumber = z
   .max(10_000)
   .transform(roundGrams);
 
+const nutritionModeSchema = z.enum(['derived', 'manual']);
+
 // ── Food Entry (daily diary) ──────────────────────────────────────
 
 export const createFoodEntrySchema = z.object({
@@ -27,6 +29,7 @@ export const createFoodEntrySchema = z.object({
   protein: nutritionNumber(1000).optional(),
   fat: nutritionNumber(1000).optional(),
   carbs: nutritionNumber(1000).optional(),
+  nutritionMode: nutritionModeSchema.optional(),
 
   unit: z.string().max(10).optional(),
 

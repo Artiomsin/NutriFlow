@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Vision
 
 @MainActor
 @Observable
@@ -39,7 +40,13 @@ final class BarcodeScanViewModel {
         analyticsTracker?.track(.screenView(screen: "barcode_scan"))
     }
 
-    func start() async {
+    func beginScanning() {
+        guard !isBusy else { return }
+        scanTask?.cancel()
+        scanTask = Task { await start() }
+    }
+
+    private func start() async {
         guard !isBusy, foundFood == nil else { return }
 
         isBusy = true
@@ -85,9 +92,8 @@ final class BarcodeScanViewModel {
 
     func scanAgain() {
         guard !isBusy else { return }
-        scanTask?.cancel()
         foundFood = nil
-        scanTask = Task { await start() }
+        beginScanning()
     }
 
     func stop() {
@@ -98,6 +104,30 @@ final class BarcodeScanViewModel {
 
     func toggleTorch() {
         scanner.toggleTorch()
+    }
+
+    func scan(imageData: Data) async {
+        scanTask?.cancel()
+        scanTask = nil
+        scanner.stop()
+        foundFood = nil
+
+        do {
+            guard let barcode = try await Self.detectBarcode(in: imageData) else {
+                state = .invalidBarcode
+                return
+            }
+            await lookup(barcode)
+        } catch {
+            let mapped = ErrorMapper.map(error)
+            if mapped != .cancelled {
+                state = .failed(mapped)
+            }
+        }
+    }
+
+    func photoImportFailed() {
+        state = .failed(.unknown)
     }
 
     private func lookup(_ barcode: String) async {
@@ -130,5 +160,19 @@ final class BarcodeScanViewModel {
             // 503 service-unavailable, 429 rate-limited, offline, timeout.
             state = .failed(mapped)
         }
+    }
+
+    private static func detectBarcode(in imageData: Data) async throws -> String? {
+        try await Task.detached(priority: .userInitiated) {
+            let request = VNDetectBarcodesRequest()
+            request.symbologies = [.ean13, .ean8, .upce, .code128]
+
+            let handler = VNImageRequestHandler(data: imageData, options: [:])
+            try handler.perform([request])
+
+            return request.results?
+                .compactMap(\.payloadStringValue)
+                .first(where: { !$0.isEmpty })
+        }.value
     }
 }

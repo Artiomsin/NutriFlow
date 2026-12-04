@@ -23,6 +23,15 @@ describe('goals.schema', () => {
     ).toBe(true);
   });
 
+  it('strips the retired tz query param so older clients still work', () => {
+    const result = goalsQuerySchema.safeParse({
+      date: '2026-11-08',
+      tz: 'Europe/Moscow',
+    });
+    if (!result.success) throw new Error('Unexpected validation failure');
+    expect(result.data).toEqual({ date: '2026-11-08' });
+  });
+
   it('rejects non-positive values and rounds nutrition goals to one decimal', () => {
     expect(updateGoalsSchema.safeParse({ dailyCaloriesGoal: 0 }).success).toBe(
       false,

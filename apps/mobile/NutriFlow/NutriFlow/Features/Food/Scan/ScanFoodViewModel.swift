@@ -101,6 +101,24 @@ final class ScanFoodViewModel {
         }
     }
 
+    func scan(imageData: Data) async {
+        guard state != .capturing, state != .analyzing else { return }
+
+        camera.stop()
+        state = .analyzing
+
+        do {
+            try await analyze(imageData)
+        } catch {
+            let mapped = ErrorMapper.map(error)
+            state = mapped == .cancelled ? .ready : .failed(mapped)
+        }
+    }
+
+    func photoImportFailed() {
+        state = .failed(.unknown)
+    }
+
     private func analyze(_ rawImageData: Data) async throws {
         let imageData = await Task.detached(priority: .userInitiated) {
             ImageCompressor.optimizedJPEGData(

@@ -5,6 +5,7 @@ struct AuthFormView: View {
     @Bindable var viewModel: AuthViewModel
 
     let isLogin: Bool
+    let fields: [Field]
 
     enum Field: Hashable {
         case email
@@ -14,10 +15,6 @@ struct AuthFormView: View {
     }
 
     var focusedField: FocusState<Field?>.Binding
-
-    private func nextField(_ field: Field) {
-        focusedField.wrappedValue = field
-    }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -32,7 +29,7 @@ struct AuthFormView: View {
                 focusValue: .email,
                 errorMessage: viewModel.fieldErrors["email"],
                 onSubmit: {
-                    nextField(.password)
+                    keyboardMoveFocus(in: fields, focus: focusedField, by: 1)
                 }
             )
 
@@ -53,7 +50,7 @@ struct AuthFormView: View {
                             await viewModel.login()
                         }
                     } else {
-                        nextField(.firstName)
+                        keyboardMoveFocus(in: fields, focus: focusedField, by: 1)
                     }
                 }
             )
@@ -69,7 +66,7 @@ struct AuthFormView: View {
                     focusValue: .firstName,
                     errorMessage: viewModel.fieldErrors["firstName"],
                     onSubmit: {
-                        nextField(.lastName)
+                        keyboardMoveFocus(in: fields, focus: focusedField, by: 1)
                     }
                 )
 

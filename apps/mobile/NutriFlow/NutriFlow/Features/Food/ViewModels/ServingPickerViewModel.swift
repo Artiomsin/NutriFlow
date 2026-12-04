@@ -12,6 +12,7 @@ final class ServingPickerViewModel {
     var gramsText: String {
         didSet { pinnedGrams = nil }
     }
+    private(set) var servings: [FoodServing]
     var selectedServing: FoodServing?
     var isLoading = false
     var error: AppError?
@@ -33,9 +34,12 @@ final class ServingPickerViewModel {
         self.coordinator = coordinator
         self.analyticsTracker = analyticsTracker
 
+        let initialServings = Self.sorted(food.servings ?? [])
+        self.servings = initialServings
+
         if let suggestedGrams, suggestedGrams > 0 {
             self.gramsText = Self.gramsToDisplay(suggestedGrams, suggestedUnit: suggestedUnit)
-        } else if let serving = food.servings?.first(where: { $0.grams > 0 }) {
+        } else if let serving = initialServings.first(where: { $0.grams > 0 }) {
             self.gramsText = Self.gramsToDisplay(serving.grams, suggestedUnit: suggestedUnit)
         } else {
             self.gramsText = Self.gramsToDisplay(Self.defaultGrams, suggestedUnit: suggestedUnit)
@@ -46,6 +50,49 @@ final class ServingPickerViewModel {
 
     func trackScreenView() {
         analyticsTracker?.track(.screenView(screen: "serving_picker"))
+    }
+
+    var canManageServings: Bool { !food.id.isEmpty }
+
+    func makeFoodServingsViewModel() -> FoodServingsViewModel {
+        FoodServingsViewModel(
+            food: food,
+            service: service,
+            coordinator: coordinator,
+            analyticsTracker: analyticsTracker
+        ) { [weak self] updated in
+            self?.apply(updated)
+        }
+    }
+
+    private func apply(_ updated: [FoodServing]) {
+        let previousSelection = selectedServing
+        servings = Self.sorted(updated)
+
+        guard let previousSelection else { return }
+
+        guard let refreshed = servings.first(where: { $0.id == previousSelection.id }) else {
+            self.selectedServing = nil
+            return
+        }
+
+        self.selectedServing = refreshed
+
+        // Keep the amount in sync when the selected preset itself was edited,
+        // unless the user typed a custom amount on top of it.
+        if pinnedGrams == previousSelection.grams,
+           refreshed.grams != previousSelection.grams {
+            setText(gramsToDisplay(refreshed.grams), pinned: refreshed.grams)
+        }
+    }
+
+    private static func sorted(_ servings: [FoodServing]) -> [FoodServing] {
+        servings.sorted {
+            if $0.grams != $1.grams {
+                return $0.grams < $1.grams
+            }
+            return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }
     }
 
     var baseUnit: String { suggestedUnit ?? "g" }
