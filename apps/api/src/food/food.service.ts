@@ -196,15 +196,16 @@ export class FoodService {
     userId: string,
     name: string | null | undefined,
   ): Promise<string | null> {
-    const clean = name?.trim();
-    if (!clean) return null;
+    if (!name?.trim()) return null;
+
+    const normalizedName = this.normalizeCategoryName(name);
 
     const [existing] = await executor
       .select({ id: foodCategories.id })
       .from(foodCategories)
       .where(
         and(
-          eq(foodCategories.name, clean),
+          this.categoryNameClause(normalizedName),
           this.categoryVisibilityClause(userId),
         ),
       )
@@ -215,10 +216,28 @@ export class FoodService {
 
     const [created] = await executor
       .insert(foodCategories)
-      .values({ name: clean, createdBy: userId })
+      .values({ name: normalizedName, createdBy: userId })
+      // The partial unique indexes are authoritative under concurrent writes.
+      // Do not surface a duplicate error while creating a food entry: another
+      // request may have created the same personal category moments earlier.
+      .onConflictDoNothing()
       .returning({ id: foodCategories.id });
 
-    return created?.id ?? null;
+    if (created) return created.id;
+
+    const [concurrentCategory] = await executor
+      .select({ id: foodCategories.id })
+      .from(foodCategories)
+      .where(
+        and(
+          this.categoryNameClause(normalizedName),
+          this.categoryVisibilityClause(userId),
+        ),
+      )
+      .orderBy(sql`${foodCategories.createdBy} IS NOT NULL`)
+      .limit(1);
+
+    return concurrentCategory?.id ?? null;
   }
 
   /**
@@ -637,19 +656,14 @@ export class FoodService {
     let newFoodId = existing.foodId;
     let newName = data.name ?? existing.name;
     let newGrams = data.grams ?? existing.grams;
-    let newCalories = existing.calories;
-    let newProtein = existing.protein ?? 0;
-    let newFat = existing.fat ?? 0;
-    let newCarbs = existing.carbs ?? 0;
+    let newCalories = data.calories ?? existing.calories;
+    let newProtein = data.protein ?? existing.protein ?? 0;
+    let newFat = data.fat ?? existing.fat ?? 0;
+    let newCarbs = data.carbs ?? existing.carbs ?? 0;
     let newEntryDate: string | SQL<unknown> =
       data.date ?? existing.entryDate ?? sql`CURRENT_DATE`;
     let newImageUrl = data.imageUrl ?? existing.imageUrl;
     let newUnit = data.unit ?? existing.unit;
-    // Set when a manual entry (no product) is renamed: the product is created as
-    // a copy of the entry snapshot, so its per-100g values must come from the
-    // entry (never zero) and the entry nutrients must not be recalculated from it.
-    let createdFromSnapshot = false;
-
     // A manual/AI entry without a catalog product has nutrients defined
     // for a specific portion. When grams change we scale them proportionally.
     if (
@@ -659,10 +673,18 @@ export class FoodService {
       existing.grams > 0
     ) {
       const ratio = data.grams / existing.grams;
-      newCalories = roundNutrition(existing.calories * ratio);
-      newProtein = roundNutrition((existing.protein ?? 0) * ratio);
-      newFat = roundNutrition((existing.fat ?? 0) * ratio);
-      newCarbs = roundNutrition((existing.carbs ?? 0) * ratio);
+      if (data.calories === undefined) {
+        newCalories = roundNutrition(existing.calories * ratio);
+      }
+      if (data.protein === undefined) {
+        newProtein = roundNutrition((existing.protein ?? 0) * ratio);
+      }
+      if (data.fat === undefined) {
+        newFat = roundNutrition((existing.fat ?? 0) * ratio);
+      }
+      if (data.carbs === undefined) {
+        newCarbs = roundNutrition((existing.carbs ?? 0) * ratio);
+      }
     }
 
     const [originalFood] =
@@ -742,7 +764,6 @@ export class FoodService {
                 .returning();
               newFoodId = created!.id;
               newName = data.name;
-              createdFromSnapshot = true;
             }
           }
         }
@@ -762,29 +783,20 @@ export class FoodService {
             // amount, instead of accepting stale client-side totals.
             const weightChanged = data.grams !== undefined;
             newCalories = weightChanged
-              ? roundNutrition(food.caloriesPer100g * ratio)
-              : (data.calories ??
-                (createdFromSnapshot
-                  ? newCalories
-                  : roundNutrition(food.caloriesPer100g * ratio)));
+              ? (data.calories ??
+                roundNutrition(food.caloriesPer100g * ratio))
+              : newCalories;
             newProtein = weightChanged
-              ? roundNutrition((food.proteinPer100g ?? 0) * ratio)
-              : (data.protein ??
-                (createdFromSnapshot
-                  ? newProtein
-                  : roundNutrition((food.proteinPer100g ?? 0) * ratio)));
+              ? (data.protein ??
+                roundNutrition((food.proteinPer100g ?? 0) * ratio))
+              : newProtein;
             newFat = weightChanged
-              ? roundNutrition((food.fatPer100g ?? 0) * ratio)
-              : (data.fat ??
-                (createdFromSnapshot
-                  ? newFat
-                  : roundNutrition((food.fatPer100g ?? 0) * ratio)));
+              ? (data.fat ?? roundNutrition((food.fatPer100g ?? 0) * ratio))
+              : newFat;
             newCarbs = weightChanged
-              ? roundNutrition((food.carbsPer100g ?? 0) * ratio)
-              : (data.carbs ??
-                (createdFromSnapshot
-                  ? newCarbs
-                  : roundNutrition((food.carbsPer100g ?? 0) * ratio)));
+              ? (data.carbs ??
+                roundNutrition((food.carbsPer100g ?? 0) * ratio))
+              : newCarbs;
 
             if (needsFork && food.source !== 'user') {
               const per100gRatio = g > 0 ? 100 / g : 1;
