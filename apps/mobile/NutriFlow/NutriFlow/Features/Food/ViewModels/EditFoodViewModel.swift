@@ -37,7 +37,6 @@ final class EditFoodViewModel {
     var isLoadingServings = false
     var servingsError: AppError?
     @ObservationIgnored private var hasLoadedServings = false
-    @ObservationIgnored private var recalculatedNutrition: NutritionValues?
 
     private struct NutritionValues {
         let calories: Double
@@ -181,20 +180,6 @@ final class EditFoodViewModel {
         return decimal
     }
 
-    private func isAutoCalculatedNutrition(
-        calories: Double,
-        protein: Double?,
-        fat: Double?,
-        carbs: Double?
-    ) -> Bool {
-        guard let recalculatedNutrition else { return false }
-
-        return approximatelyEqual(calories, recalculatedNutrition.calories)
-            && approximatelyEqual(protein, recalculatedNutrition.protein)
-            && approximatelyEqual(fat, recalculatedNutrition.fat)
-            && approximatelyEqual(carbs, recalculatedNutrition.carbs)
-    }
-
     private func approximatelyEqual(_ lhs: Double?, _ rhs: Double?) -> Bool {
         switch (lhs, rhs) {
         case let (.some(lhs), .some(rhs)):
@@ -226,6 +211,25 @@ final class EditFoodViewModel {
     var hasFoodForServings: Bool { entry.foodId != nil }
 
     var isManualNutrition: Bool { nutritionMode == .manual }
+
+    /// A manual entry that still belongs to a dish can be returned to the
+    /// catalog's per-100g values without losing its diary entry identity.
+    var canUseCatalogNutrition: Bool {
+        isManualNutrition && catalogFood != nil
+    }
+
+    /// Restores catalog nutrition for the current weight in the form. The
+    /// entry is saved separately, so the person can review the values first.
+    func useCatalogNutrition() {
+        guard canUseCatalogNutrition else { return }
+        guard let gramsInG = toGrams(grams), gramsInG > 0 else {
+            _ = validatedAmount(grams, field: "grams", required: true)
+            return
+        }
+
+        nutritionMode = .derived
+        recalculateMacros(from: grams)
+    }
 
     func loadServings() async {
         guard let foodID = entry.foodId,
@@ -275,7 +279,8 @@ final class EditFoodViewModel {
     }
 
     /// Tapping a preset fills the weight field and derives calories/macros from
-    /// the entry's base nutrition, mirroring a manual weight change.
+    /// the linked dish, or from the entry's base nutrition for manual entries,
+    /// mirroring a manual weight change.
     func selectPreset(_ serving: FoodServing) {
         let unit = UnitConversion.displayUnit(for: "g", preferred: prefsStore.preferredUnits)
         let value = UnitConversion.displayValue(
@@ -397,21 +402,28 @@ final class EditFoodViewModel {
                 .map(UnitConversion.roundedForNutritionStorage)
         }
         let gramsChanged = !approximatelyEqual(gramsInG, entry.grams)
-        let usesAutoCalculatedNutrition =
-            nutritionMode == .derived &&
-            gramsChanged &&
-            isAutoCalculatedNutrition(
-            calories: caloriesInKcal,
-            protein: proteinInGrams,
-            fat: fatInGrams,
-            carbs: carbsInGrams
-        )
+        let expectedDerivedNutrition = nutritionMode == .derived
+            ? derivedNutrition(forGrams: gramsInG)
+            : nil
+        let usesDerivedNutrition = expectedDerivedNutrition.map {
+            approximatelyEqual(caloriesInKcal, $0.calories) &&
+                approximatelyEqual(proteinInGrams, $0.protein) &&
+                approximatelyEqual(fatInGrams, $0.fat) &&
+                approximatelyEqual(carbsInGrams, $0.carbs)
+        } ?? false
         let nutritionWasEdited =
             !approximatelyEqual(caloriesInKcal, entry.calories) ||
             !approximatelyEqual(proteinInGrams, entry.protein) ||
             !approximatelyEqual(fatInGrams, entry.fat) ||
             !approximatelyEqual(carbsInGrams, entry.carbs)
-        let sendsManualNutrition = !usesAutoCalculatedNutrition && nutritionWasEdited
+        let sendsManualNutrition = !usesDerivedNutrition && nutritionWasEdited
+        let nutritionModeToSend: FoodNutritionMode? = if sendsManualNutrition {
+            .manual
+        } else if nutritionMode != entry.nutritionMode {
+            nutritionMode
+        } else {
+            nil
+        }
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let categoryNameChanged = selectedCategoryName != entry.categoryName
 
@@ -440,7 +452,7 @@ final class EditFoodViewModel {
                 imageUrl: imageUrl,
                 categoryName: selectedCategoryName,
                 categoryNameChanged: categoryNameChanged,
-                nutritionMode: sendsManualNutrition ? .manual : nil
+                nutritionMode: nutritionModeToSend
             )
 
             return true
@@ -493,24 +505,33 @@ final class EditFoodViewModel {
         grams = UnitConversion.convertWeightText(grams, from: old, to: new)
     }
 
-    func recalculateMacros(from gramsString: String) {
-        // Manual values belong to this diary entry. Changing only its weight
-        // must never silently replace them with catalog-derived nutrition.
-        guard nutritionMode == .derived else {
-            recalculatedNutrition = nil
-            return
+    private func derivedNutrition(forGrams newGrams: Double) -> NutritionValues? {
+        guard newGrams > 0 else { return nil }
+
+        if let catalogFood {
+            let ratio = newGrams / 100
+            return NutritionValues(
+                calories: UnitConversion.roundedForNutritionStorage(
+                    catalogFood.caloriesPer100g * ratio
+                ),
+                protein: UnitConversion.roundedForNutritionStorage(
+                    (catalogFood.proteinPer100g ?? 0) * ratio
+                ),
+                fat: UnitConversion.roundedForNutritionStorage(
+                    (catalogFood.fatPer100g ?? 0) * ratio
+                ),
+                carbs: UnitConversion.roundedForNutritionStorage(
+                    (catalogFood.carbsPer100g ?? 0) * ratio
+                )
+            )
         }
+
         guard let baseGrams = entry.grams, baseGrams > 0 else {
-            recalculatedNutrition = nil
-            return
-        }
-        guard let newGrams = toGrams(gramsString), newGrams > 0 else {
-            recalculatedNutrition = nil
-            return
+            return nil
         }
 
         let ratio = newGrams / baseGrams
-        let nutrition = NutritionValues(
+        return NutritionValues(
             calories: UnitConversion.roundedForNutritionStorage(entry.calories * ratio),
             protein: entry.protein.map {
                 UnitConversion.roundedForNutritionStorage($0 * ratio)
@@ -522,22 +543,30 @@ final class EditFoodViewModel {
                 UnitConversion.roundedForNutritionStorage($0 * ratio)
             }
         )
-        let prefs = prefsStore.preferredUnits
+    }
 
+    func recalculateMacros(from gramsString: String) {
+        // Manual values belong to this diary entry. Changing only its weight
+        // must never silently replace them with catalog-derived nutrition.
+        guard nutritionMode == .derived,
+              let newGrams = toGrams(gramsString),
+              let nutrition = derivedNutrition(forGrams: newGrams) else {
+            return
+        }
+
+        let prefs = prefsStore.preferredUnits
         calories = UnitConversion.formatEnergyValueText(
             kcal: nutrition.calories,
             preferred: prefs
         )
-        if let protein = nutrition.protein {
-            self.protein = UnitConversion.macroDisplay(grams: protein, preferred: prefs)
-        }
-        if let fat = nutrition.fat {
-            self.fat = UnitConversion.macroDisplay(grams: fat, preferred: prefs)
-        }
-        if let carbs = nutrition.carbs {
-            self.carbs = UnitConversion.macroDisplay(grams: carbs, preferred: prefs)
-        }
-
-        recalculatedNutrition = nutrition
+        protein = nutrition.protein.map {
+            UnitConversion.macroDisplay(grams: $0, preferred: prefs)
+        } ?? ""
+        fat = nutrition.fat.map {
+            UnitConversion.macroDisplay(grams: $0, preferred: prefs)
+        } ?? ""
+        carbs = nutrition.carbs.map {
+            UnitConversion.macroDisplay(grams: $0, preferred: prefs)
+        } ?? ""
     }
 }

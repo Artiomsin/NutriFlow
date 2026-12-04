@@ -895,6 +895,9 @@
     "Fat" : {
 
     },
+    "Fills in nutrition calculated from the linked dish for the current weight. Save to apply." : {
+
+    },
     "First record in this period" : {
 
     },
@@ -1744,6 +1747,9 @@
 
     },
     "Use automatic goals" : {
+
+    },
+    "Use catalog nutrition" : {
 
     },
     "Use subtle glass on supported interface elements." : {

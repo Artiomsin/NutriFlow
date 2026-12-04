@@ -152,6 +152,21 @@ struct EditFoodView: View {
                         .font(.caption)
                         .foregroundStyle(AppColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    if viewModel.canUseCatalogNutrition {
+                        Button {
+                            viewModel.useCatalogNutrition()
+                        } label: {
+                            Label("Use catalog nutrition", systemImage: "arrow.uturn.backward")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppColors.accent)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(AppColors.accent.opacity(0.12), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Fills in nutrition calculated from the linked dish for the current weight. Save to apply.")
+                    }
                 }
 
                 HStack(spacing: 12) {

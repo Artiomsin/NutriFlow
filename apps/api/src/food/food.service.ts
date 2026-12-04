@@ -772,10 +772,15 @@ export class FoodService {
             // catalog's per-100g values using the validated three-decimal
             // amount, instead of accepting stale client-side totals.
             const foodChanged = newFoodId !== existing.foodId;
-            // Recompute from the catalog when the product or the portion size changes.
+            const nutritionModeChanged =
+              newNutritionMode !== existing.nutritionMode;
+            // Recompute from the catalog when the product, the portion size,
+            // or the nutrition source changes. Switching a manual entry back
+            // to derived makes the catalog authoritative again.
             const weightChanged = data.grams !== undefined || foodChanged;
             const shouldDeriveNutrition =
-              newNutritionMode === 'derived' && weightChanged;
+              newNutritionMode === 'derived' &&
+              (weightChanged || nutritionModeChanged);
             newCalories = shouldDeriveNutrition
               ? (data.calories ?? roundNutrition(food.caloriesPer100g * ratio))
               : newCalories;

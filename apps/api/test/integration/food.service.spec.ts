@@ -423,6 +423,43 @@ describe('FoodService.update', () => {
     expect(updated!.nutritionMode).toBe('manual');
   });
 
+  it('restores catalog nutrition when a manual entry switches to derived', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'Chicken breast',
+      caloriesPer100g: 165,
+      proteinPer100g: 31,
+      fatPer100g: 4,
+      carbsPer100g: 0,
+      source: 'system',
+    });
+    const [entry] = await tx
+      .insert(foodEntries)
+      .values({
+        userId: user.id,
+        name: food.name,
+        foodId: food.id,
+        grams: 200,
+        calories: 400,
+        protein: 10,
+        fat: 20,
+        carbs: 5,
+        nutritionMode: 'manual',
+        entryDate: '2026-09-03',
+      })
+      .returning();
+
+    const updated = await service.update(user.id, entry!.id, {
+      nutritionMode: 'derived',
+    });
+
+    expect(updated!.calories).toBe(330);
+    expect(updated!.protein).toBe(62);
+    expect(updated!.fat).toBe(8);
+    expect(updated!.carbs).toBe(0);
+    expect(updated!.nutritionMode).toBe('derived');
+  });
+
   it('forks a shared catalog product when its name changes', async () => {
     const user = await createUser(tx);
     const shared = await createCatalogFood(tx, {
