@@ -783,8 +783,7 @@ export class FoodService {
             // amount, instead of accepting stale client-side totals.
             const weightChanged = data.grams !== undefined;
             newCalories = weightChanged
-              ? (data.calories ??
-                roundNutrition(food.caloriesPer100g * ratio))
+              ? (data.calories ?? roundNutrition(food.caloriesPer100g * ratio))
               : newCalories;
             newProtein = weightChanged
               ? (data.protein ??
@@ -794,8 +793,7 @@ export class FoodService {
               ? (data.fat ?? roundNutrition((food.fatPer100g ?? 0) * ratio))
               : newFat;
             newCarbs = weightChanged
-              ? (data.carbs ??
-                roundNutrition((food.carbsPer100g ?? 0) * ratio))
+              ? (data.carbs ?? roundNutrition((food.carbsPer100g ?? 0) * ratio))
               : newCarbs;
 
             if (needsFork && food.source !== 'user') {
