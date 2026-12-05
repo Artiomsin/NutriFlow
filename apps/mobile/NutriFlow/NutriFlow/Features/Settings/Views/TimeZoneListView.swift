@@ -45,7 +45,6 @@ struct TimeZoneListView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .dismissKeyboardOnTapSimultaneously(focus: $isSearchFocused)
             .navigationTitle("Select Time Zone")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -62,6 +61,7 @@ struct TimeZoneListView: View {
             onDismiss()
         }
     }
+
 }
 
 #Preview {

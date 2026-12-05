@@ -23,6 +23,7 @@ struct SettingsView: View {
     @State private var navPath: [SettingsNavRoute] = []
     @State private var hasLoadedSettings = false
     @State private var showingTimeZoneList = false
+    @State private var preferencesStore = PreferencesStore.shared
     @Environment(ThemeStore.self)
     private var themeStore
 
@@ -111,13 +112,19 @@ struct SettingsView: View {
         .sheet(isPresented: $showingTimeZoneList) {
             TimeZoneListView(
                 selectedTimeZone: Binding(
-                    get: { PreferencesStore.shared.timeZone },
+                    get: { preferencesStore.timeZone },
                     set: { newValue in
-                        // Do not apply the new zone locally before the server
-                        // accepts it: a failed update would leave date grouping
-                        // in the app different from the backend.
+                        let previousValue = preferencesStore.timeZone
+                        preferencesStore.timeZone = newValue
+                        preferencesStore.autoUpdateTimeZone = false
+
                         Task {
-                            await viewModel.updateTimeZone(newValue)
+                            let didSave = await viewModel.updateTimeZone(newValue)
+                            guard !didSave,
+                                  preferencesStore.timeZone == newValue else {
+                                return
+                            }
+                            preferencesStore.timeZone = previousValue
                         }
                     }
                 ),
@@ -481,7 +488,10 @@ struct SettingsView: View {
 
             VStack(spacing: 0) {
                 // Current time zone
-                HStack(spacing: 12) {
+                Button {
+                    showingTimeZoneList = true
+                } label: {
+                    HStack(spacing: 12) {
                     Image(systemName: "clock")
                         .font(.system(size: AppSpacing.iconSize))
                         .foregroundStyle(AppColors.accent)
@@ -492,27 +502,23 @@ struct SettingsView: View {
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(AppColors.textPrimary)
 
-                        Text(PreferencesStore.shared.timeZone)
+                        Text(preferencesStore.timeZone)
                             .font(.system(size: 13))
                             .foregroundStyle(AppColors.textSecondary)
                     }
 
                     Spacer()
 
-                    if !PreferencesStore.shared.autoUpdateTimeZone {
-                        Button {
-                            showingTimeZoneList = true
-                        } label: {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(AppColors.textTertiary)
-                                .frame(width: 32, height: 32)
-                                .background(AppColors.surfaceSecondary)
-                                .clipShape(Circle())
-                        }
-                        .buttonStyle(.plain)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppColors.textTertiary)
+                        .frame(width: 32, height: 32)
+                        .background(AppColors.surfaceSecondary)
+                        .clipShape(Circle())
                     }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .padding(.horizontal, AppSpacing.paddingHorizontal)
                 .padding(.vertical, 14)
 
@@ -533,7 +539,7 @@ struct SettingsView: View {
                             .foregroundStyle(AppColors.textPrimary)
 
                         Text(
-                            PreferencesStore.shared.autoUpdateTimeZone
+                            preferencesStore.autoUpdateTimeZone
                             ? "Updates automatically when you travel."
                             : "Keep your time zone fixed."
                         )
@@ -545,7 +551,7 @@ struct SettingsView: View {
                     Spacer(minLength: 8)
 
                     Toggle("", isOn: Binding(
-                        get: { PreferencesStore.shared.autoUpdateTimeZone },
+                        get: { preferencesStore.autoUpdateTimeZone },
                         set: { isEnabled in
                             Task {
                                 await viewModel.setAutoUpdateTimeZone(isEnabled)
@@ -567,7 +573,7 @@ struct SettingsView: View {
                         onRetry: {
                             Task {
                                 await viewModel.updateTimeZone(
-                                    PreferencesStore.shared.timeZone
+                                    preferencesStore.timeZone
                                 )
                             }
                         }

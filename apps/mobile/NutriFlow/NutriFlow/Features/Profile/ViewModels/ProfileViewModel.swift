@@ -789,7 +789,8 @@ final class ProfileViewModel {
         }
     }
 
-    func updateTimeZone(_ timeZone: String) async {
+    @discardableResult
+    func updateTimeZone(_ timeZone: String) async -> Bool {
         timeZoneError = nil
         do {
             _ = try await profileService.updateTimeZone(timeZone)
@@ -799,10 +800,12 @@ final class ProfileViewModel {
             // Time zone changes invalidate every calendar-day query, including
             // data already loaded in memory.
             progressRefreshState?.invalidateRequiringFullReload()
+            return true
         } catch {
             let mapped = ErrorMapper.map(error)
             routeAuth(mapped)
             timeZoneError = mapped
+            return false
         }
     }
 
