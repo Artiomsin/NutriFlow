@@ -33,16 +33,6 @@
         }
       }
     },
-    "%@ · %lld food%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$lld food%3$@"
-          }
-        }
-      }
-    },
     "%@ / 100 g" : {
 
     },
@@ -116,6 +106,16 @@
     },
     "%lld ml" : {
 
+    },
+    "%lld portions: %lld personal and %lld default" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld portions: %2$lld personal and %3$lld default"
+          }
+        }
+      }
     },
     "%lld recalculations" : {
 
@@ -226,9 +226,6 @@
     "Amount" : {
 
     },
-    "Amount (g)" : {
-
-    },
     "And %lld more" : {
 
     },
@@ -265,7 +262,13 @@
     "At least two weeks from today" : {
 
     },
+    "Attach a food to use this portion while logging it." : {
+
+    },
     "Attach food" : {
+
+    },
+    "Attached foods" : {
 
     },
     "Automatic" : {
@@ -440,6 +443,9 @@
 
     },
     "Date of weight entry" : {
+
+    },
+    "Default portion" : {
 
     },
     "Delete" : {
@@ -1244,6 +1250,12 @@
     "Manage Personal Dishes" : {
 
     },
+    "Manage portion" : {
+
+    },
+    "Manage Portion" : {
+
+    },
     "Manage weight records" : {
 
     },
@@ -1277,16 +1289,10 @@
     "My Portions" : {
 
     },
-    "Name" : {
-
-    },
     "Need at least 2 other nights to compare" : {
 
     },
     "New plan" : {
-
-    },
-    "New Portion" : {
 
     },
     "Next goal review" : {
@@ -1308,6 +1314,9 @@
 
     },
     "No foods" : {
+
+    },
+    "No foods attached" : {
 
     },
     "No goal changes yet" : {
@@ -1382,9 +1391,6 @@
     "None" : {
 
     },
-    "Not attached to any food yet." : {
-
-    },
     "Notifications are disabled" : {
 
     },
@@ -1440,6 +1446,9 @@
     "Personal" : {
 
     },
+    "Personal portion" : {
+
+    },
     "Photo Library" : {
 
     },
@@ -1456,9 +1465,6 @@
 
     },
     "Popular" : {
-
-    },
-    "Portion" : {
 
     },
     "Portions" : {
@@ -1480,9 +1486,6 @@
 
     },
     "Protein" : {
-
-    },
-    "Read-only" : {
 
     },
     "Recalculate automatically" : {
@@ -1534,6 +1537,9 @@
 
     },
     "Retry loading weight" : {
+
+    },
+    "Reusable portions" : {
 
     },
     "Review and apply adjustment" : {
@@ -1732,6 +1738,12 @@
     "This entry only" : {
 
     },
+    "This portion is not attached to a food yet." : {
+
+    },
+    "This portion will be available when you log any food below." : {
+
+    },
     "This text stays readable on any dynamic background thanks to the blur." : {
 
     },
@@ -1792,9 +1804,6 @@
     "Units" : {
 
     },
-    "Unlink" : {
-
-    },
     "Update my food" : {
 
     },
@@ -1819,10 +1828,10 @@
     "Use automatic goals" : {
 
     },
-    "Use subtle glass on supported interface elements." : {
+    "Use one portion across any of your foods." : {
 
     },
-    "Used for" : {
+    "Use subtle glass on supported interface elements." : {
 
     },
     "Used to calculate your daily energy needs." : {
@@ -1895,6 +1904,9 @@
 
     },
     "Workouts" : {
+
+    },
+    "You can attach it to foods after saving." : {
 
     },
     "Your changes weren’t saved. Please try again." : {

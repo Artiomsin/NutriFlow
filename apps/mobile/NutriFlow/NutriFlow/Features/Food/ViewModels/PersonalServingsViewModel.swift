@@ -10,14 +10,22 @@ final class PersonalServingsViewModel {
 
     @ObservationIgnored private let service: FoodServiceProtocol
     @ObservationIgnored private weak var coordinator: AppCoordinator?
+    @ObservationIgnored private let loadsOnAppear: Bool
 
-    init(service: FoodServiceProtocol, coordinator: AppCoordinator?) {
+    init(
+        service: FoodServiceProtocol,
+        coordinator: AppCoordinator?,
+        initialServings: [PersonalServingTemplate] = [],
+        loadsOnAppear: Bool = true
+    ) {
         self.service = service
         self.coordinator = coordinator
+        self.servings = initialServings
+        self.loadsOnAppear = loadsOnAppear
     }
 
     func load() async {
-        guard !isLoading else { return }
+        guard loadsOnAppear, !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         do {
