@@ -28,7 +28,7 @@ struct AddFoodView: View {
     }
 
     @State private var isActive = true
-    @State private var isManagingCategories = false
+    @State private var isManagingFood = false
 
     init(onSave: @escaping () -> Void, viewModel: AddFoodViewModel, onSearchCatalog: (() -> Void)? = nil, onSelectPopular: ((CatalogFood) -> Void)? = nil, onScanBarcode: (() -> Void)? = nil, onScan: (() -> Void)? = nil) {
         self.onSave = onSave
@@ -79,8 +79,8 @@ struct AddFoodView: View {
         }
         .onChange(of: viewModel.photosItem) { _, item in viewModel.loadImage(item) }
         .onChange(of: prefsStore.preferredUnits) { old, new in viewModel.convertUnits(from: old, to: new) }
-        .sheet(isPresented: $isManagingCategories) {
-            CategoryManagerView(viewModel: viewModel)
+        .sheet(isPresented: $isManagingFood) {
+            FoodManagementView(viewModel: viewModel)
         }
         .onAppear { isActive = true }
         .onDisappear { isActive = false; focusedField = nil }
@@ -317,7 +317,7 @@ struct AddFoodView: View {
                     }
 
                     Divider()
-                    Button("Manage Categories") { isManagingCategories = true }
+                    Button("Manage Food") { isManagingFood = true }
                 } label: {
                     HStack {
                         Text(viewModel.selectedCategory?.name ?? "Select category")

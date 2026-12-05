@@ -34,7 +34,7 @@ struct FoodSection: View {
                     Image(systemName: "tag")
                         .font(.system(size: 11, weight: .semibold))
 
-                    Text("Manage Categories")
+                    Text("Manage")
                         .font(.system(size: 12, weight: .semibold))
                 }
                 .foregroundColor(AppColors.accent)
@@ -46,7 +46,7 @@ struct FoodSection: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Manage Categories")
+            .accessibilityLabel("Manage food library")
 
             
 

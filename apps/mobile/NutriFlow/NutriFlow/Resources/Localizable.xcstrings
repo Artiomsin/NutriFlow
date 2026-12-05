@@ -941,6 +941,9 @@
     "Food" : {
 
     },
+    "Food library" : {
+
+    },
     "Food name" : {
 
     },
@@ -1159,6 +1162,9 @@
     "Keep manual goals" : {
 
     },
+    "Keep your foods, portions, and categories organized." : {
+
+    },
     "Keep your time zone fixed." : {
 
     },
@@ -1238,13 +1244,19 @@
     "Maintenance range · optional" : {
 
     },
-    "Manage Categories" : {
+    "Manage" : {
 
     },
     "Manage Dishes" : {
 
     },
     "Manage fixed fields" : {
+
+    },
+    "Manage Food" : {
+
+    },
+    "Manage food library" : {
 
     },
     "Manage Personal Dishes" : {

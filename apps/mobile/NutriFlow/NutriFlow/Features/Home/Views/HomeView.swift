@@ -40,7 +40,7 @@ struct HomeView: View {
         NavigationStack(path: $navPath) {
             content
                 .sheet(item: $categoryManagerVM) { viewModel in
-                    CategoryManagerView(viewModel: viewModel)
+                    FoodManagementView(viewModel: viewModel)
                 }
                 .navigationDestination(for: HomeNavRoute.self) { route in
                     let _ = print("[Nav] destination -> \(route)")
