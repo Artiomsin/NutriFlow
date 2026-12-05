@@ -15,10 +15,10 @@ struct PeriodSelectorView: View {
                 HStack(spacing: 8) {
                     ForEach(PeriodType.allCases, id: \.self) { period in
                         PeriodChip(title: period.displayName, isSelected: selectedPeriod == period) {
-                            guard period != selectedPeriod else { return }
                             if period == .custom {
                                 showDatePicker = true
                             } else {
+                                guard period != selectedPeriod else { return }
                                 onPeriodChange(period)
                             }
                         }
