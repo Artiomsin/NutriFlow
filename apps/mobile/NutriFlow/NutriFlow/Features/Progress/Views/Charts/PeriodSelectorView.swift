@@ -14,7 +14,11 @@ struct PeriodSelectorView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(PeriodType.allCases, id: \.self) { period in
-                        PeriodChip(title: period.displayName, isSelected: selectedPeriod == period) {
+                        PeriodChip(
+                            title: period.displayName,
+                            isSelected: selectedPeriod == period,
+                            allowsReselect: period == .custom
+                        ) {
                             if period == .custom {
                                 showDatePicker = true
                             } else {
@@ -48,6 +52,7 @@ struct PeriodSelectorView: View {
 struct PeriodChip: View {
     let title: String
     let isSelected: Bool
+    var allowsReselect = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -59,8 +64,15 @@ struct PeriodChip: View {
                 .background(isSelected ? AppColors.accent : AppColors.surface)
                 .cornerRadius(20)
         }
-        .disabled(isSelected)
-        .accessibilityHint(isSelected ? "Current period" : "Show \(title) period")
+        .disabled(isSelected && !allowsReselect)
+        .accessibilityHint(accessibilityHint)
+    }
+
+    private var accessibilityHint: Text {
+        if isSelected {
+            return allowsReselect ? Text("Change custom date range") : Text("Current period")
+        }
+        return Text("Show \(title) period")
     }
 }
 
