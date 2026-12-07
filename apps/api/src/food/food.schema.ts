@@ -173,9 +173,15 @@ export const personalServingFoodLinkSchema = z.object({
   foodId: z.string().uuid(),
 });
 
-export type CreatePersonalServingDto = z.infer<typeof createPersonalServingSchema>;
-export type UpdatePersonalServingDto = z.infer<typeof updatePersonalServingSchema>;
-export type PersonalServingFoodLinkDto = z.infer<typeof personalServingFoodLinkSchema>;
+export type CreatePersonalServingDto = z.infer<
+  typeof createPersonalServingSchema
+>;
+export type UpdatePersonalServingDto = z.infer<
+  typeof updatePersonalServingSchema
+>;
+export type PersonalServingFoodLinkDto = z.infer<
+  typeof personalServingFoodLinkSchema
+>;
 
 export const searchFoodQuerySchema = z.object({
   q: z.string().trim().min(1).max(100),

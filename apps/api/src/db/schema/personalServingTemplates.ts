@@ -5,6 +5,7 @@ import {
   pgSchema,
   primaryKey,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -33,6 +34,13 @@ export const personalServingTemplates = app.table(
   (table) => ({
     ownerIdx: index('idx_personal_serving_templates_created_by').on(
       table.createdBy,
+    ),
+    // A portion name is the identity a person picks from, so it must be unique
+    // per owner. The app also checks this to return a friendly 409, but the
+    // index is the source of truth for concurrent creates and renames.
+    ownerNameUnique: uniqueIndex('uq_personal_serving_templates_owner_name').on(
+      table.createdBy,
+      sql`lower(trim(${table.name}))`,
     ),
     validServing: check(
       'personal_serving_templates_valid_serving',

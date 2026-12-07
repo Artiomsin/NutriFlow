@@ -382,7 +382,11 @@ export class FoodController {
     @Body(new ZodValidationPipe(personalServingFoodLinkSchema))
     data: PersonalServingFoodLinkDto,
   ) {
-    return this.foodService.linkPersonalServingFood(user.userId, servingId, data.foodId);
+    return this.foodService.linkPersonalServingFood(
+      user.userId,
+      servingId,
+      data.foodId,
+    );
   }
 
   @Delete('personal-servings/:servingId/foods/:foodId')
@@ -391,7 +395,11 @@ export class FoodController {
     @Param('servingId', ParseUUIDPipe) servingId: string,
     @Param('foodId', ParseUUIDPipe) foodId: string,
   ) {
-    return this.foodService.unlinkPersonalServingFood(user.userId, servingId, foodId);
+    return this.foodService.unlinkPersonalServingFood(
+      user.userId,
+      servingId,
+      foodId,
+    );
   }
 
   @Post('foods/:id/servings')

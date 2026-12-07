@@ -316,7 +316,10 @@ export class FoodService {
         ...serving,
         source: 'user',
       })),
-    ].sort((left, right) => left.grams - right.grams || left.name.localeCompare(right.name));
+    ].sort(
+      (left, right) =>
+        left.grams - right.grams || left.name.localeCompare(right.name),
+    );
   }
 
   async create(userId: string, data: CreateFoodEntryDto) {
@@ -478,17 +481,16 @@ export class FoodService {
           foodId = created!.id;
 
           if (data.servingGrams && data.servingGrams > 0) {
-            const [serving] = await tx.insert(personalServingTemplates).values({
-              name: `serving (${data.servingGrams}g)`,
-              grams: data.servingGrams,
-              createdBy: userId,
-            }).returning({ id: personalServingTemplates.id });
-            if (serving) {
-              await tx.insert(personalServingFoodLinks).values({
-                servingId: serving.id,
-                foodId,
-              });
-            }
+            // The automatic portion is reusable: a person who logs two foods
+            // with the same weight keeps one "serving (40g)" instead of a new
+            // duplicate for every product.
+            await this.ensurePersonalServingLink(
+              tx,
+              userId,
+              foodId,
+              `serving (${data.servingGrams}g)`,
+              data.servingGrams,
+            );
           }
         }
       }
@@ -1787,13 +1789,16 @@ export class FoodService {
       .where(eq(personalServingTemplates.createdBy, userId))
       .orderBy(personalServingTemplates.name, personalServingTemplates.grams);
 
-    const templates = new Map<string, {
-      id: string;
-      name: string;
-      grams: number;
-      createdAt: Date;
-      foods: Array<{ id: string; name: string; imageUrl: string | null }>;
-    }>();
+    const templates = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        grams: number;
+        createdAt: Date;
+        foods: Array<{ id: string; name: string; imageUrl: string | null }>;
+      }
+    >();
 
     for (const row of rows) {
       let template = templates.get(row.id);
@@ -1842,23 +1847,198 @@ export class FoodService {
     return serving;
   }
 
-  async createPersonalServing(userId: string, data: CreatePersonalServingDto) {
-    const [serving] = await this.db
-      .insert(personalServingTemplates)
-      .values({
-        name: data.name,
-        grams: data.grams,
-        createdBy: userId,
-      })
-      .returning({ id: personalServingTemplates.id });
+  /**
+   * A portion name is what the person sees and picks, so it must be unambiguous
+   * in the namespace they can see: their own portions and the catalog portions
+   * of every food the portion is attached to. Comparison is case-insensitive
+   * and ignores surrounding spaces because "Bowl", "bowl " and "bowl" are the
+   * same portion to a person.
+   */
+  private async assertServingNameAvailable(
+    userId: string,
+    name: string,
+    options: { foodId?: string; excludeServingId?: string } = {},
+    executor: Db | Transaction = this.db,
+  ) {
+    const normalized = name.trim();
 
-    if (!serving) throw new Error('Failed to create serving');
-
-    if (data.foodId) {
-      await this.linkPersonalServingFood(userId, serving.id, data.foodId);
+    const [duplicate] = await executor
+      .select({ id: personalServingTemplates.id })
+      .from(personalServingTemplates)
+      .where(
+        and(
+          eq(personalServingTemplates.createdBy, userId),
+          sql`lower(trim(${personalServingTemplates.name})) = lower(trim(${normalized}))`,
+          ...(options.excludeServingId
+            ? [ne(personalServingTemplates.id, options.excludeServingId)]
+            : []),
+        ),
+      )
+      .limit(1);
+    if (duplicate) {
+      throw new ConflictException('A portion with this name already exists');
     }
 
-    return this.personalServingById(userId, serving.id);
+    const foodIds = new Set<string>();
+    if (options.foodId) foodIds.add(options.foodId);
+
+    if (options.excludeServingId) {
+      const links = await executor
+        .select({ foodId: personalServingFoodLinks.foodId })
+        .from(personalServingFoodLinks)
+        .where(
+          eq(personalServingFoodLinks.servingId, options.excludeServingId),
+        );
+      for (const link of links) foodIds.add(link.foodId);
+    }
+
+    if (foodIds.size === 0) return;
+
+    await this.assertNoSystemServingConflict(executor, foodIds, normalized);
+  }
+
+  /**
+   * A personal portion must not shadow or duplicate a catalog portion of any
+   * food it is attached to, otherwise the person sees two identical names.
+   */
+  private async assertNoSystemServingConflict(
+    executor: Db | Transaction,
+    foodIds: Iterable<string>,
+    name: string,
+  ) {
+    const ids = [...foodIds];
+    if (ids.length === 0) return;
+
+    const [systemConflict] = await executor
+      .select({ id: foodServings.id })
+      .from(foodServings)
+      .where(
+        and(
+          inArray(foodServings.foodId, ids),
+          eq(foodServings.source, SERVING_SOURCE_SYSTEM),
+          sql`lower(trim(${foodServings.name})) = lower(trim(${name.trim()}))`,
+        ),
+      )
+      .limit(1);
+    if (systemConflict) {
+      throw new ConflictException('A portion with this name already exists');
+    }
+  }
+
+  /**
+   * Personal portions are reusable across foods. When the same portion is
+   * created again for another food (for example the automatic `serving (40g)`),
+   * reuse the existing template and link it instead of creating a duplicate
+   * name. A same-name template with a different weight is ambiguous, so it is a
+   * conflict rather than silently changing an existing portion.
+   */
+  private async ensurePersonalServingLink(
+    executor: Db | Transaction,
+    userId: string,
+    foodId: string,
+    name: string,
+    grams: number,
+  ): Promise<string> {
+    const normalized = name.trim();
+    const findExisting = () =>
+      executor
+        .select({
+          id: personalServingTemplates.id,
+          grams: personalServingTemplates.grams,
+        })
+        .from(personalServingTemplates)
+        .where(
+          and(
+            eq(personalServingTemplates.createdBy, userId),
+            sql`lower(trim(${personalServingTemplates.name})) = lower(trim(${normalized}))`,
+          ),
+        )
+        .limit(1);
+
+    let [existing] = await findExisting();
+    let servingId = existing?.id;
+
+    if (existing && roundGrams(existing.grams) !== roundGrams(grams)) {
+      throw new ConflictException('A portion with this name already exists');
+    }
+
+    if (!servingId) {
+      const [created] = await executor
+        .insert(personalServingTemplates)
+        .values({ name: normalized, grams, createdBy: userId })
+        .onConflictDoNothing()
+        .returning({ id: personalServingTemplates.id });
+
+      if (created) {
+        servingId = created.id;
+      } else {
+        // Another request inserted the same name between our lookup and this
+        // insert. Re-read the row the unique index protected for us.
+        [existing] = await findExisting();
+        if (!existing) throw new Error('Failed to create serving');
+        if (roundGrams(existing.grams) !== roundGrams(grams)) {
+          throw new ConflictException(
+            'A portion with this name already exists',
+          );
+        }
+        servingId = existing.id;
+      }
+    }
+
+    await executor
+      .insert(personalServingFoodLinks)
+      .values({ servingId, foodId })
+      .onConflictDoNothing();
+
+    return servingId;
+  }
+
+  async createPersonalServing(userId: string, data: CreatePersonalServingDto) {
+    const servingId = await this.db.transaction(async (tx) => {
+      await this.assertServingNameAvailable(
+        userId,
+        data.name,
+        { foodId: data.foodId },
+        tx,
+      );
+
+      let serving: { id: string } | undefined;
+      try {
+        [serving] = await tx
+          .insert(personalServingTemplates)
+          .values({
+            name: data.name.trim(),
+            grams: data.grams,
+            createdBy: userId,
+          })
+          .returning({ id: personalServingTemplates.id });
+      } catch (error) {
+        // The check above returns the friendly error in the common case; the
+        // unique index catches a concurrent create with the same name.
+        if (this.isUniqueViolation(error)) {
+          throw new ConflictException(
+            'A portion with this name already exists',
+          );
+        }
+        throw error;
+      }
+
+      if (!serving) throw new Error('Failed to create serving');
+
+      if (data.foodId) {
+        const food = await this.findVisibleFood(data.foodId, userId, tx);
+        if (!food) throw new NotFoundException('Food not found');
+
+        await tx
+          .insert(personalServingFoodLinks)
+          .values({ servingId: serving.id, foodId: data.foodId })
+          .onConflictDoNothing();
+      }
+
+      return serving.id;
+    });
+
+    return this.personalServingById(userId, servingId);
   }
 
   async updatePersonalServing(
@@ -1868,13 +2048,29 @@ export class FoodService {
   ) {
     await this.assertPersonalServingOwner(userId, servingId);
 
-    await this.db
-      .update(personalServingTemplates)
-      .set({
-        ...(data.name !== undefined ? { name: data.name } : {}),
-        ...(data.grams !== undefined ? { grams: data.grams } : {}),
-      })
-      .where(eq(personalServingTemplates.id, servingId));
+    if (data.name !== undefined) {
+      await this.assertServingNameAvailable(
+        userId,
+        data.name,
+        { excludeServingId: servingId },
+        this.db,
+      );
+    }
+
+    try {
+      await this.db
+        .update(personalServingTemplates)
+        .set({
+          ...(data.name !== undefined ? { name: data.name.trim() } : {}),
+          ...(data.grams !== undefined ? { grams: data.grams } : {}),
+        })
+        .where(eq(personalServingTemplates.id, servingId));
+    } catch (error) {
+      if (this.isUniqueViolation(error)) {
+        throw new ConflictException('A portion with this name already exists');
+      }
+      throw error;
+    }
 
     return this.personalServingById(userId, servingId);
   }
@@ -1887,10 +2083,25 @@ export class FoodService {
     return { id: servingId };
   }
 
-  async linkPersonalServingFood(userId: string, servingId: string, foodId: string) {
+  async linkPersonalServingFood(
+    userId: string,
+    servingId: string,
+    foodId: string,
+  ) {
     await this.assertPersonalServingOwner(userId, servingId);
     const food = await this.findVisibleFood(foodId, userId);
     if (!food) throw new NotFoundException('Food not found');
+
+    const [serving] = await this.db
+      .select({ name: personalServingTemplates.name })
+      .from(personalServingTemplates)
+      .where(eq(personalServingTemplates.id, servingId))
+      .limit(1);
+    if (!serving) throw new NotFoundException('Serving not found');
+
+    // The same portion can be shared with another food only if that food does
+    // not already expose a catalog portion with this name.
+    await this.assertNoSystemServingConflict(this.db, [foodId], serving.name);
 
     await this.db
       .insert(personalServingFoodLinks)
@@ -1900,7 +2111,11 @@ export class FoodService {
     return this.personalServingById(userId, servingId);
   }
 
-  async unlinkPersonalServingFood(userId: string, servingId: string, foodId: string) {
+  async unlinkPersonalServingFood(
+    userId: string,
+    servingId: string,
+    foodId: string,
+  ) {
     await this.assertPersonalServingOwner(userId, servingId);
     const [deleted] = await this.db
       .delete(personalServingFoodLinks)
@@ -1922,7 +2137,10 @@ export class FoodService {
     foodId: string,
     data: CreateFoodServingDto,
   ): Promise<FoodServing> {
-    const serving = await this.createPersonalServing(userId, { ...data, foodId });
+    const serving = await this.createPersonalServing(userId, {
+      ...data,
+      foodId,
+    });
     return {
       id: serving.id,
       foodId,
@@ -1999,19 +2217,17 @@ export class FoodService {
       if (!food) throw new Error('Failed to create food');
 
       if (data.servings?.length) {
-        const created = await tx
-          .insert(personalServingTemplates)
-          .values(
-            data.servings.map((serving) => ({
-              name: serving.name,
-              grams: serving.grams,
-              createdBy: userId,
-            })),
-          )
-          .returning({ id: personalServingTemplates.id });
-        await tx.insert(personalServingFoodLinks).values(
-          created.map((serving) => ({ servingId: serving.id, foodId: food.id })),
-        );
+        // Reuse an existing portion with the same name and weight (for example
+        // "slice (30g)" already used by another product) and only link it.
+        for (const serving of data.servings) {
+          await this.ensurePersonalServingLink(
+            tx,
+            userId,
+            food.id,
+            serving.name,
+            serving.grams,
+          );
+        }
       }
 
       const servings = await this.listServings(food.id, userId, tx);
