@@ -22,6 +22,7 @@ import {
   zonedDayRange,
 } from '../common/time/user-date';
 import { validateGoalPlanFields } from './goal-plan-validation';
+import { roundNutrition } from '../common/nutrition/precision';
 import type {
   GoalsHistoryQueryDto,
   UpdateGoalsDto,
@@ -56,6 +57,7 @@ import {
   NUTRITION_METRIC_KEYS,
   type GoalCalculationResult,
 } from './goals-calculation';
+import { applyMicroOffset, microOffsetFromBasis } from './goals-micro';
 
 type DatabaseExecutor = Pick<Db, 'select' | 'insert' | 'update' | 'execute'>;
 
@@ -756,6 +758,23 @@ export class GoalsService {
         manualOverrides = null;
       }
 
+      let appliedBasis = options?.appliedBasis ?? {
+        fromProgressAdjustment: true,
+      };
+      if (options?.reason?.startsWith('micro_')) {
+        // Micro adjustments can stack. Store the cumulative offset from the
+        // profile-calculated plan so later recalculations can re-apply it.
+        const applied = rowToGoalMetrics(existing);
+        const previousOffset = microOffsetFromBasis(existing.appliedBasis);
+        const delta =
+          (metrics.dailyCaloriesGoal ?? applied.dailyCaloriesGoal ?? 0) -
+          (applied.dailyCaloriesGoal ?? 0);
+        appliedBasis = {
+          ...appliedBasis,
+          microOffsetKcal: roundNutrition(previousOffset + delta),
+        };
+      }
+
       return this.replaceCurrentGoals(
         userId,
         existing,
@@ -768,9 +787,7 @@ export class GoalsService {
           clearSuggestion: true,
           manualOverrides,
           clearManualOverrides: mode === 'auto',
-          appliedBasis: options?.appliedBasis ?? {
-            fromProgressAdjustment: true,
-          },
+          appliedBasis,
         },
       );
     });
@@ -1098,12 +1115,27 @@ export class GoalsService {
             ? 'personalized_profile_recalculation'
             : 'profile_recalculation');
 
-    if (goalMetricsEqual(applied, calculation.metrics)) {
+    // Re-apply an active quick adjustment on top of the freshly calculated
+    // base plan. Otherwise the next weigh-in would silently discard it.
+    const carriedMicro = applyMicroOffset(
+      calculation.metrics,
+      microOffsetFromBasis(existing.appliedBasis),
+      calculation.calories,
+    );
+    const targetMetrics = carriedMicro.metrics;
+    const targetBasis = carriedMicro.offsetKcal
+      ? {
+          ...this.buildAppliedBasis(profile, calculation),
+          microOffsetKcal: carriedMicro.offsetKcal,
+        }
+      : this.buildAppliedBasis(profile, calculation);
+
+    if (goalMetricsEqual(applied, targetMetrics)) {
       // Keep applied basis fresh without creating a noisy new version.
       const [updated] = await executor
         .update(userGoals)
         .set({
-          appliedBasis: this.buildAppliedBasis(profile, calculation),
+          appliedBasis: targetBasis,
           suggestedGoals: null,
           suggestionReason: null,
           suggestedAt: null,
@@ -1121,7 +1153,7 @@ export class GoalsService {
     return this.replaceCurrentGoals(
       userId,
       existing,
-      calculation.metrics,
+      targetMetrics,
       source,
       reason,
       executor,
@@ -1129,7 +1161,7 @@ export class GoalsService {
         mode: 'auto',
         clearSuggestion: true,
         clearManualOverrides: true,
-        appliedBasis: this.buildAppliedBasis(profile, calculation),
+        appliedBasis: targetBasis,
         estimatedCompletion,
       },
     );
