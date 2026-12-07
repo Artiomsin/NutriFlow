@@ -66,6 +66,7 @@ export const userProfiles = app.table(
     }),
     targetDate: date('target_date'),
     goalStartedAt: timestamp('goal_started_at', { withTimezone: true }),
+    microSnoozeUntil: timestamp('micro_snooze_until', { withTimezone: true }),
 
     preferredUnits: jsonb('preferred_units')
       .$type<{
