@@ -380,13 +380,25 @@ export class GoalsProgressService {
     // adjustments to avoid noisy recommendations; calories/trend remain primary.
     const macroWarnings: string[] = [];
     const minMacroDays = 5;
-    if (proteinTargetDays >= minMacroDays && proteinAdherence != null && proteinAdherence < 0.7) {
+    if (
+      proteinTargetDays >= minMacroDays &&
+      proteinAdherence != null &&
+      proteinAdherence < 0.7
+    ) {
       macroWarnings.push('protein_low');
     }
-    if (fatTargetDays >= minMacroDays && fatAdherence != null && fatAdherence < 0.6) {
+    if (
+      fatTargetDays >= minMacroDays &&
+      fatAdherence != null &&
+      fatAdherence < 0.6
+    ) {
       macroWarnings.push('fat_low');
     }
-    if (carbsTargetDays >= minMacroDays && carbsAdherence != null && carbsAdherence < 0.6) {
+    if (
+      carbsTargetDays >= minMacroDays &&
+      carbsAdherence != null &&
+      carbsAdherence < 0.6
+    ) {
       macroWarnings.push('carbs_low');
     }
 
@@ -583,21 +595,22 @@ export class GoalsProgressService {
     // Only a non-expired pending recommendation counts. An expired row is
     // treated as gone even before the personalization worker marks it.
     const personalizationPending = pendingRecommendationRows.length > 0;
+    const rawSnoozeUntil = profile.microSnoozeUntil;
     const microSnoozedUntil =
-      (profile as any).microSnoozeUntil instanceof Date
-        ? ((profile as any).microSnoozeUntil as Date)
-        : (profile as any).microSnoozeUntil
-          ? new Date((profile as any).microSnoozeUntil)
+      rawSnoozeUntil instanceof Date
+        ? rawSnoozeUntil
+        : rawSnoozeUntil
+          ? new Date(rawSnoozeUntil)
           : null;
     const microSnoozed =
       microSnoozedUntil != null &&
       !Number.isNaN(microSnoozedUntil.getTime()) &&
       microSnoozedUntil.getTime() > Date.now();
-    let microAdjustment: ({
+    let microAdjustment: {
       metrics: GoalMetrics;
       diff: ReturnType<typeof diffGoalMetrics>;
       note?: string;
-    }) | null = this.buildMicroAdjustment({
+    } | null = this.buildMicroAdjustment({
       status,
       direction,
       adherenceLevel,
@@ -893,7 +906,7 @@ export class GoalsProgressService {
     const until = new Date(Date.now() + safeDays * DAY_MS);
     await this.db
       .update(userProfiles)
-      .set({ microSnoozeUntil: until, updatedAt: new Date() } as any)
+      .set({ microSnoozeUntil: until, updatedAt: new Date() })
       .where(eq(userProfiles.userId, userId));
     return { snoozedUntil: until.toISOString(), days: safeDays };
   }
@@ -901,7 +914,7 @@ export class GoalsProgressService {
   async clearMicroSnooze(userId: string) {
     await this.db
       .update(userProfiles)
-      .set({ microSnoozeUntil: null, updatedAt: new Date() } as any)
+      .set({ microSnoozeUntil: null, updatedAt: new Date() })
       .where(eq(userProfiles.userId, userId));
   }
 

@@ -9,7 +9,8 @@ function makeSelectChain(result: any[]) {
   chain.where = mock(() => chain);
   chain.orderBy = mock(() => chain);
   chain.limit = mock(async () => result);
-  chain.then = (resolve: any, reject: any) => Promise.resolve(result).then(resolve, reject);
+  chain.then = (resolve: any, reject: any) =>
+    Promise.resolve(result).then(resolve, reject);
   return chain;
 }
 
@@ -18,7 +19,8 @@ function makeUpdateChain(result: any[] = []) {
   chain.set = mock(() => chain);
   chain.where = mock(async () => result);
   chain.returning = mock(async () => result);
-  chain.then = (resolve: any, reject: any) => Promise.resolve(result).then(resolve, reject);
+  chain.then = (resolve: any, reject: any) =>
+    Promise.resolve(result).then(resolve, reject);
   return chain;
 }
 
@@ -92,8 +94,16 @@ function weightRows() {
 
 function summaryRows() {
   const dates = [
-    '2026-11-26','2026-11-27','2026-11-28','2026-11-29','2026-11-30',
-    '2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05',
+    '2026-11-26',
+    '2026-11-27',
+    '2026-11-28',
+    '2026-11-29',
+    '2026-11-30',
+    '2026-12-01',
+    '2026-12-02',
+    '2026-12-03',
+    '2026-12-04',
+    '2026-12-05',
   ];
   return dates.map((date) => ({
     date,
@@ -104,18 +114,20 @@ function summaryRows() {
   }));
 }
 
-function baseSelects(overrides: {
-  profile?: any;
-  goal?: any;
-  weights?: any[];
-  summaries?: any[];
-  activity?: any[];
-  workouts?: any[];
-  sleep?: any[];
-  goalVersions?: any[];
-  microRows?: any[];
-  pendingRecs?: any[];
-} = {}) {
+function baseSelects(
+  overrides: {
+    profile?: any;
+    goal?: any;
+    weights?: any[];
+    summaries?: any[];
+    activity?: any[];
+    workouts?: any[];
+    sleep?: any[];
+    goalVersions?: any[];
+    microRows?: any[];
+    pendingRecs?: any[];
+  } = {},
+) {
   return [
     [overrides.profile ?? profile()],
     [overrides.goal ?? activeGoal()],
@@ -204,10 +216,26 @@ describe('GoalsProgressService.getWeeklyProgress', () => {
   it('blocks micro when frequency cap is reached and reports nextAvailableAt from oldest counted row', async () => {
     setSystemTime(new Date('2026-12-05T12:00:00Z'));
     const rows = [
-      { startedAt: new Date('2026-12-04T00:00:00Z'), changeReason: 'micro_adjust_plan', appliedBasis: { microAdjustment: true } },
-      { startedAt: new Date('2026-12-01T00:00:00Z'), changeReason: 'micro_adjust_plan', appliedBasis: { microAdjustment: true } },
-      { startedAt: new Date('2026-11-28T00:00:00Z'), changeReason: 'micro_adjust_plan', appliedBasis: { microAdjustment: true } },
-      { startedAt: new Date('2026-11-20T00:00:00Z'), changeReason: 'micro_adjust_plan', appliedBasis: { microAdjustment: true } },
+      {
+        startedAt: new Date('2026-12-04T00:00:00Z'),
+        changeReason: 'micro_adjust_plan',
+        appliedBasis: { microAdjustment: true },
+      },
+      {
+        startedAt: new Date('2026-12-01T00:00:00Z'),
+        changeReason: 'micro_adjust_plan',
+        appliedBasis: { microAdjustment: true },
+      },
+      {
+        startedAt: new Date('2026-11-28T00:00:00Z'),
+        changeReason: 'micro_adjust_plan',
+        appliedBasis: { microAdjustment: true },
+      },
+      {
+        startedAt: new Date('2026-11-20T00:00:00Z'),
+        changeReason: 'micro_adjust_plan',
+        appliedBasis: { microAdjustment: true },
+      },
     ];
     const db = makeDb({ selects: baseSelects({ microRows: rows }) });
     const service = new GoalsProgressService(db);
@@ -217,7 +245,9 @@ describe('GoalsProgressService.getWeeklyProgress', () => {
     expect(result.recommendation.canApply).toBe(false);
     // Oldest counted (4th) + 30 days
     expect(result.recommendation.nextAvailableAt).toBe(
-      new Date(rows[3]!.startedAt.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      new Date(
+        rows[3]!.startedAt.getTime() + 30 * 24 * 60 * 60 * 1000,
+      ).toISOString(),
     );
   });
 
@@ -225,7 +255,9 @@ describe('GoalsProgressService.getWeeklyProgress', () => {
     setSystemTime(new Date('2026-12-05T12:00:00Z'));
     const snoozedUntil = new Date('2026-12-10T12:00:00Z');
     const db = makeDb({
-      selects: baseSelects({ profile: profile({ microSnoozeUntil: snoozedUntil }) }),
+      selects: baseSelects({
+        profile: profile({ microSnoozeUntil: snoozedUntil }),
+      }),
     });
     const service = new GoalsProgressService(db);
 
@@ -233,7 +265,9 @@ describe('GoalsProgressService.getWeeklyProgress', () => {
 
     expect(result.microAdjustment).not.toBeNull();
     expect(result.recommendation.canApply).toBe(false);
-    expect(result.recommendation.nextAvailableAt).toBe(snoozedUntil.toISOString());
+    expect(result.recommendation.nextAvailableAt).toBe(
+      snoozedUntil.toISOString(),
+    );
   });
 
   it('uses the later of cooldown and snooze for nextAvailableAt', async () => {
@@ -267,11 +301,13 @@ describe('GoalsProgressService.getWeeklyProgress', () => {
     const lowMacroSummaries = summaryRows().map((r) => ({
       ...r,
       calories: 1950, // good calorie adherence
-      protein: 60,    // low protein adherence
-      fat: 20,        // low fat adherence
-      carbs: 80,      // low carbs adherence
+      protein: 60, // low protein adherence
+      fat: 20, // low fat adherence
+      carbs: 80, // low carbs adherence
     }));
-    const db = makeDb({ selects: baseSelects({ summaries: lowMacroSummaries }) });
+    const db = makeDb({
+      selects: baseSelects({ summaries: lowMacroSummaries }),
+    });
     const service = new GoalsProgressService(db);
 
     const result = await service.getWeeklyProgress('u1', 14);
@@ -287,7 +323,9 @@ describe('GoalsProgressService.getWeeklyProgress', () => {
       'fat_low',
       'carbs_low',
     ]);
-    expect(result.recommendation.macroWarningText).toContain('Macro consistency is low');
+    expect(result.recommendation.macroWarningText).toContain(
+      'Macro consistency is low',
+    );
     expect(result.microAdjustment?.note).toContain('Macro consistency is low');
   });
 });
@@ -313,7 +351,9 @@ describe('GoalsProgressService.snoozeMicroAdjustment', () => {
     expect((db.update as any).mock.calls.length).toBe(1);
     expect((updateChain.set as any).mock.calls.length).toBe(1);
     const setArg = (updateChain.set as any).mock.calls[0][0];
-    expect(setArg.microSnoozeUntil.toISOString()).toBe('2026-12-12T12:00:00.000Z');
+    expect(setArg.microSnoozeUntil.toISOString()).toBe(
+      '2026-12-12T12:00:00.000Z',
+    );
   });
 
   it('clamps snooze days to max 30', async () => {
