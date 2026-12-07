@@ -1,22 +1,26 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, desc, eq, gt, gte, isNull, lt, lte, or } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, isNull, like, lt, lte, or } from 'drizzle-orm';
 import type { Db } from '../db/db';
 import { DB } from '../db/db.module';
 import { userProfiles } from '../db/schema/userProfiles';
 import { userGoals } from '../db/schema/userGoals';
+import { goalRecommendations } from '../db/schema/goalRecommendations';
 import { weightLogs } from '../db/schema/weightLogs';
 import { dailySummary } from '../db/schema/dailySummary';
 import { dailyActivity } from '../db/schema/dailyActivity';
 import { userWorkouts } from '../db/schema/userWorkouts';
 import { userSleep } from '../db/schema/userSleep';
 import { formatDateInTimeZone, zonedDayRange } from '../common/time/user-date';
+import { roundNutrition } from '../common/nutrition/precision';
 import { rowToGoalMetrics } from './goals-history';
 import {
   buildSuggestedGoalPlan,
   calculateRecommendedMetrics,
   mapProfileRowToInput,
+  type GoalProfileInput,
 } from './goals-calculation';
 import { diffGoalMetrics } from './goal-versions';
+import { maxMicroOffsetKcal, microOffsetFromBasis } from './goals-micro';
 import type { GoalMetrics, SuggestedGoalPlan } from './personalization/types';
 
 type ProgressStatus =
@@ -31,6 +35,14 @@ type RecommendedAction =
   | 'adjust_plan'
   | 'ease_plan'
   | 'slow_down';
+type ProgressDirection = 'ok' | 'too_slow' | 'too_fast' | 'drift' | 'unknown';
+
+const MICRO_ADJUSTMENT_INTERVAL_DAYS = 7;
+const MICRO_ADJUSTMENT_WINDOW_DAYS = 30;
+const MICRO_ADJUSTMENT_MAX_PER_WINDOW = 4;
+const MICRO_ADJUSTMENT_MAX_RATE_DELTA_KG = 0.5;
+const MICRO_ADJUSTMENT_STEP_KCAL = 100;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function toDateStrInTz(date: Date, timeZone: string): string {
   return formatDateInTimeZone(date, timeZone);
@@ -110,6 +122,8 @@ export class GoalsProgressService {
       workoutRows,
       sleepRows,
       goalVersionRows,
+      microRows,
+      pendingRecommendationRows,
     ] = await Promise.all([
       this.db
         .select({ date: weightLogs.entryDate, weightKg: weightLogs.weightKg })
@@ -126,6 +140,8 @@ export class GoalsProgressService {
           date: dailySummary.date,
           calories: dailySummary.totalCalories,
           protein: dailySummary.totalProtein,
+          fat: dailySummary.totalFat,
+          carbs: dailySummary.totalCarbs,
         })
         .from(dailySummary)
         .where(
@@ -182,6 +198,35 @@ export class GoalsProgressService {
           ),
         )
         .orderBy(desc(userGoals.startedAt)),
+      this.db
+        .select({
+          startedAt: userGoals.startedAt,
+          changeReason: userGoals.changeReason,
+        })
+        .from(userGoals)
+        .where(
+          and(
+            eq(userGoals.userId, userId),
+            like(userGoals.changeReason, 'micro_%'),
+            gte(
+              userGoals.startedAt,
+              new Date(Date.now() - MICRO_ADJUSTMENT_WINDOW_DAYS * DAY_MS),
+            ),
+          ),
+        )
+        .orderBy(desc(userGoals.startedAt))
+        .limit(10),
+      this.db
+        .select({ id: goalRecommendations.id })
+        .from(goalRecommendations)
+        .where(
+          and(
+            eq(goalRecommendations.userId, userId),
+            eq(goalRecommendations.status, 'pending'),
+            gt(goalRecommendations.expiresAt, new Date()),
+          ),
+        )
+        .limit(1),
     ]);
 
     const weights = weightRows.map((r) => ({
@@ -194,6 +239,8 @@ export class GoalsProgressService {
         date: r.date,
         calories: Number(r.calories ?? 0),
         protein: r.protein == null ? null : Number(r.protein),
+        fat: r.fat == null ? null : Number(r.fat),
+        carbs: r.carbs == null ? null : Number(r.carbs),
       }));
 
     const weighInsCount = weights.length;
@@ -220,12 +267,18 @@ export class GoalsProgressService {
 
     let daysInCalorieRange = 0;
     let daysInProteinRange = 0;
+    let daysInFatRange = 0;
+    let daysInCarbsRange = 0;
     let calorieTargetDays = 0;
     let proteinTargetDays = 0;
+    let fatTargetDays = 0;
+    let carbsTargetDays = 0;
     for (const day of nutritionDays) {
       const dayGoal = findGoalForDate(day.date);
       const calorieTarget = dayGoal.dailyCaloriesGoal ?? null;
       const proteinTarget = dayGoal.dailyProteinGoal ?? null;
+      const fatTarget = dayGoal.dailyFatGoal ?? null;
+      const carbsTarget = dayGoal.dailyCarbsGoal ?? null;
       if (calorieTarget && calorieTarget > 0) {
         calorieTargetDays++;
         const diff = Math.abs(day.calories - calorieTarget);
@@ -235,17 +288,39 @@ export class GoalsProgressService {
         proteinTargetDays++;
         if (day.protein >= proteinTarget * 0.9) daysInProteinRange++;
       }
+      if (fatTarget && fatTarget > 0 && day.fat != null) {
+        fatTargetDays++;
+        const diff = Math.abs(day.fat - fatTarget);
+        if (diff <= fatTarget * 0.1) daysInFatRange++;
+      }
+      if (carbsTarget && carbsTarget > 0 && day.carbs != null) {
+        carbsTargetDays++;
+        const diff = Math.abs(day.carbs - carbsTarget);
+        if (diff <= carbsTarget * 0.1) daysInCarbsRange++;
+      }
     }
     const calorieAdherence =
       calorieTargetDays > 0 ? daysInCalorieRange / calorieTargetDays : null;
     const proteinAdherence =
       proteinTargetDays > 0 ? daysInProteinRange / proteinTargetDays : null;
+    const fatAdherence =
+      fatTargetDays > 0 ? daysInFatRange / fatTargetDays : null;
+    const carbsAdherence =
+      carbsTargetDays > 0 ? daysInCarbsRange / carbsTargetDays : null;
     const avgCalories = mean(nutritionDays.map((d) => d.calories));
     const avgProtein = mean(
       nutritionDays.map((d) => d.protein).filter((v): v is number => v != null),
     );
+    const avgFat = mean(
+      nutritionDays.map((d) => d.fat).filter((v): v is number => v != null),
+    );
+    const avgCarbs = mean(
+      nutritionDays.map((d) => d.carbs).filter((v): v is number => v != null),
+    );
     const calorieTarget = applied.dailyCaloriesGoal ?? null;
     const proteinTarget = applied.dailyProteinGoal ?? null;
+    const fatTarget = applied.dailyFatGoal ?? null;
+    const carbsTarget = applied.dailyCarbsGoal ?? null;
 
     const actualRateKgPerWeek = linearTrendKgPerWeek(weights);
     const profileGoal =
@@ -301,8 +376,21 @@ export class GoalsProgressService {
             : 'medium';
     }
 
-    let direction: 'ok' | 'too_slow' | 'too_fast' | 'drift' | 'unknown' =
-      'unknown';
+    // Soft macro signals (warning-only). They do NOT trigger or block micro
+    // adjustments to avoid noisy recommendations; calories/trend remain primary.
+    const macroWarnings: string[] = [];
+    const minMacroDays = 5;
+    if (proteinTargetDays >= minMacroDays && proteinAdherence != null && proteinAdherence < 0.7) {
+      macroWarnings.push('protein_low');
+    }
+    if (fatTargetDays >= minMacroDays && fatAdherence != null && fatAdherence < 0.6) {
+      macroWarnings.push('fat_low');
+    }
+    if (carbsTargetDays >= minMacroDays && carbsAdherence != null && carbsAdherence < 0.6) {
+      macroWarnings.push('carbs_low');
+    }
+
+    let direction: ProgressDirection = 'unknown';
     if (sufficient && rateDelta != null) {
       const abs = Math.abs(rateDelta);
       if (profileGoal === 'maintain') {
@@ -347,7 +435,7 @@ export class GoalsProgressService {
 
     // Recommendation action aligned with agreed logic
     let action: RecommendedAction = 'none';
-    let recommendationText = 'Всё по плану, менять ничего не нужно.';
+    let recommendationText = 'Everything is on track. No changes needed.';
     let suggestedAdjustment: {
       metrics: GoalMetrics;
       diff: ReturnType<typeof diffGoalMetrics>;
@@ -375,7 +463,7 @@ export class GoalsProgressService {
       const diff = diffGoalMetrics(applied, calc.metrics);
       if (diff.length === 0) return null;
       const safetyNote = calc.calories.limitedBySafety
-        ? 'Ограничено безопасными пределами.'
+        ? 'Limited by safe calorie bounds.'
         : undefined;
       return {
         metrics: calc.metrics,
@@ -397,15 +485,15 @@ export class GoalsProgressService {
     if (status === 'insufficient_data') {
       action = 'collect_data';
       recommendationText =
-        'Недостаточно данных для надёжного вывода. Продолжайте взвешиваться (>= 3 раз за период) и вести записи питания (>= 4 дней), план менять не нужно.';
+        'Not enough data for a reliable conclusion. Keep logging your weight (>= 3 times per period) and nutrition (>= 4 days). No plan changes for now.';
     } else if (status === 'on_track') {
       action = 'none';
       recommendationText =
-        'Всё по плану, менять ничего не нужно. Тренд и соблюдение в пределах ожидаемого.';
+        'Everything is on track. Your trend and adherence are within the expected range.';
     } else if (direction === 'too_fast') {
       action = 'slow_down';
       recommendationText =
-        'Темп изменения веса устойчиво быстрее целевого. Рекомендуется скорректировать план для более безопасного и устойчивого темпа.';
+        'Your weight is changing faster than planned. Consider adjusting the plan to a safer, more sustainable pace.';
       const currentMag =
         profile.weeklyRateKg != null
           ? Math.abs(Number(profile.weeklyRateKg))
@@ -420,13 +508,13 @@ export class GoalsProgressService {
       );
       suggestedAdjustment = buildRateAdjustment(
         saferMag,
-        'Темп смягчён для большей безопасности и устойчивости.',
+        'Pace eased for better safety and sustainability.',
       );
     } else if (direction === 'too_slow' || direction === 'drift') {
       if (adherenceLevel === 'high') {
         action = 'adjust_plan';
         recommendationText =
-          'Темп устойчиво отклоняется от плана при хорошем соблюдении. Возможна умеренная корректировка плана в безопасных пределах.';
+          'Your pace is consistently off plan despite good adherence. A moderate adjustment within safe limits may help.';
         const baseMag =
           profile.weeklyRateKg != null
             ? Math.abs(Number(profile.weeklyRateKg))
@@ -446,39 +534,153 @@ export class GoalsProgressService {
           profileGoal === 'maintain'
             ? buildRateAdjustment(
                 0,
-                'Небольшая корректировка для возврата к поддержанию.',
+                'A small adjustment to return to maintenance.',
               )
             : buildRateAdjustment(
                 newMag,
-                'Умеренная корректировка темпа в безопасных пределах.',
+                'A moderate pace adjustment within safe limits.',
               );
       } else {
         action = 'ease_plan';
         recommendationText =
-          'План может быть трудновыполним при текущем соблюдении. Рекомендуется упростить цель (более реалистичный шаг/калорийность) вместо ужесточения.';
+          'The plan may be hard to follow at your current adherence. Consider easing the goal (a more realistic pace/calorie target) instead of tightening it.';
         const easedMag =
           profileGoal === 'lose' ? 0.25 : profileGoal === 'gain' ? 0.1 : null;
         suggestedAdjustment = buildRateAdjustment(
           easedMag,
-          'План смягчён для лучшей выполнимости.',
+          'Plan eased to make it easier to follow.',
         );
       }
     } else if (status === 'slightly_off' || status === 'off_track') {
       if (adherenceLevel === 'low') {
         action = 'ease_plan';
         recommendationText =
-          'Соблюдение плана низкое. Рекомендуется упростить цель и сфокусироваться на регулярности.';
+          'Adherence is low. Consider easing the goal and focusing on consistency.';
         const easedMag =
           profileGoal === 'lose' ? 0.25 : profileGoal === 'gain' ? 0.1 : null;
         suggestedAdjustment = buildRateAdjustment(
           easedMag,
-          'План смягчён для лучшей выполнимости.',
+          'Plan eased to make it easier to follow.',
         );
       } else {
         action = 'none';
         recommendationText =
-          'Есть небольшие отклонения, но выраженной устойчивой проблемы не выявлено. Продолжайте наблюдение.';
+          'There are small deviations, but no clear persistent issue. Keep monitoring.';
       }
+    }
+
+    // A quick adjustment is a small calorie/macro correction inside the
+    // current plan. Plan-level changes (pace, target date) stay in the
+    // personalization flow, which owns their cooldown and audit trail.
+    const microCooldownMs = MICRO_ADJUSTMENT_INTERVAL_DAYS * DAY_MS;
+    const microWindowMs = MICRO_ADJUSTMENT_WINDOW_DAYS * DAY_MS;
+    const lastMicroAt = microRows[0]?.startedAt ?? null;
+    const microCooldownActive =
+      lastMicroAt != null &&
+      Date.now() - lastMicroAt.getTime() < microCooldownMs;
+    const microFrequencyExceeded =
+      microRows.length >= MICRO_ADJUSTMENT_MAX_PER_WINDOW;
+    // Only a non-expired pending recommendation counts. An expired row is
+    // treated as gone even before the personalization worker marks it.
+    const personalizationPending = pendingRecommendationRows.length > 0;
+    const microSnoozedUntil =
+      (profile as any).microSnoozeUntil instanceof Date
+        ? ((profile as any).microSnoozeUntil as Date)
+        : (profile as any).microSnoozeUntil
+          ? new Date((profile as any).microSnoozeUntil)
+          : null;
+    const microSnoozed =
+      microSnoozedUntil != null &&
+      !Number.isNaN(microSnoozedUntil.getTime()) &&
+      microSnoozedUntil.getTime() > Date.now();
+    let microAdjustment: ({
+      metrics: GoalMetrics;
+      diff: ReturnType<typeof diffGoalMetrics>;
+      note?: string;
+    }) | null = this.buildMicroAdjustment({
+      status,
+      direction,
+      adherenceLevel,
+      sufficient,
+      profileGoal,
+      profileInput,
+      applied,
+      rateDelta,
+      actualRateKgPerWeek,
+      currentOffsetKcal: microOffsetFromBasis(activeGoal.appliedBasis),
+    });
+
+    // Tell the client the earliest moment a next quick adjustment is allowed,
+    // whichever limit (per-adjustment cooldown or rolling frequency cap) is
+    // reached last.
+    const microAvailableTimes: number[] = [];
+    if (microCooldownActive && lastMicroAt) {
+      microAvailableTimes.push(lastMicroAt.getTime() + microCooldownMs);
+    }
+    if (microFrequencyExceeded) {
+      const oldestCounted =
+        microRows[MICRO_ADJUSTMENT_MAX_PER_WINDOW - 1]?.startedAt ?? null;
+      if (oldestCounted) {
+        microAvailableTimes.push(oldestCounted.getTime() + microWindowMs);
+      }
+    }
+    if (microSnoozed && microSnoozedUntil) {
+      microAvailableTimes.push(microSnoozedUntil.getTime());
+    }
+    const microNextAvailableAt =
+      microAvailableTimes.length > 0
+        ? new Date(Math.max(...microAvailableTimes)).toISOString()
+        : null;
+    let canApplyMicro =
+      microAdjustment != null &&
+      !microCooldownActive &&
+      !microFrequencyExceeded &&
+      !microSnoozed;
+
+    // A pending plan review owns the next change: do not offer or apply a
+    // quick correction until the user accepts or dismisses the recommendation.
+    if (personalizationPending) {
+      microAdjustment = null;
+      canApplyMicro = false;
+    }
+
+    const macroWarningText =
+      macroWarnings.length > 0
+        ? 'Macro consistency is low (' +
+          macroWarnings
+            .map((w) =>
+              w === 'protein_low'
+                ? 'protein'
+                : w === 'fat_low'
+                  ? 'fat'
+                  : 'carbs',
+            )
+            .join(', ') +
+          '). Focus on macro balance; calorie adjustment remains the primary signal.'
+        : null;
+
+    if (microAdjustment && macroWarningText) {
+      microAdjustment = {
+        ...microAdjustment,
+        note: [microAdjustment.note, macroWarningText]
+          .filter((v): v is string => Boolean(v && v.trim()))
+          .join(' '),
+      };
+    }
+
+    // Keep the plan-level suggestion in the response: personalization uses it
+    // to decide whether a fuller plan review is warranted. The progress card
+    // presents it as a secondary "review plan" action when a quick adjustment
+    // is available at the same time.
+    if (microAdjustment) {
+      recommendationText = canApplyMicro
+        ? 'There is a small deviation from the plan. You can adjust calories and macros without changing pace or target date.'
+        : 'The small deviation remains. You can apply the next quick adjustment later.';
+    }
+
+    if (personalizationPending) {
+      recommendationText =
+        'A plan recommendation is ready. Review it in Goals to apply or dismiss it.';
     }
 
     const targetWeightMinKg =
@@ -632,17 +834,43 @@ export class GoalsProgressService {
         sleepNightsCount,
         calorieAdherence,
         proteinAdherence,
+        fatAdherence,
+        carbsAdherence,
         avgCalories,
         avgProtein,
+        avgFat,
+        avgCarbs,
         calorieTarget,
         proteinTarget,
+        fatTarget,
+        carbsTarget,
       },
       recommendation: {
         action,
         text: recommendationText,
-        nothingToChange: action === 'none',
+        nothingToChange:
+          !personalizationPending &&
+          action === 'none' &&
+          microAdjustment == null &&
+          suggestedAdjustment == null,
         suggestedAdjustment,
+        canApply: canApplyMicro,
+        kind: personalizationPending
+          ? 'plan'
+          : microAdjustment
+            ? 'micro'
+            : suggestedAdjustment
+              ? 'plan'
+              : null,
+        nextAvailableAt: microAdjustment ? microNextAvailableAt : null,
+        personalizationPending,
+        macroWarnings,
+        macroWarningText,
       },
+      microAdjustment,
+      personalizationPending,
+      microOffsetKcal: microOffsetFromBasis(activeGoal.appliedBasis),
+      lastMicroAppliedAt: lastMicroAt ? lastMicroAt.toISOString() : null,
       achievement,
       progressToTarget,
       estimatedCompletion,
@@ -658,6 +886,138 @@ export class GoalsProgressService {
         mode: (activeGoal.mode as string | null) ?? 'auto',
       },
     };
+  }
+
+  async snoozeMicroAdjustment(userId: string, days = 7) {
+    const safeDays = clamp(Math.round(days), 1, 30);
+    const until = new Date(Date.now() + safeDays * DAY_MS);
+    await this.db
+      .update(userProfiles)
+      .set({ microSnoozeUntil: until, updatedAt: new Date() } as any)
+      .where(eq(userProfiles.userId, userId));
+    return { snoozedUntil: until.toISOString(), days: safeDays };
+  }
+
+  async clearMicroSnooze(userId: string) {
+    await this.db
+      .update(userProfiles)
+      .set({ microSnoozeUntil: null, updatedAt: new Date() } as any)
+      .where(eq(userProfiles.userId, userId));
+  }
+
+  private buildMicroAdjustment(args: {
+    status: ProgressStatus;
+    direction: ProgressDirection;
+    adherenceLevel: 'high' | 'medium' | 'low' | 'unknown';
+    sufficient: boolean;
+    profileGoal: 'lose' | 'gain' | 'maintain';
+    profileInput: GoalProfileInput | null;
+    applied: GoalMetrics;
+    rateDelta: number | null;
+    actualRateKgPerWeek: number | null;
+    currentOffsetKcal: number;
+  }): {
+    metrics: GoalMetrics;
+    diff: ReturnType<typeof diffGoalMetrics>;
+  } | null {
+    const {
+      status,
+      direction,
+      adherenceLevel,
+      sufficient,
+      profileGoal,
+      profileInput,
+      applied,
+      rateDelta,
+      actualRateKgPerWeek,
+      currentOffsetKcal,
+    } = args;
+
+    if (!sufficient || !profileInput) return null;
+    if (status !== 'slightly_off' && status !== 'off_track') return null;
+    if (direction === 'unknown') return null;
+    if (
+      rateDelta != null &&
+      Math.abs(rateDelta) > MICRO_ADJUSTMENT_MAX_RATE_DELTA_KG
+    ) {
+      return null;
+    }
+
+    const currentCalories = applied.dailyCaloriesGoal;
+    if (currentCalories == null || currentCalories <= 0) return null;
+
+    let deltaKcal = 0;
+    if (adherenceLevel === 'low') {
+      // The plan is hard to follow: make it slightly easier instead of
+      // tightening it. This is the "not coping" case.
+      deltaKcal =
+        profileGoal === 'lose'
+          ? MICRO_ADJUSTMENT_STEP_KCAL
+          : profileGoal === 'gain'
+            ? -MICRO_ADJUSTMENT_STEP_KCAL
+            : 0;
+    } else if (direction === 'too_fast') {
+      deltaKcal =
+        profileGoal === 'lose'
+          ? MICRO_ADJUSTMENT_STEP_KCAL
+          : profileGoal === 'gain'
+            ? -MICRO_ADJUSTMENT_STEP_KCAL
+            : 0;
+    } else if (direction === 'too_slow') {
+      deltaKcal =
+        profileGoal === 'lose'
+          ? -MICRO_ADJUSTMENT_STEP_KCAL
+          : profileGoal === 'gain'
+            ? MICRO_ADJUSTMENT_STEP_KCAL
+            : 0;
+    } else if (direction === 'drift' && actualRateKgPerWeek != null) {
+      deltaKcal =
+        actualRateKgPerWeek > 0
+          ? -MICRO_ADJUSTMENT_STEP_KCAL
+          : MICRO_ADJUSTMENT_STEP_KCAL;
+    }
+
+    if (deltaKcal === 0) return null;
+
+    // Quick adjustments stack, so cap the total offset relative to the
+    // formula-based plan. If the next step would exceed the cap, do not offer
+    // a partial step: the user should review the plan instead.
+    const baseCalories = currentCalories - currentOffsetKcal;
+    if (baseCalories <= 0) return null;
+    const cumulativeOffsetKcal = currentOffsetKcal + deltaKcal;
+    if (Math.abs(cumulativeOffsetKcal) > maxMicroOffsetKcal(baseCalories)) {
+      return null;
+    }
+
+    const targetCalories = roundNutrition(currentCalories + deltaKcal);
+    const calculation = calculateRecommendedMetrics(profileInput);
+    if (
+      targetCalories < calculation.calories.minSafeCalories ||
+      targetCalories > calculation.calories.maxSafeCalories
+    ) {
+      return null;
+    }
+
+    const maxStep = Math.max(
+      MICRO_ADJUSTMENT_STEP_KCAL,
+      roundNutrition(currentCalories * 0.1),
+    );
+    if (Math.abs(targetCalories - currentCalories) > maxStep) return null;
+
+    const ratio = targetCalories / currentCalories;
+    const scale = (value: number | null | undefined) =>
+      value == null ? null : roundNutrition(value * ratio);
+
+    const metrics: GoalMetrics = {
+      ...applied,
+      dailyCaloriesGoal: targetCalories,
+      dailyProteinGoal: scale(applied.dailyProteinGoal),
+      dailyFatGoal: scale(applied.dailyFatGoal),
+      dailyCarbsGoal: scale(applied.dailyCarbsGoal),
+    };
+    const diff = diffGoalMetrics(applied, metrics);
+    if (diff.length === 0) return null;
+    return { metrics, diff };
   }
 
   private detectGoalAchievement(args: {
@@ -682,7 +1042,7 @@ export class GoalsProgressService {
         achieved: false,
         status: 'insufficient_data' as const,
         message:
-          'Недостаточно данных для определения достижения цели по тренду.',
+          'Not enough data to determine goal achievement from the trend.',
         trendWeightKg: null,
       };
     }
@@ -693,7 +1053,7 @@ export class GoalsProgressService {
         achieved: false,
         status: 'insufficient_data' as const,
         message:
-          'Недостаточно данных для определения достижения цели по тренду.',
+          'Not enough data to determine goal achievement from the trend.',
         trendWeightKg: null,
       };
     }
@@ -725,12 +1085,12 @@ export class GoalsProgressService {
               ? ('stabilizing' as const)
               : ('not_achieved' as const),
           message: achieved
-            ? 'Вес стабильно удерживается в целевом диапазоне по тренду.'
+            ? 'Weight is stably holding within the target range based on trend.'
             : inRange
-              ? 'Вес в диапазоне по тренду, но стабильность ещё подтверждается.'
+              ? 'Weight is within range based on trend, but stability is still being confirmed.'
               : belowRange
-                ? 'Вес по тренду ниже целевого диапазона удержания.'
-                : 'Вес по тренду выше целевого диапазона удержания.',
+                ? 'Trend weight is below the target maintenance range.'
+                : 'Trend weight is above the target maintenance range.',
           trendWeightKg,
           targetWeightKg,
           targetWeightMinKg,
@@ -748,7 +1108,7 @@ export class GoalsProgressService {
         return {
           achieved: false,
           status: 'not_applicable' as const,
-          message: 'Целевой вес/диапазон для поддержания не задан.',
+          message: 'Target weight/range for maintenance is not set.',
           trendWeightKg,
         };
       }
@@ -758,8 +1118,8 @@ export class GoalsProgressService {
         achieved: inRange,
         status: inRange ? ('maintaining' as const) : ('not_achieved' as const),
         message: inRange
-          ? 'Вес удерживается в целевом диапазоне по тренду.'
-          : 'Вес по тренду выходит за диапазон удержания.',
+          ? 'Weight is staying within the target range based on trend.'
+          : 'Trend weight is outside the maintenance range.',
         trendWeightKg,
         targetWeightKg,
         toleranceKg: 1.0,
@@ -771,7 +1131,7 @@ export class GoalsProgressService {
       return {
         achieved: false,
         status: 'not_applicable' as const,
-        message: 'Целевой вес не задан.',
+        message: 'Target weight is not set.',
         trendWeightKg,
       };
     }
@@ -785,8 +1145,8 @@ export class GoalsProgressService {
       achieved,
       status: achieved ? ('achieved' as const) : ('not_achieved' as const),
       message: achieved
-        ? 'Цель достигнута по тренду. Можно перейти в поддержание, задать новую цель или скорректировать темп.'
-        : 'Цель по тренду ещё не достигнута.',
+        ? 'Goal reached based on trend. You can switch to maintenance, set a new goal, or adjust your pace.'
+        : 'Goal not reached yet based on trend.',
       trendWeightKg,
       targetWeightKg,
       remainingKg: Math.round((targetWeightKg - trendWeightKg) * 10) / 10,
