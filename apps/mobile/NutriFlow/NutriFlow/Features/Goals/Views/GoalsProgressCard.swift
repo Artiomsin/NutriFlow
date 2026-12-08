@@ -10,6 +10,7 @@ struct GoalsProgressCard: View {
     @State private var showAdjustmentConfirmation = false
     @State private var isApplyingAdjustment = false
     @State private var isSnoozingAdjustment = false
+    @State private var actionError: String?
     @State private var preferencesStore = PreferencesStore.shared
 
     init(
@@ -295,9 +296,17 @@ struct GoalsProgressCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                if let actionError {
+                    Text(actionError)
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.error)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 if recommendation.canApplyAdjustment,
                    recommendation.suggestedAdjustment != nil {
                     Button {
+                        actionError = nil
                         showAdjustmentConfirmation = true
                     } label: {
                         if isApplyingAdjustment {
@@ -318,10 +327,13 @@ struct GoalsProgressCard: View {
                             Task {
                                 guard !isSnoozingAdjustment else { return }
                                 isSnoozingAdjustment = true
+                                actionError = nil
                                 defer { isSnoozingAdjustment = false }
                                 let ok = await onSnoozeAdjustment(viewModel.selectedDays)
                                 if ok {
                                     await viewModel.load(forceRefresh: true)
+                                } else {
+                                    actionError = "Couldn't snooze adjustment. Please try again."
                                 }
                             }
                         } label: {
@@ -467,9 +479,15 @@ struct GoalsProgressCard: View {
     private func applyAdjustment() {
         guard let metrics = viewModel.progress?.recommendation?.suggestedAdjustment?.metrics else { return }
         isApplyingAdjustment = true
+        actionError = nil
         Task {
             defer { isApplyingAdjustment = false }
-            guard await onApplyAdjustment(viewModel.selectedDays, metrics) else { return }
+            let ok = await onApplyAdjustment(viewModel.selectedDays, metrics)
+            if ok {
+                await viewModel.load(forceRefresh: true)
+            } else {
+                actionError = "Couldn't apply adjustment. Please try again."
+            }
         }
     }
 
