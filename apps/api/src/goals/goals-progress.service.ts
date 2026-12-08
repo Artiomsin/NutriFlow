@@ -5,6 +5,7 @@ import { DB } from '../db/db.module';
 import { userProfiles } from '../db/schema/userProfiles';
 import { userGoals } from '../db/schema/userGoals';
 import { goalRecommendations } from '../db/schema/goalRecommendations';
+import { goalProgressEvents } from '../db/schema/goalProgressEvents';
 import { weightLogs } from '../db/schema/weightLogs';
 import { dailySummary } from '../db/schema/dailySummary';
 import { dailyActivity } from '../db/schema/dailyActivity';
@@ -681,6 +682,58 @@ export class GoalsProgressService {
       };
     }
 
+    const microBlockReason = personalizationPending
+      ? 'pending_personalization'
+      : microSnoozed
+        ? 'snoozed'
+        : microCooldownActive
+          ? 'cooldown'
+          : microFrequencyExceeded
+            ? 'frequency_cap'
+            : microAdjustment
+              ? 'none'
+              : status === 'insufficient_data'
+                ? 'insufficient_data'
+                : 'no_adjustment';
+
+    const progressEventName = !microAdjustment
+      ? 'micro_evaluated'
+      : canApplyMicro
+        ? 'micro_suggested'
+        : 'micro_blocked';
+
+    await this.logProgressEvent(userId, progressEventName, {
+      periodDays,
+      status,
+      reason,
+      direction,
+      microPresent: microAdjustment != null,
+      microCanApply: canApplyMicro,
+      microBlockReason,
+      pendingPersonalization: personalizationPending,
+      nextAvailableAt: microAdjustment ? microNextAvailableAt : null,
+      currentCaloriesGoal: applied.dailyCaloriesGoal ?? null,
+      proposedCaloriesGoal: microAdjustment?.metrics.dailyCaloriesGoal ?? null,
+      deltaKcal:
+        microAdjustment?.metrics.dailyCaloriesGoal != null &&
+        applied.dailyCaloriesGoal != null
+          ? roundNutrition(
+              microAdjustment.metrics.dailyCaloriesGoal -
+                applied.dailyCaloriesGoal,
+            )
+          : null,
+      payload: {
+        calorieAdherence,
+        proteinAdherence,
+        fatAdherence,
+        carbsAdherence,
+        actualRateKgPerWeek,
+        targetRateKgPerWeek,
+        rateDeltaKgPerWeek: rateDelta,
+        macroWarnings,
+      },
+    });
+
     // Keep the plan-level suggestion in the response: personalization uses it
     // to decide whether a fuller plan review is warranted. The progress card
     // presents it as a secondary "review plan" action when a quick adjustment
@@ -879,6 +932,7 @@ export class GoalsProgressService {
         personalizationPending,
         macroWarnings,
         macroWarningText,
+        microBlockReason,
       },
       microAdjustment,
       personalizationPending,
@@ -901,6 +955,54 @@ export class GoalsProgressService {
     };
   }
 
+  private async logProgressEvent(
+    userId: string,
+    eventName: string,
+    data: {
+      source?: string;
+      screen?: string | null;
+      periodDays?: number | null;
+      status?: string | null;
+      reason?: string | null;
+      direction?: string | null;
+      microPresent?: boolean | null;
+      microCanApply?: boolean | null;
+      microBlockReason?: string | null;
+      pendingPersonalization?: boolean | null;
+      nextAvailableAt?: string | null;
+      currentCaloriesGoal?: number | null;
+      proposedCaloriesGoal?: number | null;
+      deltaKcal?: number | null;
+      payload?: Record<string, unknown> | null;
+    },
+  ) {
+    try {
+      await this.db.insert(goalProgressEvents).values({
+        userId,
+        eventName,
+        source: data.source ?? 'api',
+        screen: data.screen ?? null,
+        periodDays: data.periodDays ?? null,
+        status: data.status ?? null,
+        reason: data.reason ?? null,
+        direction: data.direction ?? null,
+        microPresent: data.microPresent ?? null,
+        microCanApply: data.microCanApply ?? null,
+        microBlockReason: data.microBlockReason ?? null,
+        pendingPersonalization: data.pendingPersonalization ?? null,
+        nextAvailableAt: data.nextAvailableAt
+          ? new Date(data.nextAvailableAt)
+          : null,
+        currentCaloriesGoal: data.currentCaloriesGoal ?? null,
+        proposedCaloriesGoal: data.proposedCaloriesGoal ?? null,
+        deltaKcal: data.deltaKcal ?? null,
+        payload: data.payload ?? null,
+      });
+    } catch {
+      // Observability must not break the main user flow.
+    }
+  }
+
   async snoozeMicroAdjustment(userId: string, days = 7) {
     const safeDays = clamp(Math.round(days), 1, 30);
     const until = new Date(Date.now() + safeDays * DAY_MS);
@@ -908,6 +1010,12 @@ export class GoalsProgressService {
       .update(userProfiles)
       .set({ microSnoozeUntil: until, updatedAt: new Date() })
       .where(eq(userProfiles.userId, userId));
+    await this.logProgressEvent(userId, 'micro_snoozed', {
+      microCanApply: false,
+      microBlockReason: 'snoozed',
+      nextAvailableAt: until.toISOString(),
+      payload: { snoozeDays: safeDays },
+    });
     return { snoozedUntil: until.toISOString(), days: safeDays };
   }
 
@@ -916,6 +1024,29 @@ export class GoalsProgressService {
       .update(userProfiles)
       .set({ microSnoozeUntil: null, updatedAt: new Date() })
       .where(eq(userProfiles.userId, userId));
+  }
+
+  async logMicroApplied(
+    userId: string,
+    data: {
+      periodDays?: number | null;
+      status?: string | null;
+      currentCaloriesGoal?: number | null;
+      proposedCaloriesGoal?: number | null;
+      deltaKcal?: number | null;
+    },
+  ) {
+    await this.logProgressEvent(userId, 'micro_apply_success', {
+      periodDays: data.periodDays ?? null,
+      status: data.status ?? null,
+      microPresent: true,
+      microCanApply: true,
+      microBlockReason: 'none',
+      pendingPersonalization: false,
+      currentCaloriesGoal: data.currentCaloriesGoal ?? null,
+      proposedCaloriesGoal: data.proposedCaloriesGoal ?? null,
+      deltaKcal: data.deltaKcal ?? null,
+    });
   }
 
   private buildMicroAdjustment(args: {

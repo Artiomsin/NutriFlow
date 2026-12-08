@@ -169,6 +169,13 @@
       "when": 1797360000000,
       "tag": "0024_micro_snooze_until",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797446400000,
+      "tag": "0025_goal_progress_events",
+      "breakpoints": true
     }
   ]
 }

@@ -248,6 +248,19 @@ export class GoalsController {
       },
     );
     await this.progressService.clearMicroSnooze(user.userId);
+    await this.progressService.logMicroApplied(user.userId, {
+      periodDays: progress.period?.days ?? null,
+      status: progress.status ?? null,
+      currentCaloriesGoal:
+        (progress.appliedGoals as any)?.dailyCaloriesGoal ?? null,
+      proposedCaloriesGoal: adjustment.metrics.dailyCaloriesGoal ?? null,
+      deltaKcal:
+        adjustment.metrics.dailyCaloriesGoal != null &&
+        (progress.appliedGoals as any)?.dailyCaloriesGoal != null
+          ? Number(adjustment.metrics.dailyCaloriesGoal) -
+            Number((progress.appliedGoals as any).dailyCaloriesGoal)
+          : null,
+    });
     return updated;
   }
 

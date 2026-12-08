@@ -40,6 +40,7 @@ function setup() {
       },
     })),
     clearMicroSnooze: mock(async () => undefined),
+    logMicroApplied: mock(async () => undefined),
     snoozeMicroAdjustment: mock(async () => ({
       snoozedUntil: '2026-12-12T00:00:00.000Z',
       days: 7,

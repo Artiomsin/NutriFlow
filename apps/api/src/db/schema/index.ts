@@ -16,6 +16,7 @@ export * from './userSleep';
 export * from './weightLogs';
 export * from './goalHistory';
 export * from './goalRecommendations';
+export * from './goalProgressEvents';
 export * from './rateLimits';
 export * from './analysisQuotaReservations';
 export * from './userUploads';
