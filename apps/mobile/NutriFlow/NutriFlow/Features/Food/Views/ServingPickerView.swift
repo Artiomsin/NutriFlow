@@ -39,6 +39,9 @@ struct ServingPickerView: View {
             isActive = true
             viewModel.trackScreenView()
         }
+        .task {
+            await viewModel.loadServings()
+        }
         .onDisappear { isActive = false; gramFieldFocused = false }
         .onChange(of: prefsStore.preferredUnits) { old, new in viewModel.convertUnits(from: old, to: new) }
         .sheet(isPresented: $isManagingServings) {
@@ -150,7 +153,7 @@ struct ServingPickerView: View {
                     Button {
                         isManagingServings = true
                     } label: {
-                        Label("Manage", systemImage: "slider.horizontal.3")
+                        Label("Configure portions", systemImage: "slider.horizontal.3")
                             .font(.caption.weight(.semibold))
                             .foregroundColor(AppColors.accent)
                             .padding(.horizontal, 10)
@@ -161,7 +164,17 @@ struct ServingPickerView: View {
                 }
             }
 
-            if viewModel.servings.isEmpty {
+            if viewModel.isLoading && viewModel.servings.isEmpty {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                        .tint(AppColors.accent)
+                    Spacer()
+                }
+                .padding(.vertical, 8)
+            } else if let error = viewModel.servingsError {
+                ErrorView(error: error) { viewModel.retryLoadServings() }
+            } else if viewModel.servings.isEmpty {
                 Text("No preset servings yet. Add one to log this food faster next time.")
                     .font(.caption)
                     .foregroundColor(AppColors.textSecondary)

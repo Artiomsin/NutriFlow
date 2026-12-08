@@ -245,6 +245,30 @@ final class FoodService: FoodServiceProtocol, Sendable {
         _ = try await client.send(request) as DeleteFoodServingResponse
     }
 
+    func getPersonalServings() async throws -> [PersonalServingTemplate] {
+        try await client.send(APIRequest<NeverBody>(path: FoodEndpoints.personalServings, method: .GET))
+    }
+
+    func createPersonalServing(name: String, grams: Double, foodID: String?) async throws -> PersonalServingTemplate {
+        try await client.send(APIRequest(path: FoodEndpoints.personalServings, method: .POST, body: CreatePersonalServingRequest(name: name, grams: grams, foodId: foodID)))
+    }
+
+    func updatePersonalServing(id: String, name: String?, grams: Double?) async throws -> PersonalServingTemplate {
+        try await client.send(APIRequest(path: FoodEndpoints.personalServing(id), method: .PATCH, body: UpdateFoodServingRequest(name: name, grams: grams)))
+    }
+
+    func deletePersonalServing(id: String) async throws {
+        try await client.sendVoid(APIRequest<NeverBody>(path: FoodEndpoints.personalServing(id), method: .DELETE))
+    }
+
+    func linkPersonalServing(id: String, foodID: String) async throws -> PersonalServingTemplate {
+        try await client.send(APIRequest(path: FoodEndpoints.personalServingFoods(id), method: .POST, body: PersonalServingFoodLinkRequest(foodId: foodID)))
+    }
+
+    func unlinkPersonalServing(id: String, foodID: String) async throws {
+        try await client.sendVoid(APIRequest<NeverBody>(path: FoodEndpoints.personalServingFood(servingID: id, foodID: foodID), method: .DELETE))
+    }
+
     func getCategories() async throws -> [FoodCategory] {
         let request = APIRequest<NeverBody>(
             path: FoodEndpoints.getCategories,

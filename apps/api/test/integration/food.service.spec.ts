@@ -10,6 +10,10 @@ import { foodEntries } from '../../src/db/schema/foodEntries';
 import { foodCategories } from '../../src/db/schema/foodCategories';
 import { foods } from '../../src/db/schema/foods';
 import { foodServings } from '../../src/db/schema/foodServings';
+import {
+  personalServingFoodLinks,
+  personalServingTemplates,
+} from '../../src/db/schema/personalServingTemplates';
 import { userFoodStats } from '../../src/db/schema/userFoodStats';
 import { FoodModule } from '../../src/food/food.module';
 import { FoodService } from '../../src/food/food.service';
@@ -180,11 +184,24 @@ describe('FoodService.create', () => {
     });
 
     const servings = await tx
-      .select()
-      .from(foodServings)
-      .where(eq(foodServings.foodId, entry!.foodId!));
+      .select({
+        name: personalServingTemplates.name,
+        grams: personalServingTemplates.grams,
+        createdBy: personalServingTemplates.createdBy,
+        foodId: personalServingFoodLinks.foodId,
+      })
+      .from(personalServingTemplates)
+      .innerJoin(
+        personalServingFoodLinks,
+        eq(personalServingFoodLinks.servingId, personalServingTemplates.id),
+      )
+      .where(eq(personalServingFoodLinks.foodId, entry!.foodId!));
     expect(servings).toHaveLength(1);
-    expect(servings[0]?.name).toBe('serving (40g)');
+    expect(servings[0]).toMatchObject({
+      name: 'serving (40g)',
+      grams: 40,
+      createdBy: user.id,
+    });
   });
 
   it('creates and links a category from categoryName', async () => {
@@ -811,13 +828,15 @@ describe('FoodService servings', () => {
       date: '2026-01-05',
     });
 
-    const [serving] = await tx
-      .select()
-      .from(foodServings)
-      .where(eq(foodServings.foodId, entry!.foodId!));
+    const view = await service.getById(entry!.foodId!, user.id);
+    const serving = view.servings.find((item) => item.name === 'serving (50g)');
 
-    expect(serving?.source).toBe('user');
-    expect(serving?.createdBy).toBe(user.id);
+    expect(serving).toMatchObject({
+      name: 'serving (50g)',
+      grams: 50,
+      source: 'user',
+      createdBy: user.id,
+    });
   });
 
   it('keeps user portions on a system food alongside system portions', async () => {
@@ -895,5 +914,112 @@ describe('FoodService servings', () => {
     await expect(
       service.removeServing(owner.id, food.id, systemServing.id),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('rejects a duplicate portion name that differs only by case or spaces', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'Yogurt',
+      source: 'system',
+    });
+
+    await service.addServing(user.id, food.id, { name: 'Bowl', grams: 200 });
+
+    await expect(
+      service.addServing(user.id, food.id, { name: '  bowl ', grams: 250 }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('rejects renaming a portion to another personal portion name', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'Cereal',
+      source: 'system',
+    });
+    await service.addServing(user.id, food.id, { name: 'bowl', grams: 200 });
+    const plate = await service.addServing(user.id, food.id, {
+      name: 'plate',
+      grams: 250,
+    });
+
+    await expect(
+      service.updateServing(user.id, food.id, plate.id, { name: 'BOWL' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('rejects renaming a portion to a visible system serving name', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'Quinoa',
+      source: 'system',
+    });
+    await addCatalogServing(food.id, '100 g', 100);
+    const mine = await service.addServing(user.id, food.id, {
+      name: 'my scoop',
+      grams: 150,
+    });
+
+    await expect(
+      service.updateServing(user.id, food.id, mine.id, { name: '100 g' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('rejects linking a portion to a food with a catalog serving of the same name', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'Rice',
+      source: 'system',
+    });
+    const other = await createCatalogFood(tx, {
+      name: 'Pasta',
+      source: 'system',
+    });
+    await addCatalogServing(other.id, 'my scoop', 150);
+    const serving = await service.createPersonalServing(user.id, {
+      name: 'my scoop',
+      grams: 150,
+      foodId: food.id,
+    });
+
+    await expect(
+      service.linkPersonalServingFood(user.id, serving.id, other.id),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('reuses one automatic portion across foods with the same weight', async () => {
+    const user = await createUser(tx);
+    const first = await service.create(user.id, {
+      name: 'Kefir',
+      grams: 250,
+      calories: 120,
+      servingGrams: 40,
+      date: '2026-01-06',
+    });
+    const second = await service.create(user.id, {
+      name: 'Ryazhenka',
+      grams: 250,
+      calories: 130,
+      servingGrams: 40,
+      date: '2026-01-06',
+    });
+
+    const templates = await tx
+      .select({ id: personalServingTemplates.id })
+      .from(personalServingTemplates)
+      .where(
+        and(
+          eq(personalServingTemplates.createdBy, user.id),
+          eq(personalServingTemplates.name, 'serving (40g)'),
+        ),
+      );
+    expect(templates).toHaveLength(1);
+
+    const links = await tx
+      .select({ foodId: personalServingFoodLinks.foodId })
+      .from(personalServingFoodLinks)
+      .where(eq(personalServingFoodLinks.servingId, templates[0]!.id));
+    expect(links.map((link) => link.foodId).sort()).toEqual(
+      [first!.foodId!, second!.foodId!].sort(),
+    );
   });
 });

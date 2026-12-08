@@ -218,6 +218,19 @@ final class MockFoodService: FoodServiceProtocol {
 
     func deleteServing(foodID: String, servingID: String) async throws { }
 
+    func getPersonalServings() async throws -> [PersonalServingTemplate] { [] }
+    func createPersonalServing(name: String, grams: Double, foodID: String?) async throws -> PersonalServingTemplate {
+        PersonalServingTemplate(id: UUID().uuidString, name: name, grams: grams, createdAt: "", foods: [])
+    }
+    func updatePersonalServing(id: String, name: String?, grams: Double?) async throws -> PersonalServingTemplate {
+        PersonalServingTemplate(id: id, name: name ?? "Portion", grams: grams ?? 100, createdAt: "", foods: [])
+    }
+    func deletePersonalServing(id: String) async throws { }
+    func linkPersonalServing(id: String, foodID: String) async throws -> PersonalServingTemplate {
+        PersonalServingTemplate(id: id, name: "Portion", grams: 100, createdAt: "", foods: [])
+    }
+    func unlinkPersonalServing(id: String, foodID: String) async throws { }
+
     func getCategories() async throws -> [FoodCategory] {
         [
             FoodCategory(id: "system-fruits", name: "Fruits", icon: "leaf.fill", color: "#84CC16", createdBy: nil, createdAt: "2026-01-01T00:00:00Z", foodCount: 5),
@@ -560,6 +573,10 @@ final class MockGoalsService: GoalsServiceProtocol {
         metrics: GoalMetrics?
     ) async throws -> UserGoals {
         try await getGoals()
+    }
+
+    func snoozeProgressAdjustment(days: Int) async throws -> ProgressSnoozeResponse {
+        ProgressSnoozeResponse(snoozedUntil: nil, days: days)
     }
 
     func startNewCycle(_ request: NewGoalCycleRequest) async throws -> UserGoals {

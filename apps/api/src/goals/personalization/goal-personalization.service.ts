@@ -13,10 +13,13 @@ import {
 import { eq, and, lt, desc, isNull, sql } from 'drizzle-orm';
 import { GoalsProgressService } from '../goals-progress.service';
 import { validateGoalPlanFields } from '../goal-plan-validation';
+import { microOffsetFromBasis } from '../goals-micro';
 
 export const PERSONALIZATION_INTERVAL_DAYS = 7;
 export const RECOMMENDATION_TTL_DAYS = 7;
 export const ADJUSTMENT_COOLDOWN_DAYS = 14;
+/** Let a recent quick adjustment influence the trend before reviewing the plan. */
+export const MICRO_SETTLE_DAYS = 7;
 
 export type PersonalizeResult =
   | { status: 'created'; recommendation: unknown }
@@ -125,6 +128,29 @@ export class GoalPersonalizationService {
       return { status: 'no_change', progress };
     }
 
+    // A recent quick adjustment needs time to show up in the weight trend.
+    // Reviewing the whole plan immediately would evaluate stale data and can
+    // stack two corrections on the same deviation. Safety changes (slow_down)
+    // still bypass this guard, just like they bypass the normal cooldown.
+    const microOffsetKcal = progress.microOffsetKcal ?? 0;
+    const settleMs = MICRO_SETTLE_DAYS * 24 * 60 * 60 * 1000;
+    if (
+      action !== 'slow_down' &&
+      microOffsetKcal !== 0 &&
+      progress.lastMicroAppliedAt != null
+    ) {
+      const lastMicroMs = Date.parse(progress.lastMicroAppliedAt);
+      if (
+        Number.isFinite(lastMicroMs) &&
+        now.getTime() - lastMicroMs < settleMs
+      ) {
+        await createEvaluationMarker('no_change', 'none', [
+          'guard:micro_adjustment_settling',
+        ]);
+        return { status: 'no_change', progress };
+      }
+    }
+
     // 3) Safety priority: slow_down is allowed even during normal cooldown.
     const cooldownActive = await this.isAdjustmentCooldownActive(userId, now);
     if (cooldownActive && action !== 'slow_down') {
@@ -212,6 +238,9 @@ export class GoalPersonalizationService {
             progress.recommendation.text,
             ...(effectiveAction !== action
               ? [`guard:action_adjusted_from:${action}`]
+              : []),
+            ...(microOffsetKcal !== 0
+              ? [`micro_offset_kcal:${microOffsetKcal}`]
               : []),
           ],
           confidence,
@@ -507,6 +536,16 @@ export class GoalPersonalizationService {
             weeklyRateKg:
               suggestedPlan?.weeklyRateKg ?? profile.weeklyRateKg ?? null,
             targetDate: suggestedPlan?.targetDate ?? profile.targetDate ?? null,
+            // A plan review supersedes the quick adjustment instead of
+            // stacking on top of it. Keep the replaced value for audit so the
+            // change is explicit rather than silently dropped.
+            ...(microOffsetFromBasis(existing?.appliedBasis)
+              ? {
+                  supersededMicroOffsetKcal: microOffsetFromBasis(
+                    existing?.appliedBasis,
+                  ),
+                }
+              : {}),
           },
           startedAt: now,
           endedAt: null,

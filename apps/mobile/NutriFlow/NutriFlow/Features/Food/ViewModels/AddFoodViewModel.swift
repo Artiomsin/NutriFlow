@@ -56,6 +56,10 @@ final class AddFoodViewModel: Identifiable {
         prefsStore.preferredUnits.weight == .imperial ? "oz" : "g"
     }
 
+    func makePersonalServingsViewModel() -> PersonalServingsViewModel {
+        PersonalServingsViewModel(service: service, coordinator: coordinator)
+    }
+
     var proteinLabel: String { "Protein (\(macroUnit))" }
     var fatLabel: String { "Fat (\(macroUnit))" }
     var carbsLabel: String { "Carbs (\(macroUnit))" }

@@ -21,6 +21,7 @@ struct FoodServingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
+                    portionOverview
 
                     if viewModel.isLoading && viewModel.servings.isEmpty {
                         loadingState
@@ -34,16 +35,18 @@ struct FoodServingsView: View {
                         if !viewModel.personalServings.isEmpty {
                             servingSection(
                                 title: "My Portions",
-                                subtitle: "Only you can edit or delete these.",
-                                servings: viewModel.personalServings
+                                subtitle: "Reusable portions you attached to this food.",
+                                servings: viewModel.personalServings,
+                                isPersonal: true
                             )
                         }
 
                         if !viewModel.systemServings.isEmpty {
                             servingSection(
                                 title: "Default Portions",
-                                subtitle: "Provided by NutriFlow. Available to everyone.",
-                                servings: viewModel.systemServings
+                                subtitle: "Provided with this food. They’re ready to use.",
+                                servings: viewModel.systemServings,
+                                isPersonal: false
                             )
                         }
 
@@ -86,14 +89,14 @@ struct FoodServingsView: View {
                     .presentationDragIndicator(.visible)
             }
             .alert(
-                "Delete portion?",
+                "Remove portion from this food?",
                 isPresented: Binding(
                     get: { servingToDelete != nil },
                     set: { if !$0 { servingToDelete = nil } }
                 ),
                 presenting: servingToDelete
             ) { serving in
-                Button("Delete", role: .destructive) {
+                Button("Remove", role: .destructive) {
                     servingToDelete = nil
                     Task { _ = await viewModel.delete(serving) }
                 }
@@ -101,7 +104,7 @@ struct FoodServingsView: View {
                     servingToDelete = nil
                 }
             } message: { serving in
-                Text("“\(serving.name)” will be removed from this food. Diary entries that used it stay unchanged.")
+                Text("“\(serving.name)” stays in My Portions and can still be used with its other foods. Diary entries stay unchanged.")
             }
         }
     }
@@ -262,6 +265,31 @@ struct FoodServingsView: View {
         .padding(.vertical, 32)
     }
 
+    private var portionOverview: some View {
+        HStack(spacing: 10) {
+            PortionStat(
+                title: "All portions",
+                value: viewModel.servings.count,
+                icon: "scalemass.fill",
+                tint: AppColors.accent
+            )
+            PortionStat(
+                title: "My portions",
+                value: viewModel.personalServings.count,
+                icon: "person.fill",
+                tint: AppColors.success
+            )
+            PortionStat(
+                title: "Default",
+                value: viewModel.systemServings.count,
+                icon: "lock.fill",
+                tint: AppColors.textSecondary
+            )
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(viewModel.servings.count) portions: \(viewModel.personalServings.count) personal and \(viewModel.systemServings.count) default")
+    }
+
     private var emptyState: some View {
         AppCard {
             VStack(alignment: .leading, spacing: 10) {
@@ -295,17 +323,34 @@ struct FoodServingsView: View {
     private func servingSection(
         title: String,
         subtitle: String,
-        servings: [FoodServing]
+        servings: [FoodServing],
+        isPersonal: Bool
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppColors.textPrimary)
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: isPersonal ? "person.fill" : "lock.fill")
+                    .font(.caption.bold())
+                    .foregroundStyle(isPersonal ? AppColors.accent : AppColors.textSecondary)
+                    .frame(width: 32, height: 32)
+                    .background((isPersonal ? AppColors.accent : AppColors.textTertiary).opacity(0.12), in: .circle)
 
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(AppColors.textSecondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(AppColors.textPrimary)
+
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(AppColors.textSecondary)
+                }
+
+                Spacer(minLength: 8)
+
+                Text("\(servings.count)")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(isPersonal ? AppColors.accent : AppColors.textSecondary)
+                    .frame(minWidth: 30, minHeight: 30)
+                    .background((isPersonal ? AppColors.accent : AppColors.textTertiary).opacity(0.12), in: .circle)
             }
 
             ForEach(servings) { serving in
@@ -476,7 +521,7 @@ private struct FoodServingRow: View {
             Image(systemName: serving.isPersonal ? "person.fill" : "fork.knife")
                 .font(.caption.weight(.bold))
                 .foregroundStyle(serving.isPersonal ? AppColors.accent : AppColors.textSecondary)
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
                 .background(
                     (serving.isPersonal ? AppColors.accent : AppColors.textTertiary).opacity(0.12),
                     in: .circle
@@ -488,12 +533,19 @@ private struct FoodServingRow: View {
                     .foregroundStyle(AppColors.textPrimary)
                     .lineLimit(1)
 
-                Text(amount)
+                Text(serving.isPersonal ? "Personal portion" : "Default portion")
                     .font(.caption)
                     .foregroundStyle(AppColors.textSecondary)
             }
 
             Spacer(minLength: 8)
+
+            Text(amount)
+                .font(.subheadline.bold())
+                .foregroundStyle(serving.isPersonal ? AppColors.accent : AppColors.textPrimary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background((serving.isPersonal ? AppColors.accent : AppColors.surfaceSecondary).opacity(serving.isPersonal ? 0.12 : 1), in: .capsule)
 
             if isDeleting {
                 ProgressView()
@@ -528,24 +580,46 @@ private struct FoodServingRow: View {
                         .accessibilityLabel("Delete \(serving.name)")
                     }
                 }
-            } else {
-                Image(systemName: "lock.fill")
-                    .font(.caption)
-                    .foregroundStyle(AppColors.textTertiary)
-                    .accessibilityLabel("Read-only")
             }
         }
+        .padding(12)
+        .background((serving.isPersonal ? AppColors.accent.opacity(0.035) : AppColors.surface), in: .rect(cornerRadius: AppRadius.large))
+        .overlay {
+            RoundedRectangle(cornerRadius: AppRadius.large)
+                .stroke(AppColors.border.opacity(0.5), lineWidth: 1)
+        }
+    }
+}
+
+private struct PortionStat: View {
+    let title: String
+    let value: Int
+    let icon: String
+    let tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: icon)
+                .font(.caption.bold())
+                .foregroundStyle(tint)
+                .frame(width: 28, height: 28)
+                .background(tint.opacity(0.12), in: .circle)
+
+            Text("\(value)")
+                .font(.title3.bold())
+                .foregroundStyle(AppColors.textPrimary)
+
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(AppColors.textSecondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(AppColors.surface, in: .rect(cornerRadius: AppRadius.large))
         .overlay {
             RoundedRectangle(cornerRadius: AppRadius.large)
                 .stroke(AppColors.border.opacity(0.5), lineWidth: 1)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if serving.isPersonal {
-                onEdit?()
-            }
         }
     }
 }

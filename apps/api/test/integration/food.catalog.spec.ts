@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { ConfigModule } from '@nestjs/config';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 import {
   ProblemDetailsException,
@@ -95,6 +95,40 @@ describe('FoodService.createFood / createCategory', () => {
       source: 'user',
       createdBy: user.id,
     });
+  });
+
+  it('reuses a serving with the same name and weight across products', async () => {
+    const user = await createUser(tx);
+    const first = await service.createFood(user.id, {
+      name: 'ZqGranola',
+      caloriesPer100g: 400,
+      servings: [{ name: 'slice', grams: 30 }],
+    });
+    const second = await service.createFood(user.id, {
+      name: 'ZqBread',
+      caloriesPer100g: 250,
+      servings: [{ name: 'Slice', grams: 30 }],
+    });
+
+    expect(second.servings[0]!.id).toBe(first.servings[0]!.id);
+    expect(second.servings[0]!.foodId).toBe(second.id);
+  });
+
+  it('rejects the same serving name with a different weight', async () => {
+    const user = await createUser(tx);
+    await service.createFood(user.id, {
+      name: 'ZqYogurt',
+      caloriesPer100g: 60,
+      servings: [{ name: 'cup', grams: 200 }],
+    });
+
+    await expect(
+      service.createFood(user.id, {
+        name: 'ZqKefir',
+        caloriesPer100g: 40,
+        servings: [{ name: 'cup', grams: 250 }],
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('creates a personal category and rejects a duplicate name', async () => {

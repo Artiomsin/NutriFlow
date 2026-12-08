@@ -98,4 +98,18 @@ enum FoodEndpoints {
     static func deleteServing(foodID: String, servingID: String) -> String {
         "/foods/\(EndpointPath.component(foodID))/servings/\(EndpointPath.component(servingID))"
     }
+
+    static let personalServings = "/personal-servings"
+
+    static func personalServing(_ id: String) -> String {
+        "\(personalServings)/\(EndpointPath.component(id))"
+    }
+
+    static func personalServingFoods(_ id: String) -> String {
+        "\(personalServing(id))/foods"
+    }
+
+    static func personalServingFood(servingID: String, foodID: String) -> String {
+        "\(personalServingFoods(servingID))/\(EndpointPath.component(foodID))"
+    }
 }

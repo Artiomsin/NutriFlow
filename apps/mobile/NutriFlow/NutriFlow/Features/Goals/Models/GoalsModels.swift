@@ -542,10 +542,16 @@ struct GoalsProgressMetrics: Codable, Sendable {
     let sleepNightsCount: Int?
     let calorieAdherence: Double?
     let proteinAdherence: Double?
+    var fatAdherence: Double? = nil
+    var carbsAdherence: Double? = nil
     let avgCalories: Double?
     let avgProtein: Double?
+    var avgFat: Double? = nil
+    var avgCarbs: Double? = nil
     let calorieTarget: Double?
     let proteinTarget: Double?
+    var fatTarget: Double? = nil
+    var carbsTarget: Double? = nil
 }
 
 /// Why the backend picked the suggested metrics. Kept optional so older
@@ -592,6 +598,15 @@ struct GoalsProgressRecommendation: Codable, Sendable {
     let text: String?
     let nothingToChange: Bool?
     let suggestedAdjustment: GoalProgressAdjustment?
+    let canApply: Bool?
+    let kind: String?
+    let nextAvailableAt: String?
+    var personalizationPending: Bool? = nil
+    var macroWarnings: [String]? = nil
+    var macroWarningText: String? = nil
+    var microBlockReason: String? = nil
+
+    var canApplyAdjustment: Bool { canApply == true }
 }
 
 /// Server-side conclusion about reaching the weight goal using the trend,
@@ -643,11 +658,64 @@ struct GoalsProgress: Codable, Sendable {
     let confidence: String?
     let metrics: GoalsProgressMetrics?
     let recommendation: GoalsProgressRecommendation?
+    var microAdjustment: GoalProgressAdjustment? = nil
     let achievement: GoalsProgressAchievement?
     let progressToTarget: GoalsProgressToTarget?
     let estimatedCompletion: GoalEstimatedCompletion?
     let appliedGoals: GoalMetrics?
     let goal: GoalsProgressGoal?
+
+    private enum CodingKeys: String, CodingKey {
+        case period, status, reason, direction, confidence, metrics, recommendation
+        case microAdjustment, achievement, progressToTarget, estimatedCompletion, appliedGoals, goal
+    }
+
+    init(
+        period: ProgressPeriod?,
+        status: String?,
+        reason: String?,
+        direction: String?,
+        confidence: String?,
+        metrics: GoalsProgressMetrics?,
+        recommendation: GoalsProgressRecommendation?,
+        microAdjustment: GoalProgressAdjustment? = nil,
+        achievement: GoalsProgressAchievement?,
+        progressToTarget: GoalsProgressToTarget?,
+        estimatedCompletion: GoalEstimatedCompletion?,
+        appliedGoals: GoalMetrics?,
+        goal: GoalsProgressGoal?
+    ) {
+        self.period = period
+        self.status = status
+        self.reason = reason
+        self.direction = direction
+        self.confidence = confidence
+        self.metrics = metrics
+        self.recommendation = recommendation
+        self.microAdjustment = microAdjustment
+        self.achievement = achievement
+        self.progressToTarget = progressToTarget
+        self.estimatedCompletion = estimatedCompletion
+        self.appliedGoals = appliedGoals
+        self.goal = goal
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        period = try container.decodeIfPresent(ProgressPeriod.self, forKey: .period)
+        status = try container.decodeIfPresent(String.self, forKey: .status)
+        reason = try container.decodeIfPresent(String.self, forKey: .reason)
+        direction = try container.decodeIfPresent(String.self, forKey: .direction)
+        confidence = try container.decodeIfPresent(String.self, forKey: .confidence)
+        metrics = try container.decodeIfPresent(GoalsProgressMetrics.self, forKey: .metrics)
+        recommendation = try container.decodeIfPresent(GoalsProgressRecommendation.self, forKey: .recommendation)
+        microAdjustment = try container.decodeIfPresent(GoalProgressAdjustment.self, forKey: .microAdjustment)
+        achievement = try container.decodeIfPresent(GoalsProgressAchievement.self, forKey: .achievement)
+        progressToTarget = try container.decodeIfPresent(GoalsProgressToTarget.self, forKey: .progressToTarget)
+        estimatedCompletion = try container.decodeIfPresent(GoalEstimatedCompletion.self, forKey: .estimatedCompletion)
+        appliedGoals = try container.decodeIfPresent(GoalMetrics.self, forKey: .appliedGoals)
+        goal = try container.decodeIfPresent(GoalsProgressGoal.self, forKey: .goal)
+    }
 }
 
 struct ProgressApplyRequest: Encodable, Sendable {
@@ -664,6 +732,15 @@ struct ProgressApplyRequest: Encodable, Sendable {
         try container.encodeIfPresent(days, forKey: .days)
         try container.encodeIfPresent(metrics, forKey: .metrics)
     }
+}
+
+struct ProgressSnoozeRequest: Encodable, Sendable {
+    let days: Int?
+}
+
+struct ProgressSnoozeResponse: Decodable, Sendable {
+    let snoozedUntil: String?
+    let days: Int?
 }
 
 enum PersonalizeResult: Decodable, Sendable {

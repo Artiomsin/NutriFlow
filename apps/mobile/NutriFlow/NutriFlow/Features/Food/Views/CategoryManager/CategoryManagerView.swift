@@ -14,8 +14,6 @@ struct CategoryManagerView: View {
     @State private var categoryToDelete: FoodCategory?
     @State private var categoryToEdit: FoodCategory?
     @State private var categoryToManage: FoodCategory?
-    @State private var isManagingAllPersonalDishes = false
-    @State private var allPersonalDishesVM: CategoryFoodsViewModel?
     @State private var isShowingAllSystemCategories = false
     @State private var categorySearchText = ""
     @State private var searchScope: SearchScope = .all
@@ -91,10 +89,6 @@ struct CategoryManagerView: View {
                             onNameChanged: viewModel.clearCategoryNameError
                         ) { name, icon, color in
                             await viewModel.createCategory(named: name, icon: icon, color: color) != nil
-                        }
-
-                        ManagePersonalDishesCard {
-                            isManagingAllPersonalDishes = true
                         }
 
                         if !personalCategories.isEmpty || !systemCategories.isEmpty {
@@ -180,24 +174,6 @@ struct CategoryManagerView: View {
                             await viewModel.refreshAfterCategoryChange()
                         }
                     )
-                }
-            }
-            .sheet(isPresented: $isManagingAllPersonalDishes) {
-                NavigationStack {
-                    CategoryFoodsView(
-                        availableCategories: viewModel.categories,
-                        viewModel: allPersonalDishesVM ?? viewModel.makeAllPersonalDishesViewModel(),
-                        onCategoriesChanged: {
-                            await viewModel.refreshAfterCategoryChange()
-                            await allPersonalDishesVM?.load()
-                        }
-                    )
-                    .onAppear {
-                        if allPersonalDishesVM == nil {
-                            allPersonalDishesVM = viewModel.makeAllPersonalDishesViewModel()
-                        }
-                        Task { await allPersonalDishesVM?.load() }
-                    }
                 }
             }
             .overlay(alignment: .center) {

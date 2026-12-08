@@ -39,6 +39,12 @@ function setup() {
         suggestedAdjustment: null,
       },
     })),
+    clearMicroSnooze: mock(async () => undefined),
+    logMicroApplied: mock(async () => undefined),
+    snoozeMicroAdjustment: mock(async () => ({
+      snoozedUntil: '2026-12-12T00:00:00.000Z',
+      days: 7,
+    })),
   };
 
   return {
@@ -178,7 +184,42 @@ describe('GoalsController', () => {
     );
   });
 
-  it('applies progress adjustment when metrics match current adjustment', async () => {
+  it('omits plan-level suggestedAdjustment from public progress response', async () => {
+    const { controller, progressService } = setup();
+    progressService.getWeeklyProgress = mock(async () => ({
+      status: 'slightly_off',
+      reason: 'rate',
+      period: { start: '2026-01-01', end: '2026-01-14', days: 14 },
+      recommendation: {
+        action: 'adjust_plan',
+        nothingToChange: false,
+        canApply: true,
+        kind: 'micro',
+        suggestedAdjustment: {
+          metrics: { dailyCaloriesGoal: 1800 },
+          diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 1800 }],
+        },
+      },
+      microAdjustment: {
+        metrics: { dailyCaloriesGoal: 2100 },
+        diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 2100 }],
+      },
+    })) as any;
+
+    const result = await controller.progress(user, { days: 14 } as any);
+
+    expect(progressService.getWeeklyProgress).toHaveBeenCalledWith(
+      'user-1',
+      14,
+    );
+    expect((result as any).recommendation.suggestedAdjustment).toBeUndefined();
+    expect((result as any).recommendation.kind).toBe('micro');
+    expect((result as any).microAdjustment.metrics.dailyCaloriesGoal).toBe(
+      2100,
+    );
+  });
+
+  it('applies quick progress adjustment when metrics match current adjustment', async () => {
     const { controller, goalsService, progressService } = setup();
     progressService.getWeeklyProgress = mock(async () => ({
       status: 'slightly_off',
@@ -187,10 +228,12 @@ describe('GoalsController', () => {
       recommendation: {
         action: 'adjust_plan',
         nothingToChange: false,
-        suggestedAdjustment: {
-          metrics: { dailyCaloriesGoal: 2100 },
-          diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 2100 }],
-        },
+        canApply: true,
+        suggestedAdjustment: null,
+      },
+      microAdjustment: {
+        metrics: { dailyCaloriesGoal: 2100 },
+        diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 2100 }],
       },
     })) as any;
 
@@ -200,7 +243,42 @@ describe('GoalsController', () => {
       { metrics: { dailyCaloriesGoal: 2100 } } as any,
     );
 
-    expect(goalsService.applyGoalMetrics).toHaveBeenCalled();
+    expect(goalsService.applyGoalMetrics).toHaveBeenCalledWith(
+      'user-1',
+      { dailyCaloriesGoal: 2100 },
+      expect.objectContaining({ reason: 'micro_adjust_plan' }),
+    );
+  });
+
+  it('applies a quick adjustment even when the plan itself needs no change', async () => {
+    const { controller, goalsService, progressService } = setup();
+    progressService.getWeeklyProgress = mock(async () => ({
+      status: 'slightly_off',
+      reason: 'rate',
+      period: { start: '2026-01-01', end: '2026-01-14', days: 14 },
+      recommendation: {
+        action: 'none',
+        nothingToChange: true,
+        canApply: true,
+        suggestedAdjustment: null,
+      },
+      microAdjustment: {
+        metrics: { dailyCaloriesGoal: 2100 },
+        diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 2100 }],
+      },
+    })) as any;
+
+    await controller.applyProgressAdjustment(
+      user,
+      { days: 14 } as any,
+      undefined,
+    );
+
+    expect(goalsService.applyGoalMetrics).toHaveBeenCalledWith(
+      'user-1',
+      { dailyCaloriesGoal: 2100 },
+      expect.objectContaining({ reason: 'micro_adjustment' }),
+    );
   });
 
   it('delegates preview to GoalsService', async () => {
@@ -209,16 +287,86 @@ describe('GoalsController', () => {
     expect(goalsService.preview).toHaveBeenCalledWith('user-1');
   });
 
-  it('throws when progress apply has no actionable adjustment', async () => {
+  it('throws when progress apply has no quick adjustment', async () => {
     const { controller, progressService } = setup();
     progressService.getWeeklyProgress = mock(async () => ({
       status: 'on_track',
-      recommendation: { nothingToChange: true, suggestedAdjustment: null },
+      recommendation: {
+        nothingToChange: true,
+        canApply: false,
+        suggestedAdjustment: null,
+      },
+      microAdjustment: null,
     })) as any;
 
     await expect(
       controller.applyProgressAdjustment(user, { days: 14 } as any, undefined),
-    ).rejects.toThrow('No progress adjustment to apply');
+    ).rejects.toThrow('No quick adjustment to apply');
+  });
+
+  it('throws when only a plan-level adjustment is available', async () => {
+    const { controller, progressService } = setup();
+    progressService.getWeeklyProgress = mock(async () => ({
+      status: 'off_track',
+      recommendation: {
+        action: 'slow_down',
+        nothingToChange: false,
+        canApply: false,
+        suggestedAdjustment: {
+          metrics: { dailyCaloriesGoal: 2300 },
+          diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 2300 }],
+        },
+      },
+      microAdjustment: null,
+    })) as any;
+
+    await expect(
+      controller.applyProgressAdjustment(user, { days: 14 } as any, undefined),
+    ).rejects.toThrow('No quick adjustment to apply');
+  });
+
+  it('rejects a quick adjustment while a plan review is pending', async () => {
+    const { controller, goalsService, progressService } = setup();
+    progressService.getWeeklyProgress = mock(async () => ({
+      status: 'slightly_off',
+      personalizationPending: true,
+      recommendation: {
+        action: 'adjust_plan',
+        nothingToChange: false,
+        canApply: false,
+        personalizationPending: true,
+        suggestedAdjustment: null,
+      },
+      microAdjustment: null,
+    })) as any;
+
+    await expect(
+      controller.applyProgressAdjustment(user, { days: 14 } as any, undefined),
+    ).rejects.toThrow('A plan review is pending');
+
+    expect(goalsService.applyGoalMetrics).not.toHaveBeenCalled();
+  });
+
+  it('throws when quick adjustment is cooling down', async () => {
+    const { controller, progressService } = setup();
+    progressService.getWeeklyProgress = mock(async () => ({
+      status: 'slightly_off',
+      recommendation: {
+        action: 'adjust_plan',
+        nothingToChange: false,
+        canApply: false,
+        nextAvailableAt: '2026-02-01T00:00:00.000Z',
+        suggestedAdjustment: null,
+      },
+      microAdjustment: {
+        metrics: { dailyCaloriesGoal: 2100 },
+        diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 2100 }],
+      },
+    })) as any;
+
+    await expect(
+      controller.applyProgressAdjustment(user, { days: 14 } as any, undefined),
+    ).rejects.toThrow('Quick adjustment is not available yet');
   });
 
   it('throws on stale progress apply metrics mismatch', async () => {
@@ -230,10 +378,12 @@ describe('GoalsController', () => {
       recommendation: {
         action: 'adjust_plan',
         nothingToChange: false,
-        suggestedAdjustment: {
-          metrics: { dailyCaloriesGoal: 2100 },
-          diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 2100 }],
-        },
+        canApply: true,
+        suggestedAdjustment: null,
+      },
+      microAdjustment: {
+        metrics: { dailyCaloriesGoal: 2100 },
+        diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 2100 }],
       },
     })) as any;
 
@@ -246,7 +396,7 @@ describe('GoalsController', () => {
     ).rejects.toThrow();
   });
 
-  it('applies progress adjustment without confirmation payload when action exists', async () => {
+  it('applies quick progress adjustment without confirmation payload', async () => {
     const { controller, goalsService, progressService } = setup();
     progressService.getWeeklyProgress = mock(async () => ({
       status: 'off_track',
@@ -255,10 +405,15 @@ describe('GoalsController', () => {
       recommendation: {
         action: 'slow_down',
         nothingToChange: false,
+        canApply: true,
         suggestedAdjustment: {
           metrics: { dailyCaloriesGoal: 2300 },
           diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 2300 }],
         },
+      },
+      microAdjustment: {
+        metrics: { dailyCaloriesGoal: 2300 },
+        diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 2300 }],
       },
     })) as any;
 
@@ -271,7 +426,7 @@ describe('GoalsController', () => {
     expect(goalsService.applyGoalMetrics).toHaveBeenCalledWith(
       'user-1',
       { dailyCaloriesGoal: 2300 },
-      expect.objectContaining({ reason: 'progress_slow_down' }),
+      expect.objectContaining({ reason: 'micro_slow_down' }),
     );
   });
 

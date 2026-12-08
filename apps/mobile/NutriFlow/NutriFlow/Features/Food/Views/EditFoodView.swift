@@ -68,10 +68,8 @@ struct EditFoodView: View {
                 }
             }
             .task {
-            viewModel.trackScreenView()
-            await viewModel.loadCategories()
-            await viewModel.loadServings()
-        }
+                await viewModel.loadInitialData()
+            }
             .onChange(of: viewModel.photosItem) { _, item in viewModel.loadImage(item) }
             .onChange(of: viewModel.grams) { _, newValue in
                 viewModel.recalculateMacros(from: newValue)
@@ -281,7 +279,7 @@ struct EditFoodView: View {
                         Button {
                             isManagingServings = true
                         } label: {
-                            Label("Manage", systemImage: "slider.horizontal.3")
+                            Label("Configure portions", systemImage: "slider.horizontal.3")
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(AppColors.accent)
                                 .padding(.horizontal, 10)

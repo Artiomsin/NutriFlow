@@ -7,7 +7,7 @@
     "· %@" : {
 
     },
-    "“%@” will be removed from this food. Diary entries that used it stay unchanged." : {
+    "“%@” stays in My Portions and can still be used with its other foods. Diary entries stay unchanged." : {
 
     },
     "(%lld)" : {
@@ -106,6 +106,16 @@
     },
     "%lld ml" : {
 
+    },
+    "%lld portions: %lld personal and %lld default" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld portions: %2$lld personal and %3$lld default"
+          }
+        }
+      }
     },
     "%lld recalculations" : {
 
@@ -237,6 +247,9 @@
     "Apply progress adjustment?" : {
 
     },
+    "Apply quick adjustment" : {
+
+    },
     "Apply these values without leaving manual mode" : {
 
     },
@@ -250,6 +263,15 @@
 
     },
     "At least two weeks from today" : {
+
+    },
+    "Attach a food to use this portion while logging it." : {
+
+    },
+    "Attach food" : {
+
+    },
+    "Attached foods" : {
 
     },
     "Automatic" : {
@@ -297,6 +319,9 @@
     "Change Category" : {
 
     },
+    "Change custom date range" : {
+
+    },
     "Change password" : {
 
     },
@@ -342,6 +367,9 @@
     "Comfort range" : {
 
     },
+    "Configure portions" : {
+
+    },
     "Connect Apple Health to see sleep history" : {
 
     },
@@ -369,6 +397,9 @@
     "Couldn’t load %@ from Apple Health." : {
 
     },
+    "Couldn’t load portions" : {
+
+    },
     "Couldn’t load the latest workout from Apple Health." : {
 
     },
@@ -382,6 +413,9 @@
 
     },
     "Create a new password" : {
+
+    },
+    "Create a portion, then attach it to the foods where you use it." : {
 
     },
     "Create account" : {
@@ -417,6 +451,9 @@
     "Date of weight entry" : {
 
     },
+    "Default portion" : {
+
+    },
     "Delete" : {
 
     },
@@ -435,7 +472,10 @@
     "Delete Food" : {
 
     },
-    "Delete portion?" : {
+    "Delete portion" : {
+
+    },
+    "Delete this portion from all attached foods?" : {
 
     },
     "Delete this weight record?" : {
@@ -907,6 +947,9 @@
     "Food" : {
 
     },
+    "Food library" : {
+
+    },
     "Food name" : {
 
     },
@@ -1125,6 +1168,9 @@
     "Keep manual goals" : {
 
     },
+    "Keep your foods, portions, and categories organized." : {
+
+    },
     "Keep your time zone fixed." : {
 
     },
@@ -1207,16 +1253,25 @@
     "Manage" : {
 
     },
-    "Manage Categories" : {
-
-    },
     "Manage Dishes" : {
 
     },
     "Manage fixed fields" : {
 
     },
+    "Manage Food" : {
+
+    },
+    "Manage food library" : {
+
+    },
     "Manage Personal Dishes" : {
+
+    },
+    "Manage portion" : {
+
+    },
+    "Manage Portion" : {
 
     },
     "Manage weight records" : {
@@ -1249,6 +1304,9 @@
     "My Categories" : {
 
     },
+    "My Portions" : {
+
+    },
     "Need at least 2 other nights to compare" : {
 
     },
@@ -1276,6 +1334,9 @@
     "No foods" : {
 
     },
+    "No foods attached" : {
+
+    },
     "No goal changes yet" : {
 
     },
@@ -1295,6 +1356,9 @@
 
     },
     "No meals logged today" : {
+
+    },
+    "No personal portions" : {
 
     },
     "No portions yet" : {
@@ -1343,6 +1407,9 @@
 
     },
     "None" : {
+
+    },
+    "Not now" : {
 
     },
     "Notifications are disabled" : {
@@ -1400,6 +1467,9 @@
     "Personal" : {
 
     },
+    "Personal portion" : {
+
+    },
     "Photo Library" : {
 
     },
@@ -1407,6 +1477,9 @@
 
     },
     "Plan timeline" : {
+
+    },
+    "Please try again." : {
 
     },
     "Point the camera at a barcode" : {
@@ -1434,9 +1507,6 @@
 
     },
     "Protein" : {
-
-    },
-    "Read-only" : {
 
     },
     "Recalculate automatically" : {
@@ -1475,10 +1545,22 @@
     "Reminders" : {
 
     },
+    "Remove" : {
+
+    },
+    "Remove portion from this food?" : {
+
+    },
+    "Restore nutrition from this food" : {
+
+    },
+    "Retry" : {
+
+    },
     "Retry loading weight" : {
 
     },
-    "Review and apply adjustment" : {
+    "Reusable portions" : {
 
     },
     "Review the exact changes before applying them" : {
@@ -1671,13 +1753,19 @@
     "Theme" : {
 
     },
+    "This entry only" : {
+
+    },
+    "This portion is not attached to a food yet." : {
+
+    },
+    "This portion will be available when you log any food below." : {
+
+    },
     "This text stays readable on any dynamic background thanks to the blur." : {
 
     },
     "This updates only the targets in the recommendation. You can review or change them later in Goals." : {
-
-    },
-    "This entry only" : {
 
     },
     "Time" : {
@@ -1734,10 +1822,10 @@
     "Units" : {
 
     },
-    "Update my goals to match my stats" : {
+    "Update my food" : {
 
     },
-    "Update my food" : {
+    "Update my goals to match my stats" : {
 
     },
     "Update the plan for your current goal, or choose a new direction to start a new cycle." : {
@@ -1758,7 +1846,7 @@
     "Use automatic goals" : {
 
     },
-    "Restore nutrition from this food" : {
+    "Use one portion across any of your foods." : {
 
     },
     "Use subtle glass on supported interface elements." : {
@@ -1771,6 +1859,9 @@
 
     },
     "Verify your password" : {
+
+    },
+    "View personal portions and the foods they are attached to." : {
 
     },
     "View Result" : {
@@ -1818,19 +1909,22 @@
     "Welcome back" : {
 
     },
+    "Where should these nutrition changes apply?" : {
+
+    },
     "Will be added to Water Tracking" : {
 
     },
     "Will be saved without a category" : {
 
     },
-    "Where should these nutrition changes apply?" : {
-
-    },
     "Workout history" : {
 
     },
     "Workouts" : {
+
+    },
+    "You can attach it to foods after saving." : {
 
     },
     "Your changes weren’t saved. Please try again." : {

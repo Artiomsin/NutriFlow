@@ -135,6 +135,15 @@ final class GoalsService: GoalsServiceProtocol, Sendable {
         return try await client.send(request)
     }
 
+    func snoozeProgressAdjustment(days: Int) async throws -> ProgressSnoozeResponse {
+        let request = APIRequest(
+            path: GoalsEndpoints.snoozeProgressAdjustment,
+            method: .POST,
+            body: ProgressSnoozeRequest(days: days)
+        )
+        return try await client.send(request)
+    }
+
     func startNewCycle(_ requestBody: NewGoalCycleRequest) async throws -> UserGoals {
         let request = APIRequest(
             path: GoalsEndpoints.newCycle,

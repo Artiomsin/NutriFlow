@@ -5,10 +5,23 @@ import SwiftUI
 struct GoalsProgressCard: View {
     @Bindable var viewModel: GoalsProgressViewModel
     let onApplyAdjustment: (Int, GoalMetrics?) async -> Bool
+    let onSnoozeAdjustment: ((Int) async -> Bool)?
 
     @State private var showAdjustmentConfirmation = false
     @State private var isApplyingAdjustment = false
+    @State private var isSnoozingAdjustment = false
+    @State private var actionError: String?
     @State private var preferencesStore = PreferencesStore.shared
+
+    init(
+        viewModel: GoalsProgressViewModel,
+        onApplyAdjustment: @escaping (Int, GoalMetrics?) async -> Bool,
+        onSnoozeAdjustment: ((Int) async -> Bool)? = nil
+    ) {
+        self.viewModel = viewModel
+        self.onApplyAdjustment = onApplyAdjustment
+        self.onSnoozeAdjustment = onSnoozeAdjustment
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -182,14 +195,22 @@ struct GoalsProgressCard: View {
 
     @ViewBuilder
     private func adherence(_ metrics: GoalsProgressMetrics?) -> some View {
-        if let metrics,
-           metrics.calorieAdherence != nil || metrics.proteinAdherence != nil {
-            HStack(spacing: 12) {
-                if let calories = metrics.calorieAdherence {
-                    adherenceMetric(title: "Calories", value: calories)
-                }
-                if let protein = metrics.proteinAdherence {
-                    adherenceMetric(title: "Protein", value: protein)
+        if let metrics {
+            let items: [(String, Double?)] = [
+                ("Calories", metrics.calorieAdherence),
+                ("Protein", metrics.proteinAdherence),
+                ("Fat", metrics.fatAdherence),
+                ("Carbs", metrics.carbsAdherence),
+            ]
+            let visible = items.compactMap { title, value -> (String, Double)? in
+                guard let value else { return nil }
+                return (title, value)
+            }
+            if !visible.isEmpty {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(visible, id: \.0) { title, value in
+                        adherenceMetric(title: title, value: value)
+                    }
                 }
             }
         }
@@ -252,16 +273,41 @@ struct GoalsProgressCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if let adjustment = recommendation.suggestedAdjustment {
-                    adjustmentDetails(
-                        adjustment,
-                        currentTargetDate: progress.goal?.targetDate
-                    )
+                if let macroWarning = recommendation.macroWarningText, !macroWarning.isEmpty {
+                    Label(macroWarning, systemImage: "chart.bar.doc.horizontal")
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if recommendation.action == "adjust_plan",
-                   recommendation.suggestedAdjustment != nil {
+                let microAdjustment = viewModel.progress?.microAdjustment
+                if let microAdjustment {
+                    if recommendation.canApplyAdjustment {
+                        adjustmentDetails(
+                            microAdjustment,
+                            currentTargetDate: progress.goal?.targetDate
+                        )
+                    } else {
+                        blockedAdjustmentNotice(recommendation)
+                    }
+                } else if recommendation.personalizationPending != true,
+                          let blocked = blockedReasonText(recommendation) {
+                    Label(blocked, systemImage: "clock.badge.exclamationmark")
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let actionError {
+                    Text(actionError)
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.error)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if recommendation.canApplyAdjustment, microAdjustment != nil {
                     Button {
+                        actionError = nil
                         showAdjustmentConfirmation = true
                     } label: {
                         if isApplyingAdjustment {
@@ -269,17 +315,100 @@ struct GoalsProgressCard: View {
                                 .tint(AppColors.accentOnPrimary)
                                 .frame(maxWidth: .infinity)
                         } else {
-                            Label("Review and apply adjustment", systemImage: "slider.horizontal.3")
+                            Label("Apply quick adjustment", systemImage: "slider.horizontal.3")
                                 .frame(maxWidth: .infinity)
                         }
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(AppColors.accent)
-                    .disabled(isApplyingAdjustment)
+                    .disabled(isApplyingAdjustment || isSnoozingAdjustment)
+
+                    if let onSnoozeAdjustment {
+                        Button {
+                            Task {
+                                guard !isSnoozingAdjustment else { return }
+                                isSnoozingAdjustment = true
+                                actionError = nil
+                                defer { isSnoozingAdjustment = false }
+                                let ok = await onSnoozeAdjustment(viewModel.selectedDays)
+                                if ok {
+                                    await viewModel.load(forceRefresh: true)
+                                } else {
+                                    actionError = "Couldn't snooze adjustment. Please try again."
+                                }
+                            }
+                        } label: {
+                            if isSnoozingAdjustment {
+                                ProgressView()
+                                    .frame(maxWidth: .infinity)
+                            } else {
+                                Text("Not now")
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(isApplyingAdjustment || isSnoozingAdjustment)
+                    }
                 }
             }
             .padding(.top, 2)
         }
+    }
+
+    @ViewBuilder
+    private func blockedAdjustmentNotice(_ recommendation: GoalsProgressRecommendation) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let reason = blockedReasonText(recommendation) {
+                Label(reason, systemImage: "clock.badge.exclamationmark")
+                    .font(.footnote)
+                    .foregroundStyle(AppColors.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let next = nextAvailableDateText(recommendation.nextAvailableAt) {
+                detailRow(title: "Next check", value: next)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppColors.surfaceSecondary)
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.small, style: .continuous))
+    }
+
+    private func blockedReasonText(_ recommendation: GoalsProgressRecommendation) -> String? {
+        switch recommendation.microBlockReason {
+        case "pending_personalization":
+            return "A plan review is waiting in Goals. Review or dismiss it first, then a quick adjustment can be applied."
+        case "snoozed":
+            return "You snoozed this suggestion. Keep following the current plan for now."
+        case "cooldown":
+            return "A recent quick adjustment is still settling. Give it a few days before the next change."
+        case "frequency_cap":
+            return "You've had several quick adjustments recently. Keep the current plan stable for a bit."
+        case "protein_low_guard":
+            return nil
+        case "insufficient_data":
+            return "Not enough recent data yet. Log meals and weigh-ins so we can check your trend."
+        case "no_adjustment", "none":
+            return nil
+        default:
+            if recommendation.personalizationPending == true {
+                return "A plan review is waiting in Goals. Review or dismiss it first."
+            }
+            if recommendation.nextAvailableAt != nil && viewModel.progress?.microAdjustment != nil {
+                return "A quick adjustment isn't available yet. Keep the current plan for now."
+            }
+            return nil
+        }
+    }
+
+    private func nextAvailableDateText(_ iso: String?) -> String? {
+        guard let iso else { return nil }
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        guard let date = withFraction.date(from: iso) ?? plain.date(from: iso) else { return nil }
+        return date.formatted(date: .abbreviated, time: .omitted)
     }
 
     private func adjustmentDetails(
@@ -349,11 +478,18 @@ struct GoalsProgressCard: View {
     }
 
     private func applyAdjustment() {
-        guard let metrics = viewModel.progress?.recommendation?.suggestedAdjustment?.metrics else { return }
+        guard let metrics = viewModel.progress?.microAdjustment?.metrics else { return }
         isApplyingAdjustment = true
+        actionError = nil
         Task {
             defer { isApplyingAdjustment = false }
-            guard await onApplyAdjustment(viewModel.selectedDays, metrics) else { return }
+            let ok = await onApplyAdjustment(viewModel.selectedDays, metrics)
+            if ok {
+                await viewModel.load(forceRefresh: true)
+            } else {
+                actionError = "Couldn't apply adjustment. Refreshing recommendation..."
+                await viewModel.load(forceRefresh: true)
+            }
         }
     }
 
@@ -432,101 +568,3 @@ struct GoalsProgressCard: View {
     }
 }
 
-#Preview("Goal progress") {
-    let coordinator = AppCoordinator(container: AppDependencyContainer())
-    let viewModel = GoalsProgressViewModel(coordinator: coordinator, service: MockGoalsService())
-    viewModel.progress = GoalsProgress(
-        period: ProgressPeriod(start: "2026-11-14", end: "2026-11-28", days: 14, timeZone: "Europe/Minsk"),
-        status: "slightly_off",
-        reason: "rate",
-        direction: "lose",
-        confidence: "medium",
-        metrics: GoalsProgressMetrics(
-            actualRateKgPerWeek: -0.3,
-            targetRateKgPerWeek: -0.5,
-            targetRateSource: "explicit",
-            rateDeltaKgPerWeek: 0.2,
-            weighInsCount: 4,
-            loggedDaysCount: 10,
-            activityDaysCount: 8,
-            workoutDaysCount: 3,
-            sleepNightsCount: 9,
-            calorieAdherence: 0.82,
-            proteinAdherence: 0.76,
-            avgCalories: 1750,
-            avgProtein: 112,
-            calorieTarget: 1700,
-            proteinTarget: 120
-        ),
-        recommendation: GoalsProgressRecommendation(
-            action: "adjust_plan",
-            text: "Последний темп ниже запланированного. Проверьте предложенную корректировку перед применением.",
-            nothingToChange: false,
-            suggestedAdjustment: GoalProgressAdjustment(
-                metrics: GoalMetrics(
-                    dailyCaloriesGoal: 1650,
-                    dailyProteinGoal: nil,
-                    dailyFatGoal: nil,
-                    dailyCarbsGoal: nil,
-                    dailyWaterGoal: nil,
-                    dailyStepsGoal: nil,
-                    dailyActiveCaloriesGoal: nil,
-                    weeklyWorkoutsGoal: nil,
-                    weeklyWorkoutMinutesGoal: nil,
-                    nightlySleepMinMinutes: nil,
-                    nightlySleepMaxMinutes: nil
-                ),
-                diff: [
-                    GoalMetricChange(metric: "dailyCaloriesGoal", from: 1700, to: 1650)
-                ],
-                note: "Изменение ограничено безопасными пределами."
-            )
-        ),
-        achievement: GoalsProgressAchievement(
-            achieved: false,
-            status: "not_achieved",
-            message: "Цель по тренду ещё не достигнута.",
-            trendWeightKg: 68.4,
-            targetWeightKg: 60,
-            targetWeightMinKg: nil,
-            targetWeightMaxKg: nil,
-            remainingKg: -8.4,
-            inRange: nil,
-            stableInRange: nil
-        ),
-        progressToTarget: GoalsProgressToTarget(
-            mode: nil,
-            targetWeightKg: 60,
-            targetWeightMinKg: nil,
-            targetWeightMaxKg: nil,
-            currentTrendWeightKg: 68.4,
-            remainingKg: -8.4,
-            deltaKg: nil,
-            distanceToRangeKg: nil,
-            inRange: nil,
-            belowRange: nil,
-            aboveRange: nil,
-            toleranceKg: nil
-        ),
-        estimatedCompletion: GoalEstimatedCompletion(
-            plannedDate: "2027-03-01",
-            byTrendDate: "2027-03-23",
-            remainingKg: -8,
-            targetRateKgPerWeek: -0.5,
-            actualRateKgPerWeek: -0.3,
-            isApproximate: true
-        ),
-        appliedGoals: nil,
-        goal: GoalsProgressGoal(
-            type: .lose,
-            targetWeightKg: 60,
-            weeklyRateKg: 0.5,
-            targetDate: "2027-03-01",
-            goalStartedAt: "2026-11-01",
-            mode: .auto
-        )
-    )
-    return GoalsProgressCard(viewModel: viewModel) { _, _ in true }
-        .padding()
-        .background(AppColors.background)
-}

@@ -148,6 +148,34 @@
       "when": 1796381818007,
       "tag": "0021_food_entry_nutrition_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796640000000,
+      "tag": "0022_personal_serving_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0023_personal_serving_unique_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797360000000,
+      "tag": "0024_micro_snooze_until",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797446400000,
+      "tag": "0025_goal_progress_events",
+      "breakpoints": true
     }
   ]
 }

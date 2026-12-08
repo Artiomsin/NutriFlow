@@ -17,6 +17,7 @@ import {
   goalsHistoryQuerySchema,
   progressQuerySchema,
   progressApplySchema,
+  progressSnoozeSchema,
   clearManualOverrideSchema,
   applySuggestionSchema,
   newCycleSchema,
@@ -28,6 +29,7 @@ import type {
   GoalsHistoryQueryDto,
   ProgressQueryDto,
   ProgressApplyDto,
+  ProgressSnoozeDto,
   ClearManualOverrideDto,
   ApplySuggestionDto,
   NewCycleDto,
@@ -154,12 +156,29 @@ export class GoalsController {
   }
 
   @Get('progress')
-  progress(
+  async progress(
     @User() user: AuthPayload,
     @Query(new ZodValidationPipe(progressQuerySchema))
     query: ProgressQueryDto,
   ) {
-    return this.progressService.getWeeklyProgress(user.userId, query.days);
+    const result = await this.progressService.getWeeklyProgress(
+      user.userId,
+      query.days,
+    );
+    if (!result?.recommendation) return result;
+    const recommendation = { ...(result.recommendation as any) };
+    delete recommendation.suggestedAdjustment;
+    return { ...result, recommendation };
+  }
+
+  @Post('progress/snooze')
+  async snoozeProgressAdjustment(
+    @User() user: AuthPayload,
+    @Body(new ZodValidationPipe(progressSnoozeSchema))
+    body?: ProgressSnoozeDto,
+  ) {
+    const days = body?.days ?? 7;
+    return this.progressService.snoozeMicroAdjustment(user.userId, days);
   }
 
   @Post('progress/apply')
@@ -175,12 +194,24 @@ export class GoalsController {
       user.userId,
       days,
     );
-    const adjustment = progress.recommendation.suggestedAdjustment;
-    if (!adjustment || progress.recommendation.nothingToChange) {
-      throw new BadRequestException('No progress adjustment to apply');
+    const recommendation = progress.recommendation;
+    const adjustment = progress.microAdjustment;
+    if (progress.personalizationPending) {
+      throw new BadRequestException({
+        message:
+          'A plan review is pending. Review it in Goals before applying a quick adjustment.',
+        personalizationPending: true,
+      });
     }
-    if (adjustment.diff.length === 0) {
-      throw new BadRequestException('No goal changes to apply');
+    if (!adjustment || adjustment.diff.length === 0) {
+      throw new BadRequestException('No quick adjustment to apply');
+    }
+    if (recommendation.canApply !== true) {
+      throw new BadRequestException({
+        message:
+          'Quick adjustment is not available yet. Keep following the current plan.',
+        nextAvailableAt: recommendation.nextAvailableAt ?? null,
+      });
     }
 
     // If client passed explicit metrics (confirmable apply), verify they match
@@ -200,17 +231,44 @@ export class GoalsController {
       }
     }
 
-    return this.goalsService.applyGoalMetrics(user.userId, adjustment.metrics, {
-      reason: `progress_${progress.recommendation.action}`,
-      appliedBasis: {
-        fromProgress: true,
-        period: progress.period,
-        status: progress.status,
-        reason: progress.reason,
-        action: progress.recommendation.action,
-        confirmedMetrics: body?.metrics ? true : false,
+    // A quick adjustment only changes nutrition targets. Pace and target date
+    // are plan-level and are handled by the personalization flow, so its
+    // audit trail and cooldown stay the single source of truth.
+    const updated = await this.goalsService.applyGoalMetrics(
+      user.userId,
+      adjustment.metrics,
+      {
+        reason: `micro_${
+          recommendation.action && recommendation.action !== 'none'
+            ? recommendation.action
+            : 'adjustment'
+        }`,
+        appliedBasis: {
+          fromProgress: true,
+          microAdjustment: true,
+          period: progress.period,
+          status: progress.status,
+          reason: progress.reason,
+          action: recommendation.action,
+          confirmedMetrics: body?.metrics ? true : false,
+        },
       },
+    );
+    await this.progressService.clearMicroSnooze(user.userId);
+    await this.progressService.logMicroApplied(user.userId, {
+      periodDays: progress.period?.days ?? null,
+      status: progress.status ?? null,
+      currentCaloriesGoal:
+        (progress.appliedGoals as any)?.dailyCaloriesGoal ?? null,
+      proposedCaloriesGoal: adjustment.metrics.dailyCaloriesGoal ?? null,
+      deltaKcal:
+        adjustment.metrics.dailyCaloriesGoal != null &&
+        (progress.appliedGoals as any)?.dailyCaloriesGoal != null
+          ? Number(adjustment.metrics.dailyCaloriesGoal) -
+            Number((progress.appliedGoals as any).dailyCaloriesGoal)
+          : null,
     });
+    return updated;
   }
 
   @Get('history')

@@ -7,6 +7,7 @@ import {
   newCycleSchema,
   previewDraftSchema,
   progressApplySchema,
+  progressSnoozeSchema,
   progressQuerySchema,
   updateGoalsSchema,
 } from './goals.schema';
@@ -80,6 +81,16 @@ describe('goals.schema', () => {
         metrics: { dailyCaloriesGoal: 0 },
       }).success,
     ).toBe(false);
+  });
+
+  it('validates progressSnooze payload', () => {
+    expect(progressSnoozeSchema.safeParse(undefined).success).toBe(true);
+    expect(progressSnoozeSchema.safeParse({}).success).toBe(true);
+    expect(progressSnoozeSchema.parse({})?.days).toBe(7);
+    expect(progressSnoozeSchema.safeParse({ days: 1 }).success).toBe(true);
+    expect(progressSnoozeSchema.safeParse({ days: 30 }).success).toBe(true);
+    expect(progressSnoozeSchema.safeParse({ days: 0 }).success).toBe(false);
+    expect(progressSnoozeSchema.safeParse({ days: 31 }).success).toBe(false);
   });
 
   it('validates clearManualOverride metric enum', () => {

@@ -146,6 +146,14 @@ export const progressApplySchema = z
 
 export type ProgressApplyDto = z.infer<typeof progressApplySchema>;
 
+export const progressSnoozeSchema = z
+  .object({
+    days: z.coerce.number().int().min(1).max(30).default(7),
+  })
+  .optional();
+
+export type ProgressSnoozeDto = z.infer<typeof progressSnoozeSchema>;
+
 export const clearManualOverrideSchema = z.object({
   metric: z.enum([
     'dailyCaloriesGoal',
