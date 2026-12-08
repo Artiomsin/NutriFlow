@@ -1,5 +1,17 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, desc, eq, gt, gte, isNull, like, lt, lte, or } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  gte,
+  isNull,
+  like,
+  lt,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { Db } from '../db/db';
 import { DB } from '../db/db.module';
 import { userProfiles } from '../db/schema/userProfiles';
@@ -1024,6 +1036,21 @@ export class GoalsProgressService {
       .update(userProfiles)
       .set({ microSnoozeUntil: null, updatedAt: new Date() })
       .where(eq(userProfiles.userId, userId));
+  }
+
+  async getProgressEventSummary(days = 30) {
+    const safeDays = clamp(Math.round(days), 1, 90);
+    const rows = await this.db.execute(sql`
+      SELECT
+        event_name,
+        COALESCE(micro_block_reason, 'none') AS micro_block_reason,
+        COUNT(*)::int AS count
+      FROM app.goal_progress_events
+      WHERE created_at >= now() - (${safeDays} * interval '1 day')
+      GROUP BY event_name, COALESCE(micro_block_reason, 'none')
+      ORDER BY count DESC, event_name ASC
+    `);
+    return { days: safeDays, items: rows.rows ?? [] };
   }
 
   async logMicroApplied(
