@@ -575,6 +575,10 @@ final class MockGoalsService: GoalsServiceProtocol {
         try await getGoals()
     }
 
+    func snoozeProgressAdjustment(days: Int) async throws -> ProgressSnoozeResponse {
+        ProgressSnoozeResponse(snoozedUntil: nil, days: days)
+    }
+
     func startNewCycle(_ request: NewGoalCycleRequest) async throws -> UserGoals {
         try await getGoals()
     }
