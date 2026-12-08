@@ -280,7 +280,8 @@ struct GoalsProgressCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if let adjustment = recommendation.suggestedAdjustment {
+                let adjustment = viewModel.progress?.microAdjustment ?? recommendation.suggestedAdjustment
+                if let adjustment {
                     if recommendation.canApplyAdjustment {
                         adjustmentDetails(
                             adjustment,
@@ -304,7 +305,7 @@ struct GoalsProgressCard: View {
                 }
 
                 if recommendation.canApplyAdjustment,
-                   recommendation.suggestedAdjustment != nil {
+                   (viewModel.progress?.microAdjustment ?? recommendation.suggestedAdjustment) != nil {
                     Button {
                         actionError = nil
                         showAdjustmentConfirmation = true
@@ -393,7 +394,7 @@ struct GoalsProgressCard: View {
             if recommendation.personalizationPending == true {
                 return "A plan review is waiting in Goals. Review or dismiss it first."
             }
-            if recommendation.nextAvailableAt != nil && recommendation.suggestedAdjustment != nil {
+            if recommendation.nextAvailableAt != nil && (viewModel.progress?.microAdjustment ?? recommendation.suggestedAdjustment) != nil {
                 return "A quick adjustment isn't available yet. Keep the current plan for now."
             }
             return nil
@@ -477,7 +478,7 @@ struct GoalsProgressCard: View {
     }
 
     private func applyAdjustment() {
-        guard let metrics = viewModel.progress?.recommendation?.suggestedAdjustment?.metrics else { return }
+        guard let metrics = (viewModel.progress?.microAdjustment ?? viewModel.progress?.recommendation?.suggestedAdjustment)?.metrics else { return }
         isApplyingAdjustment = true
         actionError = nil
         Task {

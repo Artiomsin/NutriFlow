@@ -658,11 +658,64 @@ struct GoalsProgress: Codable, Sendable {
     let confidence: String?
     let metrics: GoalsProgressMetrics?
     let recommendation: GoalsProgressRecommendation?
+    var microAdjustment: GoalProgressAdjustment? = nil
     let achievement: GoalsProgressAchievement?
     let progressToTarget: GoalsProgressToTarget?
     let estimatedCompletion: GoalEstimatedCompletion?
     let appliedGoals: GoalMetrics?
     let goal: GoalsProgressGoal?
+
+    private enum CodingKeys: String, CodingKey {
+        case period, status, reason, direction, confidence, metrics, recommendation
+        case microAdjustment, achievement, progressToTarget, estimatedCompletion, appliedGoals, goal
+    }
+
+    init(
+        period: ProgressPeriod?,
+        status: String?,
+        reason: String?,
+        direction: String?,
+        confidence: String?,
+        metrics: GoalsProgressMetrics?,
+        recommendation: GoalsProgressRecommendation?,
+        microAdjustment: GoalProgressAdjustment? = nil,
+        achievement: GoalsProgressAchievement?,
+        progressToTarget: GoalsProgressToTarget?,
+        estimatedCompletion: GoalEstimatedCompletion?,
+        appliedGoals: GoalMetrics?,
+        goal: GoalsProgressGoal?
+    ) {
+        self.period = period
+        self.status = status
+        self.reason = reason
+        self.direction = direction
+        self.confidence = confidence
+        self.metrics = metrics
+        self.recommendation = recommendation
+        self.microAdjustment = microAdjustment
+        self.achievement = achievement
+        self.progressToTarget = progressToTarget
+        self.estimatedCompletion = estimatedCompletion
+        self.appliedGoals = appliedGoals
+        self.goal = goal
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        period = try container.decodeIfPresent(ProgressPeriod.self, forKey: .period)
+        status = try container.decodeIfPresent(String.self, forKey: .status)
+        reason = try container.decodeIfPresent(String.self, forKey: .reason)
+        direction = try container.decodeIfPresent(String.self, forKey: .direction)
+        confidence = try container.decodeIfPresent(String.self, forKey: .confidence)
+        metrics = try container.decodeIfPresent(GoalsProgressMetrics.self, forKey: .metrics)
+        recommendation = try container.decodeIfPresent(GoalsProgressRecommendation.self, forKey: .recommendation)
+        microAdjustment = try container.decodeIfPresent(GoalProgressAdjustment.self, forKey: .microAdjustment)
+        achievement = try container.decodeIfPresent(GoalsProgressAchievement.self, forKey: .achievement)
+        progressToTarget = try container.decodeIfPresent(GoalsProgressToTarget.self, forKey: .progressToTarget)
+        estimatedCompletion = try container.decodeIfPresent(GoalEstimatedCompletion.self, forKey: .estimatedCompletion)
+        appliedGoals = try container.decodeIfPresent(GoalMetrics.self, forKey: .appliedGoals)
+        goal = try container.decodeIfPresent(GoalsProgressGoal.self, forKey: .goal)
+    }
 }
 
 struct ProgressApplyRequest: Encodable, Sendable {
