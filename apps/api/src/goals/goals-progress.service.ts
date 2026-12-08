@@ -685,6 +685,27 @@ export class GoalsProgressService {
           '). Focus on macro balance; calorie adjustment remains the primary signal.'
         : null;
 
+    const proteinLowGuard =
+      microAdjustment != null &&
+      (microAdjustment.metrics.dailyCaloriesGoal ?? 0) <
+        (applied.dailyCaloriesGoal ?? 0) &&
+      loggedDaysCount >= 7 &&
+      (applied.dailyProteinGoal ?? 0) > 0 &&
+      proteinAdherence != null &&
+      proteinAdherence < 0.75;
+    const proteinLowGuardDeltaKcal =
+      proteinLowGuard && microAdjustment
+        ? roundNutrition(
+            (microAdjustment.metrics.dailyCaloriesGoal ?? 0) -
+              (applied.dailyCaloriesGoal ?? 0),
+          )
+        : null;
+
+    if (proteinLowGuard) {
+      microAdjustment = null;
+      canApplyMicro = false;
+    }
+
     if (microAdjustment && macroWarningText) {
       microAdjustment = {
         ...microAdjustment,
@@ -702,24 +723,27 @@ export class GoalsProgressService {
           ? 'cooldown'
           : microFrequencyExceeded
             ? 'frequency_cap'
-            : microAdjustment
-              ? 'none'
-              : status === 'insufficient_data'
-                ? 'insufficient_data'
-                : 'no_adjustment';
+            : proteinLowGuard
+              ? 'protein_low_guard'
+              : microAdjustment
+                ? 'none'
+                : status === 'insufficient_data'
+                  ? 'insufficient_data'
+                  : 'no_adjustment';
 
-    const progressEventName = !microAdjustment
-      ? 'micro_evaluated'
-      : canApplyMicro
-        ? 'micro_suggested'
-        : 'micro_blocked';
+    const progressEventName =
+      !microAdjustment && !proteinLowGuard
+        ? 'micro_evaluated'
+        : canApplyMicro
+          ? 'micro_suggested'
+          : 'micro_blocked';
 
     await this.logProgressEvent(userId, progressEventName, {
       periodDays,
       status,
       reason,
       direction,
-      microPresent: microAdjustment != null,
+      microPresent: microAdjustment != null || proteinLowGuard,
       microCanApply: canApplyMicro,
       microBlockReason,
       pendingPersonalization: personalizationPending,
@@ -733,7 +757,7 @@ export class GoalsProgressService {
               microAdjustment.metrics.dailyCaloriesGoal -
                 applied.dailyCaloriesGoal,
             )
-          : null,
+          : proteinLowGuardDeltaKcal,
       payload: {
         calorieAdherence,
         proteinAdherence,
@@ -743,6 +767,7 @@ export class GoalsProgressService {
         targetRateKgPerWeek,
         rateDeltaKgPerWeek: rateDelta,
         macroWarnings,
+        proteinLowGuard,
       },
     });
 
@@ -754,6 +779,11 @@ export class GoalsProgressService {
       recommendationText = canApplyMicro
         ? 'There is a small deviation from the plan. You can adjust calories and macros without changing pace or target date.'
         : 'The small deviation remains. You can apply the next quick adjustment later.';
+    }
+
+    if (proteinLowGuard) {
+      recommendationText =
+        'Protein has been consistently low. Keep calories steady for now and prioritize protein before tightening.';
     }
 
     if (personalizationPending) {

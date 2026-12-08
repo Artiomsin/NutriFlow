@@ -296,7 +296,7 @@ describe('GoalsProgressService.getWeeklyProgress', () => {
     );
   });
 
-  it('keeps micro decision calorie-driven but adds macro warnings as a soft signal', async () => {
+  it('blocks tightening micro when protein is low, but keeps fat/carbs as soft warnings', async () => {
     setSystemTime(new Date('2026-12-05T12:00:00Z'));
     const lowMacroSummaries = summaryRows().map((r) => ({
       ...r,
@@ -312,12 +312,12 @@ describe('GoalsProgressService.getWeeklyProgress', () => {
 
     const result = await service.getWeeklyProgress('u1', 14);
 
-    // Micro is still available (not blocked by macro noise)
-    expect(result.microAdjustment).not.toBeNull();
-    expect(result.recommendation.canApply).toBe(true);
-    expect(result.recommendation.kind).toBe('micro');
+    // Protein low guard prevents tightening (calorie cut) micro.
+    expect(result.microAdjustment).toBeNull();
+    expect(result.recommendation.canApply).toBe(false);
+    expect(result.recommendation.microBlockReason).toBe('protein_low_guard');
 
-    // But warnings are surfaced as a soft signal
+    // Macro warnings are still surfaced as soft signal.
     expect(result.recommendation.macroWarnings).toEqual([
       'protein_low',
       'fat_low',
@@ -326,7 +326,25 @@ describe('GoalsProgressService.getWeeklyProgress', () => {
     expect(result.recommendation.macroWarningText).toContain(
       'Macro consistency is low',
     );
-    expect(result.microAdjustment?.note).toContain('Macro consistency is low');
+  });
+  it('blocks tightening micro when protein is consistently low (protein guard)', async () => {
+    setSystemTime(new Date('2026-12-05T12:00:00Z'));
+    const db = makeDb({
+      selects: baseSelects({
+        summaries: summaryRows().map((r) => ({ ...r, protein: 80 })), // ~53% of 150g
+      }),
+    });
+    const service = new GoalsProgressService(db);
+
+    const result = await service.getWeeklyProgress('u1', 14);
+
+    expect(result.microAdjustment).toBeNull();
+    expect(result.recommendation.canApply).toBe(false);
+    expect(result.recommendation.microBlockReason).toBe('protein_low_guard');
+    expect(result.recommendation.text).toContain(
+      'Protein has been consistently low',
+    );
+    expect(result.recommendation.macroWarningText).toContain('protein');
   });
 });
 

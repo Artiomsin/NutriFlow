@@ -371,6 +371,8 @@ struct GoalsProgressCard: View {
             return "A recent quick adjustment is still settling. Give it a few days before the next change."
         case "frequency_cap":
             return "You've had several quick adjustments recently. Keep the current plan stable for a bit."
+        case "protein_low_guard":
+            return nil
         case "insufficient_data":
             return "Not enough recent data yet. Log meals and weigh-ins so we can check your trend."
         case "no_adjustment", "none":
