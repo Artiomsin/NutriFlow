@@ -682,9 +682,28 @@ final class GoalsViewModel {
                 metrics: metrics
             )
             await applyUpdatedGoals(updated)
+            await cacheService?.removeByPrefix("goals_progress_")
             return true
         } catch {
             handleGoalMutationError(error)
+            return false
+        }
+    }
+
+    @discardableResult
+    func snoozeProgressAdjustment(days: Int = 7) async -> Bool {
+        guard !isUpdatingGoals else { return false }
+        isUpdatingGoals = true
+        defer { isUpdatingGoals = false }
+        saveError = nil
+        do {
+            _ = try await service.snoozeProgressAdjustment(days: days)
+            await cacheService?.removeByPrefix("goals_progress_")
+            return true
+        } catch {
+            let mapped = ErrorMapper.map(error)
+            routeAuth(mapped)
+            saveError = mapped == .cancelled ? nil : mapped
             return false
         }
     }

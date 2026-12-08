@@ -13,6 +13,7 @@ protocol GoalsServiceProtocol: Sendable {
     func clearManualOverride(metric: GoalMetricKey) async throws -> UserGoals
     func getGoalsProgress(days: Int) async throws -> GoalsProgress
     func applyProgressAdjustment(days: Int, metrics: GoalMetrics?) async throws -> UserGoals
+    func snoozeProgressAdjustment(days: Int) async throws -> ProgressSnoozeResponse
     func startNewCycle(_ request: NewGoalCycleRequest) async throws -> UserGoals
     func personalizeGoals() async throws -> PersonalizeResult
     func getPersonalizationState() async throws -> PersonalizationState

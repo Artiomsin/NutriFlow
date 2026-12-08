@@ -24,6 +24,7 @@ enum GoalsEndpoints {
     static let newCycle = "/goals/new-cycle"
     static let progress = "/goals/progress"
     static let applyProgressAdjustment = "/goals/progress/apply"
+    static let snoozeProgressAdjustment = "/goals/progress/snooze"
 
     static func progressRequest(days: Int) -> (path: String, query: [URLQueryItem]) {
         (

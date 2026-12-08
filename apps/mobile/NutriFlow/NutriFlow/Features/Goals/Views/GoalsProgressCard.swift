@@ -5,10 +5,22 @@ import SwiftUI
 struct GoalsProgressCard: View {
     @Bindable var viewModel: GoalsProgressViewModel
     let onApplyAdjustment: (Int, GoalMetrics?) async -> Bool
+    let onSnoozeAdjustment: ((Int) async -> Bool)?
 
     @State private var showAdjustmentConfirmation = false
     @State private var isApplyingAdjustment = false
+    @State private var isSnoozingAdjustment = false
     @State private var preferencesStore = PreferencesStore.shared
+
+    init(
+        viewModel: GoalsProgressViewModel,
+        onApplyAdjustment: @escaping (Int, GoalMetrics?) async -> Bool,
+        onSnoozeAdjustment: ((Int) async -> Bool)? = nil
+    ) {
+        self.viewModel = viewModel
+        self.onApplyAdjustment = onApplyAdjustment
+        self.onSnoozeAdjustment = onSnoozeAdjustment
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -182,14 +194,22 @@ struct GoalsProgressCard: View {
 
     @ViewBuilder
     private func adherence(_ metrics: GoalsProgressMetrics?) -> some View {
-        if let metrics,
-           metrics.calorieAdherence != nil || metrics.proteinAdherence != nil {
-            HStack(spacing: 12) {
-                if let calories = metrics.calorieAdherence {
-                    adherenceMetric(title: "Calories", value: calories)
-                }
-                if let protein = metrics.proteinAdherence {
-                    adherenceMetric(title: "Protein", value: protein)
+        if let metrics {
+            let items: [(String, Double?)] = [
+                ("Calories", metrics.calorieAdherence),
+                ("Protein", metrics.proteinAdherence),
+                ("Fat", metrics.fatAdherence),
+                ("Carbs", metrics.carbsAdherence),
+            ]
+            let visible = items.compactMap { title, value -> (String, Double)? in
+                guard let value else { return nil }
+                return (title, value)
+            }
+            if !visible.isEmpty {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(visible, id: \.0) { title, value in
+                        adherenceMetric(title: title, value: value)
+                    }
                 }
             }
         }
@@ -252,14 +272,30 @@ struct GoalsProgressCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if let adjustment = recommendation.suggestedAdjustment {
-                    adjustmentDetails(
-                        adjustment,
-                        currentTargetDate: progress.goal?.targetDate
-                    )
+                if let macroWarning = recommendation.macroWarningText, !macroWarning.isEmpty {
+                    Label(macroWarning, systemImage: "chart.bar.doc.horizontal")
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if recommendation.action == "adjust_plan",
+                if let adjustment = recommendation.suggestedAdjustment {
+                    if recommendation.canApplyAdjustment {
+                        adjustmentDetails(
+                            adjustment,
+                            currentTargetDate: progress.goal?.targetDate
+                        )
+                    } else {
+                        blockedAdjustmentNotice(recommendation)
+                    }
+                } else if let blocked = blockedReasonText(recommendation) {
+                    Label(blocked, systemImage: "clock.badge.exclamationmark")
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if recommendation.canApplyAdjustment,
                    recommendation.suggestedAdjustment != nil {
                     Button {
                         showAdjustmentConfirmation = true
@@ -269,17 +305,95 @@ struct GoalsProgressCard: View {
                                 .tint(AppColors.accentOnPrimary)
                                 .frame(maxWidth: .infinity)
                         } else {
-                            Label("Review and apply adjustment", systemImage: "slider.horizontal.3")
+                            Label("Apply quick adjustment", systemImage: "slider.horizontal.3")
                                 .frame(maxWidth: .infinity)
                         }
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(AppColors.accent)
-                    .disabled(isApplyingAdjustment)
+                    .disabled(isApplyingAdjustment || isSnoozingAdjustment)
+
+                    if let onSnoozeAdjustment {
+                        Button {
+                            Task {
+                                guard !isSnoozingAdjustment else { return }
+                                isSnoozingAdjustment = true
+                                defer { isSnoozingAdjustment = false }
+                                let ok = await onSnoozeAdjustment(viewModel.selectedDays)
+                                if ok {
+                                    await viewModel.load(forceRefresh: true)
+                                }
+                            }
+                        } label: {
+                            if isSnoozingAdjustment {
+                                ProgressView()
+                                    .frame(maxWidth: .infinity)
+                            } else {
+                                Text("Not now")
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(isApplyingAdjustment || isSnoozingAdjustment)
+                    }
                 }
             }
             .padding(.top, 2)
         }
+    }
+
+    @ViewBuilder
+    private func blockedAdjustmentNotice(_ recommendation: GoalsProgressRecommendation) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let reason = blockedReasonText(recommendation) {
+                Label(reason, systemImage: "clock.badge.exclamationmark")
+                    .font(.footnote)
+                    .foregroundStyle(AppColors.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let next = nextAvailableDateText(recommendation.nextAvailableAt) {
+                detailRow(title: "Next check", value: next)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppColors.surfaceSecondary)
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.small, style: .continuous))
+    }
+
+    private func blockedReasonText(_ recommendation: GoalsProgressRecommendation) -> String? {
+        switch recommendation.microBlockReason {
+        case "pending_personalization":
+            return "A plan review is waiting in Goals. Review or dismiss it first, then a quick adjustment can be applied."
+        case "snoozed":
+            return "You snoozed this suggestion. Keep following the current plan for now."
+        case "cooldown":
+            return "A recent quick adjustment is still settling. Give it a few days before the next change."
+        case "frequency_cap":
+            return "You've had several quick adjustments recently. Keep the current plan stable for a bit."
+        case "insufficient_data":
+            return "Not enough recent data yet. Log meals and weigh-ins so we can check your trend."
+        case "no_adjustment", "none":
+            return nil
+        default:
+            if recommendation.personalizationPending == true {
+                return "A plan review is waiting in Goals. Review or dismiss it first."
+            }
+            if recommendation.nextAvailableAt != nil && recommendation.suggestedAdjustment != nil {
+                return "A quick adjustment isn't available yet. Keep the current plan for now."
+            }
+            return nil
+        }
+    }
+
+    private func nextAvailableDateText(_ iso: String?) -> String? {
+        guard let iso else { return nil }
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        guard let date = withFraction.date(from: iso) ?? plain.date(from: iso) else { return nil }
+        return date.formatted(date: .abbreviated, time: .omitted)
     }
 
     private func adjustmentDetails(

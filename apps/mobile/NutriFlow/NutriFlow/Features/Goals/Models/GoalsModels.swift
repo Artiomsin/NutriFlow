@@ -542,10 +542,16 @@ struct GoalsProgressMetrics: Codable, Sendable {
     let sleepNightsCount: Int?
     let calorieAdherence: Double?
     let proteinAdherence: Double?
+    var fatAdherence: Double? = nil
+    var carbsAdherence: Double? = nil
     let avgCalories: Double?
     let avgProtein: Double?
+    var avgFat: Double? = nil
+    var avgCarbs: Double? = nil
     let calorieTarget: Double?
     let proteinTarget: Double?
+    var fatTarget: Double? = nil
+    var carbsTarget: Double? = nil
 }
 
 /// Why the backend picked the suggested metrics. Kept optional so older
@@ -592,6 +598,15 @@ struct GoalsProgressRecommendation: Codable, Sendable {
     let text: String?
     let nothingToChange: Bool?
     let suggestedAdjustment: GoalProgressAdjustment?
+    let canApply: Bool?
+    let kind: String?
+    let nextAvailableAt: String?
+    var personalizationPending: Bool? = nil
+    var macroWarnings: [String]? = nil
+    var macroWarningText: String? = nil
+    var microBlockReason: String? = nil
+
+    var canApplyAdjustment: Bool { canApply == true }
 }
 
 /// Server-side conclusion about reaching the weight goal using the trend,
@@ -664,6 +679,15 @@ struct ProgressApplyRequest: Encodable, Sendable {
         try container.encodeIfPresent(days, forKey: .days)
         try container.encodeIfPresent(metrics, forKey: .metrics)
     }
+}
+
+struct ProgressSnoozeRequest: Encodable, Sendable {
+    let days: Int?
+}
+
+struct ProgressSnoozeResponse: Decodable, Sendable {
+    let snoozedUntil: String?
+    let days: Int?
 }
 
 enum PersonalizeResult: Decodable, Sendable {

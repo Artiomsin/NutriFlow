@@ -62,13 +62,23 @@ struct ProgressDashboardView: View {
                         .id("period-weight-card")
                         .transaction { $0.animation = nil }
                 }
-                GoalsProgressCard(viewModel: goalsProgressVM) { days, metrics in
-                    guard await goalsVM.applyProgressAdjustment(days: days, metrics: metrics) else {
-                        return false
+                GoalsProgressCard(
+                    viewModel: goalsProgressVM,
+                    onApplyAdjustment: { days, metrics in
+                        guard await goalsVM.applyProgressAdjustment(days: days, metrics: metrics) else {
+                            return false
+                        }
+                        await goalsProgressVM.load(days: days, forceRefresh: true)
+                        return true
+                    },
+                    onSnoozeAdjustment: { days in
+                        guard await goalsVM.snoozeProgressAdjustment(days: 7) else {
+                            return false
+                        }
+                        await goalsProgressVM.load(days: days, forceRefresh: true)
+                        return true
                     }
-                    await goalsProgressVM.load(days: days, forceRefresh: true)
-                    return true
-                }
+                )
                 analyticsContent
                 chartsContent
                 Spacer(minLength: 100)
