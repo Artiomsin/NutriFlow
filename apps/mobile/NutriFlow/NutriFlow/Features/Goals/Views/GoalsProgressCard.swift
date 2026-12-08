@@ -486,7 +486,8 @@ struct GoalsProgressCard: View {
             if ok {
                 await viewModel.load(forceRefresh: true)
             } else {
-                actionError = "Couldn't apply adjustment. Please try again."
+                actionError = "Couldn't apply adjustment. Refreshing recommendation..."
+                await viewModel.load(forceRefresh: true)
             }
         }
     }

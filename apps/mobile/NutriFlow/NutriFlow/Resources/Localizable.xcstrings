@@ -247,6 +247,9 @@
     "Apply progress adjustment?" : {
 
     },
+    "Apply quick adjustment" : {
+
+    },
     "Apply these values without leaving manual mode" : {
 
     },
@@ -1406,6 +1409,9 @@
     "None" : {
 
     },
+    "Not now" : {
+
+    },
     "Notifications are disabled" : {
 
     },
@@ -1555,9 +1561,6 @@
 
     },
     "Reusable portions" : {
-
-    },
-    "Review and apply adjustment" : {
 
     },
     "Review the exact changes before applying them" : {
