@@ -1019,6 +1019,52 @@ export class GoalsProgressService {
     },
   ) {
     try {
+      const autoEvents = new Set([
+        'micro_suggested',
+        'micro_blocked',
+        'micro_evaluated',
+      ]);
+      if (autoEvents.has(eventName)) {
+        const [last] = await this.db
+          .select({
+            createdAt: goalProgressEvents.createdAt,
+            eventName: goalProgressEvents.eventName,
+            periodDays: goalProgressEvents.periodDays,
+            status: goalProgressEvents.status,
+            reason: goalProgressEvents.reason,
+            microCanApply: goalProgressEvents.microCanApply,
+            microBlockReason: goalProgressEvents.microBlockReason,
+            pendingPersonalization: goalProgressEvents.pendingPersonalization,
+            nextAvailableAt: goalProgressEvents.nextAvailableAt,
+          })
+          .from(goalProgressEvents)
+          .where(eq(goalProgressEvents.userId, userId))
+          .orderBy(desc(goalProgressEvents.createdAt))
+          .limit(1);
+
+        const nextAvailableMs = data.nextAvailableAt
+          ? new Date(data.nextAvailableAt).getTime()
+          : null;
+        const lastNextMs = last?.nextAvailableAt
+          ? new Date(last.nextAvailableAt).getTime()
+          : null;
+        const sameSignature =
+          last &&
+          last.eventName === eventName &&
+          (last.periodDays ?? null) === (data.periodDays ?? null) &&
+          (last.status ?? null) === (data.status ?? null) &&
+          (last.reason ?? null) === (data.reason ?? null) &&
+          (last.microCanApply ?? null) === (data.microCanApply ?? null) &&
+          (last.microBlockReason ?? null) === (data.microBlockReason ?? null) &&
+          (last.pendingPersonalization ?? null) ===
+            (data.pendingPersonalization ?? null) &&
+          lastNextMs === nextAvailableMs;
+        const fresh =
+          last?.createdAt &&
+          Date.now() - new Date(last.createdAt).getTime() < 6 * 60 * 60 * 1000;
+        if (sameSignature && fresh) return;
+      }
+
       await this.db.insert(goalProgressEvents).values({
         userId,
         eventName,
