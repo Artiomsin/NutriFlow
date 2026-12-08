@@ -156,12 +156,19 @@ export class GoalsController {
   }
 
   @Get('progress')
-  progress(
+  async progress(
     @User() user: AuthPayload,
     @Query(new ZodValidationPipe(progressQuerySchema))
     query: ProgressQueryDto,
   ) {
-    return this.progressService.getWeeklyProgress(user.userId, query.days);
+    const result = await this.progressService.getWeeklyProgress(
+      user.userId,
+      query.days,
+    );
+    if (!result?.recommendation) return result;
+    const recommendation = { ...(result.recommendation as any) };
+    delete recommendation.suggestedAdjustment;
+    return { ...result, recommendation };
   }
 
   @Post('progress/snooze')

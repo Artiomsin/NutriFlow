@@ -184,6 +184,41 @@ describe('GoalsController', () => {
     );
   });
 
+  it('omits plan-level suggestedAdjustment from public progress response', async () => {
+    const { controller, progressService } = setup();
+    progressService.getWeeklyProgress = mock(async () => ({
+      status: 'slightly_off',
+      reason: 'rate',
+      period: { start: '2026-01-01', end: '2026-01-14', days: 14 },
+      recommendation: {
+        action: 'adjust_plan',
+        nothingToChange: false,
+        canApply: true,
+        kind: 'micro',
+        suggestedAdjustment: {
+          metrics: { dailyCaloriesGoal: 1800 },
+          diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 1800 }],
+        },
+      },
+      microAdjustment: {
+        metrics: { dailyCaloriesGoal: 2100 },
+        diff: [{ metric: 'dailyCaloriesGoal', from: 2200, to: 2100 }],
+      },
+    })) as any;
+
+    const result = await controller.progress(user, { days: 14 } as any);
+
+    expect(progressService.getWeeklyProgress).toHaveBeenCalledWith(
+      'user-1',
+      14,
+    );
+    expect((result as any).recommendation.suggestedAdjustment).toBeUndefined();
+    expect((result as any).recommendation.kind).toBe('micro');
+    expect((result as any).microAdjustment.metrics.dailyCaloriesGoal).toBe(
+      2100,
+    );
+  });
+
   it('applies quick progress adjustment when metrics match current adjustment', async () => {
     const { controller, goalsService, progressService } = setup();
     progressService.getWeeklyProgress = mock(async () => ({
