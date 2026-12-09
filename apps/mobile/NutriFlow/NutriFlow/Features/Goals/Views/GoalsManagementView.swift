@@ -122,25 +122,6 @@ struct GoalsManagementView: View {
                     ErrorView(error: error) { goalsVM.retryGoals() }
                 }
 
-                if let suggestion = currentGoals?.suggestion,
-                   currentGoals?.hasPendingSuggestion == true {
-                    GoalSuggestionCard(
-                        suggestion: suggestion,
-                        isProcessing: goalsVM.isUpdatingGoals,
-                        onApply: {
-                            Task {
-                                if await goalsVM.applySuggestedGoals() {
-                                    seedDrafts()
-                                    successMessage = "Suggestion applied"
-                                    await loadHistory(forceNetwork: true)
-                                }
-                            }
-                        },
-                        onKeep: {
-                            Task { await keepCurrentGoals(clearedFields: suggestion.clearedFields) }
-                        }
-                    )
-                }
 
                 GoalPersonalizationSection(
                     state: goalsVM.personalizationState,
@@ -622,18 +603,6 @@ struct GoalsManagementView: View {
         successMessage = "Automatic calculation enabled for \(GoalHistoryFormat.metricLabel(metric.rawValue))"
         await loadHistory(forceNetwork: true)
         return true
-    }
-
-    private func keepCurrentGoals(clearedFields: [GoalMetricKey]) async {
-        guard let goals = currentGoals else { return }
-        guard await goalsVM.restoreClearedFields(clearedFields, from: goals) else {
-            return
-        }
-        if await goalsVM.dismissGoalSuggestion() {
-            seedDrafts()
-            successMessage = "Current goals kept"
-            await loadHistory(forceNetwork: true)
-        }
     }
 
     private func retryLastSaveAction() {
