@@ -19,11 +19,11 @@ struct PrimaryButton: View {
         Button(action: action) {
             Text(title)
                 .font(.headline)
-                .foregroundColor(AppColors.accentOnPrimary)
+                .foregroundStyle(AppColors.accentOnPrimary)
                 .frame(maxWidth: .infinity)
                 .frame(height: AppSpacing.buttonHeight)
                 .background(AppColors.accent)
-                .cornerRadius(AppRadius.medium)
+                .clipShape(.rect(cornerRadius: AppRadius.medium))
         }
         .disabled(isLoading)
     }
