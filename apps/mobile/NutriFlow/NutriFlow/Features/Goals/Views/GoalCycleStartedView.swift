@@ -19,7 +19,7 @@ struct GoalCycleStartedView: View {
     let preview: GoalsPreview?
     let appliedChanges: [GoalChangeSummaryCard.Change]
 
-    @State private var prefsStore = PreferencesStore.shared
+    let prefsStore = PreferencesStore.shared
 
     private var preferredUnits: PreferredUnits { prefsStore.preferredUnits }
     let isApplyingAutomatic: Bool
@@ -34,34 +34,21 @@ struct GoalCycleStartedView: View {
         goals.mode == .manual || goals.source == "user"
     }
 
-    private var showsSuggestionCard: Bool {
-        goals.hasPendingSuggestion == true
-            && goals.suggestion != nil
-            && (onApplySuggestion != nil || onKeepSuggestion != nil)
-    }
-
     private var showsAutomaticOffer: Bool {
         completion == .planUpdated
             && isManual
             && onUseAutomatic != nil
-            && !showsSuggestionCard
             && suggestionResolution == nil
     }
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
+        ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 completionHeader
                 planSection
                 planOutcomeSection
                 if !appliedChanges.isEmpty {
                     GoalChangeSummaryCard(changes: appliedChanges)
-                }
-                if let suggestionResolution {
-                    resolutionBanner(suggestionResolution)
-                }
-                if showsSuggestionCard, let suggestion = goals.suggestion {
-                    suggestionSection(suggestion: suggestion)
                 }
                 if showsAutomaticOffer {
                     automaticOffer
@@ -72,6 +59,7 @@ struct GoalCycleStartedView: View {
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 24)
         }
+        .scrollIndicators(.hidden)
     }
 
     private var completionHeader: some View {
@@ -110,9 +98,6 @@ struct GoalCycleStartedView: View {
             return "Your daily goals below were recalculated from your current profile and this plan."
         case .planUpdated:
             if isManual {
-                if showsSuggestionCard {
-                    return "Your plan is active. Your manual daily goals stay unchanged; review the recalculated values below."
-                }
                 return "Your plan is active. Your manual daily goals stay unchanged."
             }
             return "Your plan is active. We checked its pace and recalculated your daily goals where needed."
@@ -129,9 +114,7 @@ struct GoalCycleStartedView: View {
                 .font(.footnote)
                 .foregroundStyle(AppColors.textSecondary)
 
-            Button {
-                Task { _ = await onUseAutomatic?() }
-            } label: {
+            Button(action: useAutomatic) {
                 HStack {
                     if isApplyingAutomatic {
                         ProgressView()
@@ -146,7 +129,7 @@ struct GoalCycleStartedView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
                 .background(AppColors.accent.opacity(0.10))
-                .clipShape(RoundedRectangle(cornerRadius: AppRadius.small))
+                .clipShape(.rect(cornerRadius: AppRadius.small))
             }
             .disabled(isApplyingAutomatic)
         }
@@ -154,26 +137,12 @@ struct GoalCycleStartedView: View {
         .appGlassSurface()
     }
 
-    private func resolutionBanner(_ message: String) -> some View {
-        Label(message, systemImage: "checkmark.circle.fill")
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(AppColors.success)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-            .appGlassSurface(level: .inset)
-    }
 
-    private func suggestionSection(suggestion: GoalSuggestion) -> some View {
-        GoalSuggestionCard(
-            suggestion: suggestion,
-            isProcessing: isApplyingSuggestion,
-            onApply: {
-                Task { _ = await onApplySuggestion?() }
-            },
-            onKeep: {
-                Task { _ = await onKeepSuggestion?() }
-            }
-        )
+        
+    
+
+    private func useAutomatic() {
+        Task { _ = await onUseAutomatic?() }
     }
 
     private var planSection: some View {

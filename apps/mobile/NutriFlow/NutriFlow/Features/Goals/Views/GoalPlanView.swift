@@ -56,8 +56,8 @@ struct GoalPlanView: View {
                     onUseAutomatic: applyAutomaticGoals,
                     isApplyingSuggestion: isApplyingSuggestion,
                     suggestionResolution: suggestionResolution,
-                    onApplySuggestion: applySuggestedGoals,
-                    onKeepSuggestion: keepSuggestedGoals,
+                    onApplySuggestion: nil,
+                    onKeepSuggestion: nil,
                     onDone: { dismiss() }
                 )
             } else {
@@ -69,7 +69,7 @@ struct GoalPlanView: View {
     }
 
     private var planEditor: some View {
-        ScrollView(showsIndicators: false) {
+        ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text("Goal plan")
                     .font(AppTypography.heading1)
@@ -81,6 +81,7 @@ struct GoalPlanView: View {
 
                 directionSection
                 planFields
+                manualSuggestionSection
                 errorSection
                 saveButton
             }
@@ -88,6 +89,7 @@ struct GoalPlanView: View {
             .padding(.vertical, 24)
             .dismissKeyboardOnTap(focus: $focusedField)
         }
+        .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .onDisappear { focusedField = nil }
         // This screen can be opened again after a cycle was created elsewhere.
@@ -95,6 +97,7 @@ struct GoalPlanView: View {
         // shared profile form from a previous visit.
         .task {
             await profileVM.loadData(forceRefresh: true)
+            await goalsVM.loadGoalsPreview(forceRefresh: true)
         }
         .confirmationDialog(
             "Start a new goal cycle?",
@@ -153,6 +156,54 @@ struct GoalPlanView: View {
         }
         .padding(16)
         .appGlassSurface()
+    }
+
+    @ViewBuilder
+    private var manualSuggestionSection: some View {
+        if let preview = goalsVM.preview,
+           goalsVM.periodGoals?.mode == .manual,
+           let diff = preview.diff, !diff.isEmpty,
+           preview.suggested != nil {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Suggested adjustment")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppColors.textPrimary)
+                Text("We recalculated targets based on your current plan and fixed values. You can apply or keep your current goals.")
+                    .font(.footnote)
+                    .foregroundStyle(AppColors.textSecondary)
+
+                ForEach(diff.prefix(6), id: \.metric) { change in
+                    HStack {
+                        Text(change.metric)
+                            .font(.caption)
+                            .foregroundStyle(AppColors.textSecondary)
+                        Spacer()
+                        Text("\(Int((change.from ?? 0).rounded())) → \(Int((change.to ?? 0).rounded()))")
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+
+                HStack(spacing: 12) {
+                    Button(action: applySuggestion) {
+                        Text("Apply")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button(action: keepCurrent) {
+                        Text("Keep current")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            .padding(16)
+            .appGlassSurface()
+        }
     }
 
     @ViewBuilder
@@ -413,6 +464,14 @@ struct GoalPlanView: View {
         }
     }
 
+    private func applySuggestion() {
+        Task { _ = await goalsVM.applyPreviewSuggestedGoals() }
+    }
+
+    private func keepCurrent() {
+        goalsVM.preview = nil
+    }
+
     private func save() {
         focusedField = nil
         let snapshot = planChangeSnapshot()
@@ -501,7 +560,7 @@ struct GoalPlanView: View {
         currentTargetDate: String?
     ) -> [GoalChangeSummaryCard.Change] {
         let isManual = goals.mode == .manual || goals.source == "user"
-        guard !isManual, goals.hasPendingSuggestion != true else { return [] }
+        guard !isManual else { return [] }
 
         var rows = GoalChangeSummaryCard.metricChanges(
             metricChanges(from: snapshot.goals, to: goals)
@@ -650,36 +709,4 @@ struct GoalPlanView: View {
         return true
     }
 
-    private func applySuggestedGoals() async -> Bool {
-        guard !isApplyingSuggestion else { return false }
-        isApplyingSuggestion = true
-        defer { isApplyingSuggestion = false }
-
-        guard await goalsVM.applySuggestedGoals() else { return false }
-        guard case .loaded(let goals) = goalsVM.state else { return false }
-        savedPlanGoals = goals
-        suggestionResolution = "Suggested goals applied"
-        return true
-    }
-
-    private func keepSuggestedGoals() async -> Bool {
-        guard !isApplyingSuggestion else { return false }
-        isApplyingSuggestion = true
-        defer { isApplyingSuggestion = false }
-
-        if let suggestion = savedPlanGoals?.suggestion,
-           let sourceGoals = savedPlanGoals {
-            let restored = await goalsVM.restoreClearedFields(
-                suggestion.clearedFields,
-                from: sourceGoals
-            )
-            guard restored else { return false }
-        }
-
-        guard await goalsVM.dismissGoalSuggestion() else { return false }
-        guard case .loaded(let goals) = goalsVM.state else { return false }
-        savedPlanGoals = goals
-        suggestionResolution = "Current goals kept"
-        return true
-    }
 }

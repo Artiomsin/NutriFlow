@@ -21,7 +21,7 @@ final class GoalsViewModel {
     @ObservationIgnored private let service: GoalsServiceProtocol
     @ObservationIgnored private weak var coordinator: AppCoordinator?
     @ObservationIgnored private let cacheService: CacheService?
-    @ObservationIgnored private let progressRefreshState: ProgressRefreshState?
+    @ObservationIgnored let progressRefreshState: ProgressRefreshState?
     @ObservationIgnored private var goalLoadTask: Task<Void, Never>?
     @ObservationIgnored private var goalLoadGeneration = 0
     @ObservationIgnored private var periodGoalsLoadTask: Task<Void, Never>?
@@ -569,7 +569,7 @@ final class GoalsViewModel {
     }
 
     @discardableResult
-    func applySuggestedGoals(metrics: [GoalMetricKey]? = nil) async -> Bool {
+    func setManualMode() async -> Bool {
         guard !isUpdatingGoals else { return false }
         isUpdatingGoals = true
         defer { isUpdatingGoals = false }
@@ -577,7 +577,29 @@ final class GoalsViewModel {
         saveError = nil
         fieldErrors.removeAll()
         do {
-            let updated = try await service.applySuggestion(metrics: metrics)
+            let updated = try await service.setManualMode()
+            await applyUpdatedGoals(updated)
+            return true
+        } catch {
+            let mapped = ErrorMapper.map(error)
+            routeAuth(mapped)
+            saveError = mapped == .cancelled ? nil : mapped
+            return false
+        }
+    }
+
+    @discardableResult
+    func recalculateGoals() async -> Bool {
+        guard !isUpdatingGoals else { return false }
+
+        isUpdatingGoals = true
+        defer { isUpdatingGoals = false }
+
+        saveError = nil
+        fieldErrors.removeAll()
+
+        do {
+            let updated = try await service.calculateGoals()
             await applyUpdatedGoals(updated)
             return true
         } catch {
@@ -585,23 +607,27 @@ final class GoalsViewModel {
             return false
         }
     }
-
+    
+    
     @discardableResult
-    func dismissGoalSuggestion() async -> Bool {
-        guard !isUpdatingGoals else { return false }
-        isUpdatingGoals = true
-        defer { isUpdatingGoals = false }
+    func applyPreviewSuggestedGoals() async -> Bool {
+        guard let preview, let suggested = preview.suggested else { return false }
+        let diffMetrics = Set((preview.diff ?? []).map { $0.metric })
+        guard !diffMetrics.isEmpty else { return false }
 
-        saveError = nil
-        fieldErrors.removeAll()
-        do {
-            let updated = try await service.dismissSuggestion()
-            await applyUpdatedGoals(updated)
-            return true
-        } catch {
-            handleGoalMutationError(error)
-            return false
-        }
+        return await updateGoals(
+            calories: diffMetrics.contains("dailyCaloriesGoal") ? suggested.dailyCaloriesGoal : nil,
+            protein: diffMetrics.contains("dailyProteinGoal") ? suggested.dailyProteinGoal : nil,
+            fat: diffMetrics.contains("dailyFatGoal") ? suggested.dailyFatGoal : nil,
+            carbs: diffMetrics.contains("dailyCarbsGoal") ? suggested.dailyCarbsGoal : nil,
+            water: diffMetrics.contains("dailyWaterGoal") ? suggested.dailyWaterGoal : nil,
+            steps: diffMetrics.contains("dailyStepsGoal") ? suggested.dailyStepsGoal : nil,
+            activeCalories: diffMetrics.contains("dailyActiveCaloriesGoal") ? suggested.dailyActiveCaloriesGoal : nil,
+            workouts: diffMetrics.contains("weeklyWorkoutsGoal") ? suggested.weeklyWorkoutsGoal : nil,
+            workoutMinutes: diffMetrics.contains("weeklyWorkoutMinutesGoal") ? suggested.weeklyWorkoutMinutesGoal : nil,
+            sleepMinMinutes: diffMetrics.contains("nightlySleepMinMinutes") ? suggested.nightlySleepMinMinutes : nil,
+            sleepMaxMinutes: diffMetrics.contains("nightlySleepMaxMinutes") ? suggested.nightlySleepMaxMinutes : nil
+        )
     }
 
     @discardableResult
@@ -612,6 +638,8 @@ final class GoalsViewModel {
 
         saveError = nil
         fieldErrors.removeAll()
+        preview = nil
+        previewError = nil
         do {
             let updated = try await service.clearManualOverrides()
             await applyUpdatedGoals(updated)
@@ -647,21 +675,21 @@ final class GoalsViewModel {
         _ metrics: [GoalMetricKey],
         from goals: UserGoals
     ) async -> Bool {
-        let cleared = Set(metrics)
+        let cleared = Set(metrics.map { $0.rawValue })
         guard !cleared.isEmpty else { return true }
 
         return await updateGoals(
-            calories: cleared.contains(.dailyCaloriesGoal) ? goals.dailyCaloriesGoal : nil,
-            protein: cleared.contains(.dailyProteinGoal) ? goals.dailyProteinGoal : nil,
-            fat: cleared.contains(.dailyFatGoal) ? goals.dailyFatGoal : nil,
-            carbs: cleared.contains(.dailyCarbsGoal) ? goals.dailyCarbsGoal : nil,
-            water: cleared.contains(.dailyWaterGoal) ? goals.dailyWaterGoal : nil,
-            steps: cleared.contains(.dailyStepsGoal) ? goals.dailyStepsGoal : nil,
-            activeCalories: cleared.contains(.dailyActiveCaloriesGoal) ? goals.dailyActiveCaloriesGoal : nil,
-            workouts: cleared.contains(.weeklyWorkoutsGoal) ? goals.weeklyWorkoutsGoal : nil,
-            workoutMinutes: cleared.contains(.weeklyWorkoutMinutesGoal) ? goals.weeklyWorkoutMinutesGoal : nil,
-            sleepMinMinutes: cleared.contains(.nightlySleepMinMinutes) ? goals.nightlySleepMinMinutes : nil,
-            sleepMaxMinutes: cleared.contains(.nightlySleepMaxMinutes) ? goals.nightlySleepMaxMinutes : nil
+            calories: cleared.contains("dailyCaloriesGoal") ? goals.dailyCaloriesGoal : nil,
+            protein: cleared.contains("dailyProteinGoal") ? goals.dailyProteinGoal : nil,
+            fat: cleared.contains("dailyFatGoal") ? goals.dailyFatGoal : nil,
+            carbs: cleared.contains("dailyCarbsGoal") ? goals.dailyCarbsGoal : nil,
+            water: cleared.contains("dailyWaterGoal") ? goals.dailyWaterGoal : nil,
+            steps: cleared.contains("dailyStepsGoal") ? goals.dailyStepsGoal : nil,
+            activeCalories: cleared.contains("dailyActiveCaloriesGoal") ? goals.dailyActiveCaloriesGoal : nil,
+            workouts: cleared.contains("weeklyWorkoutsGoal") ? goals.weeklyWorkoutsGoal : nil,
+            workoutMinutes: cleared.contains("weeklyWorkoutMinutesGoal") ? goals.weeklyWorkoutMinutesGoal : nil,
+            sleepMinMinutes: cleared.contains("nightlySleepMinMinutes") ? goals.nightlySleepMinMinutes : nil,
+            sleepMaxMinutes: cleared.contains("nightlySleepMaxMinutes") ? goals.nightlySleepMaxMinutes : nil
         )
     }
 
@@ -767,8 +795,9 @@ final class GoalsViewModel {
             fieldErrors = errors
             saveError = nil
         case .general(let appError):
-            routeAuth(appError)
-            saveError = appError == .cancelled ? nil : appError
+            // Show error alert instead of immediately routing to auth
+            // Auth routing should be explicit user action, not automatic on every error
+            saveError = appError
         }
     }
 

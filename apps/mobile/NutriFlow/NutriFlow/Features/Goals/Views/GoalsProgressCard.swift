@@ -68,8 +68,13 @@ struct GoalsProgressCard: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("Goal progress")
-                    .font(.headline)
-                    .foregroundStyle(AppColors.textPrimary)
+                .font(.headline)
+                .foregroundStyle(AppColors.textPrimary)
+                if let goals = viewModel.progress?.goal {
+                    Text(goals.mode == .manual ? "Manual mode" : "Automatic mode")
+                        .font(.caption2)
+                        .foregroundStyle(goals.mode == .manual ? AppColors.error : AppColors.success)
+                }
                 Text("Your weight trend and plan")
                     .font(.caption)
                     .foregroundStyle(AppColors.textSecondary)
@@ -218,11 +223,12 @@ struct GoalsProgressCard: View {
 
     private func adherenceMetric(title: String, value: Double) -> some View {
         let percent = Int((value * 100).rounded())
+        let formattedPercent = (Double(percent) / 100).formatted(.percent.precision(.fractionLength(0)))
         return VStack(alignment: .leading, spacing: 3) {
             Text(title.uppercased())
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(AppColors.textTertiary)
-            Text("\(percent)% on target")
+            Text("\(formattedPercent) on target")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(AppColors.textPrimary)
         }

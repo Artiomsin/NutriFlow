@@ -59,6 +59,14 @@ final class GoalsService: GoalsServiceProtocol, Sendable {
         )
         return try await client.send(request)
     }
+
+    func setManualMode() async throws -> UserGoals {
+        let request = APIRequest<NeverBody>(
+            path: GoalsEndpoints.manualMode,
+            method: .POST
+        )
+        return try await client.send(request)
+    }
     
     func getGoalsPreview() async throws -> GoalsPreview {
         let request = APIRequest<NeverBody>(
@@ -73,23 +81,6 @@ final class GoalsService: GoalsServiceProtocol, Sendable {
             path: GoalsEndpoints.previewDraft,
             method: .POST,
             body: body
-        )
-        return try await client.send(request)
-    }
-
-    func applySuggestion(metrics: [GoalMetricKey]?) async throws -> UserGoals {
-        let request = APIRequest(
-            path: GoalsEndpoints.applySuggestion,
-            method: .POST,
-            body: ApplySuggestionRequest(metrics: metrics)
-        )
-        return try await client.send(request)
-    }
-
-    func dismissSuggestion() async throws -> UserGoals {
-        let request = APIRequest<NeverBody>(
-            path: GoalsEndpoints.dismissSuggestion,
-            method: .POST
         )
         return try await client.send(request)
     }
