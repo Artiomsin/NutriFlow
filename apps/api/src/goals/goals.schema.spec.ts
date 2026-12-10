@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
 import {
-  applySuggestionSchema,
   clearManualOverrideSchema,
   goalsQuerySchema,
   newCycleSchema,
@@ -101,18 +100,6 @@ describe('goals.schema', () => {
     expect(
       clearManualOverrideSchema.safeParse({ metric: 'unknownMetric' }).success,
     ).toBe(false);
-  });
-
-  it('validates applySuggestionSchema metrics list', () => {
-    expect(applySuggestionSchema.safeParse(undefined).success).toBe(true);
-    expect(applySuggestionSchema.safeParse({}).success).toBe(true);
-    expect(
-      applySuggestionSchema.safeParse({ metrics: ['dailyCaloriesGoal'] })
-        .success,
-    ).toBe(true);
-    expect(applySuggestionSchema.safeParse({ metrics: [] }).success).toBe(
-      false,
-    );
   });
 
   it('validates newCycleSchema set_new_goal requirements', () => {

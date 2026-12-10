@@ -172,31 +172,6 @@ export const clearManualOverrideSchema = z.object({
 
 export type ClearManualOverrideDto = z.infer<typeof clearManualOverrideSchema>;
 
-export const applySuggestionSchema = z
-  .object({
-    metrics: z
-      .array(
-        z.enum([
-          'dailyCaloriesGoal',
-          'dailyProteinGoal',
-          'dailyFatGoal',
-          'dailyCarbsGoal',
-          'dailyWaterGoal',
-          'dailyStepsGoal',
-          'dailyActiveCaloriesGoal',
-          'weeklyWorkoutsGoal',
-          'weeklyWorkoutMinutesGoal',
-          'nightlySleepMinMinutes',
-          'nightlySleepMaxMinutes',
-        ]),
-      )
-      .min(1)
-      .optional(),
-  })
-  .optional();
-
-export type ApplySuggestionDto = z.infer<typeof applySuggestionSchema>;
-
 export const newCycleSchema = z
   .object({
     action: z.enum(['maintain', 'set_new_goal', 'adjust_tempo']),

@@ -30,13 +30,6 @@ export type ManualGoalOverrides = Partial<
   Record<GoalMetricKey, ManualGoalOverride>
 >;
 
-export interface GoalSuggestion {
-  goals: GoalMetrics;
-  reason: string;
-  suggestedAt: string;
-  basis?: Record<string, unknown> | null;
-}
-
 export interface GoalAppliedBasis {
   currentWeightKg?: number | null;
   profile?: Record<string, unknown> | null;
