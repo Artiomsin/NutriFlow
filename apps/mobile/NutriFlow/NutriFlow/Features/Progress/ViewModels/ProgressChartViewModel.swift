@@ -679,7 +679,7 @@ final class ProgressChartViewModel {
             await cacheService?.remove("profile")
             await cacheService?.remove("goals")
             await invalidateWeightLogsCache()
-            await loadWeightSummary()
+            await loadWeightSummary(forceRefresh: true)
             await loadWeightHistory()
 
             if date == AppDate.dateOnlyFormatter().string(from: .now) {

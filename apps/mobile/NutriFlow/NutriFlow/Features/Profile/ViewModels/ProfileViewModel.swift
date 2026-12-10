@@ -705,7 +705,7 @@ final class ProfileViewModel {
             await cacheService?.remove("profile")
             await cacheService?.remove("goals")
             await invalidateAggregateCaches()
-            progressRefreshState?.invalidateGoalsRequiringManualDecision()
+            progressRefreshState?.invalidateGoalsRequiringManualDecision(source: .profileChange)
             return nil
 
         } catch {

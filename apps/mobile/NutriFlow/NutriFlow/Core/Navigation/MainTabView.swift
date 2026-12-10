@@ -117,11 +117,18 @@ struct MainTabView: View {
             titleVisibility: .visible
         ) {
             Button("Recalculate automatically") {
+                clearManualGoalsPromptSnooze()
                 resetGoalsToAutomatic()
             }
-            Button("Keep manual goals", role: .cancel) { }
+
+            Button("Keep manual goals") {
+                snoozeManualGoalsPrompt()
+                showManualGoalsRecalculationPrompt = false
+            }
         } message: {
-            Text("Your profile or current weight changed. Your manual goals are unchanged. Recalculate them from your new data?")
+            Text(
+                "Your profile or current weight changed. Your manual goals are unchanged. Recalculate them from your new data?"
+            )
         }
         .onReceive(
             NotificationCenter.default.publisher(
@@ -168,19 +175,61 @@ struct MainTabView: View {
         }
     }
 
+    private let manualGoalsPromptSnoozeDays = 7
+    private let manualGoalsPromptSnoozedUntilKey = "manual_goals_prompt_snoozed_until"
+    private let manualGoalsPromptSnoozedGoalIdKey = "manual_goals_prompt_snoozed_goal_id"
+
     private func presentManualGoalsRecalculationPrompt(for revision: UInt) {
         Task {
             await progressGoalsVM.loadGoals(forceRefresh: true)
 
             guard revision == progressRefreshState.manualGoalsDecisionRevision,
                   case .loaded(let goals) = progressGoalsVM.state,
-                  goals.source == "user"
+                  goals.mode == .manual
             else {
+                return
+            }
+
+            let source = progressRefreshState.manualGoalsDecisionSource ?? .weightLog
+            if shouldSuppressManualGoalsPrompt(for: goals, source: source) {
                 return
             }
 
             showManualGoalsRecalculationPrompt = true
         }
+    }
+
+    private func shouldSuppressManualGoalsPrompt(for goals: UserGoals, source: ManualGoalsDecisionSource) -> Bool {
+        // Profile changes are important; show immediately.
+        guard source != .profileChange else { return false }
+
+        guard
+            let until = UserDefaults.standard.object(forKey: manualGoalsPromptSnoozedUntilKey) as? Date,
+            until > Date()
+        else {
+            return false
+        }
+
+        let snoozedGoalId = UserDefaults.standard.string(forKey: manualGoalsPromptSnoozedGoalIdKey)
+        // If manual mode was re-enabled (new goals version/id), show again.
+        if let currentGoalId = goals.id, let snoozedGoalId, currentGoalId != snoozedGoalId {
+            return false
+        }
+
+        return true
+    }
+
+    private func snoozeManualGoalsPrompt() {
+        let until = Calendar.current.date(byAdding: .day, value: manualGoalsPromptSnoozeDays, to: Date()) ?? Date()
+        UserDefaults.standard.set(until, forKey: manualGoalsPromptSnoozedUntilKey)
+        if case .loaded(let goals) = progressGoalsVM.state {
+            UserDefaults.standard.set(goals.id, forKey: manualGoalsPromptSnoozedGoalIdKey)
+        }
+    }
+
+    private func clearManualGoalsPromptSnooze() {
+        UserDefaults.standard.removeObject(forKey: manualGoalsPromptSnoozedUntilKey)
+        UserDefaults.standard.removeObject(forKey: manualGoalsPromptSnoozedGoalIdKey)
     }
 
     private func resetGoalsToAutomatic() {

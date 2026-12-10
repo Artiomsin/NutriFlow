@@ -870,14 +870,11 @@ struct SelectableChip: View {
             .background(
                 Capsule()
                     .fill(isSelected ? AppColors.accent : AppColors.surface)
-            )
-            .overlay {
-                Capsule()
                     .stroke(
                         isSelected ? AppColors.accent : AppColors.textTertiary.opacity(0.7),
                         lineWidth: isSelected ? 1.5 : 1
                     )
-            }
+            )
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
