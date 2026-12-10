@@ -148,7 +148,7 @@ struct CaloriesChartView: View {
                 .foregroundStyle(AppColors.textSecondary)
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     // MARK: - Selection Popover

@@ -202,7 +202,7 @@ private var skeletonCard: some View {
         .padding(12)
     }
     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    .appGlassSurface(cornerRadius: 18, level: .interactive)
+    .appCardSurface(cornerRadius: 18, level: .interactive)
 }
 
 
@@ -219,7 +219,7 @@ struct FoodCardSearch: View {
                 infoSection
             }
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .appGlassSurface(cornerRadius: 18, level: .interactive)
+            .appCardSurface(cornerRadius: 18, level: .interactive)
         }
         .buttonStyle(.plain)
     }

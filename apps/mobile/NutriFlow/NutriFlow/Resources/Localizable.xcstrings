@@ -1266,12 +1266,6 @@
     "Gender" : {
 
     },
-    "Glass card" : {
-
-    },
-    "Glass Effects" : {
-
-    },
     "Go back and choose lose, maintain, or gain." : {
 
     },
@@ -1956,9 +1950,6 @@
     "This portion will be available when you log any food below." : {
 
     },
-    "This text stays readable on any dynamic background thanks to the blur." : {
-
-    },
     "This updates only the targets in the recommendation. You can review or change them later in Goals." : {
 
     },
@@ -2041,9 +2032,6 @@
 
     },
     "Use one portion across any of your foods." : {
-
-    },
-    "Use subtle glass on supported interface elements." : {
 
     },
     "Used to calculate your daily energy needs." : {

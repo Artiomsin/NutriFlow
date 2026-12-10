@@ -278,7 +278,7 @@ private struct WorkoutRow: View {
         }
         .padding()
         .frame(maxWidth: .infinity)
-        .appGlassSurface()
+        .appCardSurface()
     }
 }
 

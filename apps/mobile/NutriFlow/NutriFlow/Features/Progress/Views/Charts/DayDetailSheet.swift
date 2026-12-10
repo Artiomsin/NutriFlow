@@ -104,7 +104,7 @@ struct DayDetailSheet: View {
             }
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var goalChangesSection: some View {
@@ -158,7 +158,7 @@ struct DayDetailSheet: View {
             }
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var workoutSection: some View {
@@ -177,7 +177,7 @@ struct DayDetailSheet: View {
             }
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var foodSection: some View {
@@ -196,7 +196,7 @@ struct DayDetailSheet: View {
             }
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var waterSection: some View {
@@ -215,7 +215,7 @@ struct DayDetailSheet: View {
             }
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private func sectionLabel(_ text: String, icon: String) -> some View {
@@ -277,7 +277,7 @@ struct DetailStatCard: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .appGlassSurface(cornerRadius: AppRadius.small, level: .inset)
+        .appCardSurface(cornerRadius: AppRadius.small, level: .inset)
     }
 }
 

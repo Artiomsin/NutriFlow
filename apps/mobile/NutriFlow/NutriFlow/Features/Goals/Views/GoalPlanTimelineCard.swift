@@ -39,10 +39,10 @@ struct GoalPlanTimelineCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .appGlassSurface(level: .inset)
+                .appCardSurface(level: .inset)
         }
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var appliedRate: Double? {

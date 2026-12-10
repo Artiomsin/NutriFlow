@@ -92,6 +92,6 @@ private struct StatCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .appGlassSurface()
+        .appCardSurface()
     }
 }

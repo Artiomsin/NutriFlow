@@ -84,7 +84,7 @@ struct FoodCard: View {
             .padding(.trailing, -4)
         }
         .padding(14)
-        .appGlassSurface(cornerRadius: AppRadius.large)
+        .appCardSurface(cornerRadius: AppRadius.large)
         .alert("Delete Food", isPresented: $showDeleteAlert) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {

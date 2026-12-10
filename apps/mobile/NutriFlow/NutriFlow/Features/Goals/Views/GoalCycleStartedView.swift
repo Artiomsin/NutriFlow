@@ -134,7 +134,7 @@ struct GoalCycleStartedView: View {
             .disabled(isApplyingAutomatic)
         }
         .padding(12)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
 
@@ -165,7 +165,7 @@ struct GoalCycleStartedView: View {
         .font(.subheadline)
         .foregroundStyle(AppColors.textSecondary)
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var goalsSectionTitle: String {
@@ -207,7 +207,7 @@ struct GoalCycleStartedView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
                     .padding(14)
-                    .appGlassSurface(level: .inset)
+                    .appCardSurface(level: .inset)
                 }
             }
         }

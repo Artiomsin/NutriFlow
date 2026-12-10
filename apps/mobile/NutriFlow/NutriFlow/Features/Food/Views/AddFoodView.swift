@@ -117,7 +117,7 @@ struct AddFoodView: View {
                     .font(.caption)
             }
             .padding(14)
-            .appGlassSurface()
+            .appCardSurface()
         }
         .buttonStyle(.plain)
     }
@@ -140,7 +140,7 @@ struct AddFoodView: View {
                     .foregroundStyle(AppColors.textSecondary)
             }
             .padding(14)
-            .appGlassSurface()
+            .appCardSurface()
         }
         .buttonStyle(.plain)
     }
@@ -157,7 +157,7 @@ struct AddFoodView: View {
                     .font(.caption)
             }
             .padding(14)
-            .appGlassSurface()
+            .appCardSurface()
         }
         .buttonStyle(.plain)
     }

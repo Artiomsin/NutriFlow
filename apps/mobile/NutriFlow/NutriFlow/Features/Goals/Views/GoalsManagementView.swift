@@ -194,7 +194,7 @@ struct GoalsManagementView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 
@@ -333,7 +333,7 @@ struct GoalsManagementView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var modeControlDescription: String {
@@ -530,7 +530,7 @@ struct GoalsManagementView: View {
             VStack(spacing: 0) {
                 content()
             }
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 
@@ -797,7 +797,7 @@ struct GoalsManagementView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
         .padding(.horizontal, 16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     @ViewBuilder

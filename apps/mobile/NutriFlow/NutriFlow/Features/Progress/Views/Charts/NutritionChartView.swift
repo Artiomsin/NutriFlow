@@ -136,7 +136,7 @@ struct NutritionChartView: View {
                 .clipped()
             }
         }
-        .padding().appGlassSurface()
+        .padding().appCardSurface()
     }
 
     private var selectedPoint: ChartDataPoint? {

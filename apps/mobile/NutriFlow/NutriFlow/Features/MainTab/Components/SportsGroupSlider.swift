@@ -287,31 +287,4 @@ struct SportView: View {
     }
 }
 
-#Preview {
-    GlassCardView()
-}
 
-
-
-struct GlassCardView: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Glass card")
-                .font(.headline)
-                .foregroundColor(.black)
-            
-            Text("This text stays readable on any dynamic background thanks to the blur.")
-                .font(.subheadline)
-                .foregroundColor(.black)
-        }
-        .padding()
-        .frame(width: 300, height: 150)
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(.white.opacity(0.3), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.15), radius: 10, x: 0, y: 10)
-    }
-}

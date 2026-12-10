@@ -83,7 +83,7 @@ struct OnboardingView: View {
                 .offset(x: proxy.size.width * 0.38, y: -proxy.size.height * 0.22)
 
             Circle()
-                .fill(AppColors.glassHighlight.opacity(0.15))
+                .fill(Color.white.opacity(0.15))
                 .frame(width: proxy.size.width * 0.7)
                 .blur(radius: 48)
                 .offset(x: -proxy.size.width * 0.4, y: proxy.size.height * 0.7)

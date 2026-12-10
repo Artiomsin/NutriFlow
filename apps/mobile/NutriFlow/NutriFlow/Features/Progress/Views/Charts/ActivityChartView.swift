@@ -77,7 +77,7 @@ struct ActivityChartView: View {
             .chartScrollPosition(initialX: initialScrollX)
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private func legendDot(color: Color, text: String) -> some View {

@@ -10,7 +10,7 @@ struct ProgressAnalyticsSkeleton: View {
             }
             .padding(20)
             .frame(maxWidth: .infinity)
-            .appGlassSurface(level: .prominent)
+            .appCardSurface(level: .prominent)
 
             HStack(spacing: 12) {
                 ForEach(0..<3, id: \.self) { _ in
@@ -32,7 +32,7 @@ struct ProgressAnalyticsSkeleton: View {
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .appGlassSurface()
+                    .appCardSurface()
                 }
             }
         }
@@ -60,7 +60,7 @@ struct ProgressChartsSkeleton: View {
                 }
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .appGlassSurface()
+                .appCardSurface()
             }
         }
         .skeletonShimmer()

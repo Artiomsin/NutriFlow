@@ -60,7 +60,7 @@ struct HomePersonalizationLink: View {
                     .padding(.horizontal, 14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
-                    .appGlassSurface(level: .inset)
+                    .appCardSurface(level: .inset)
                 }
                 .buttonStyle(.plain)
             }

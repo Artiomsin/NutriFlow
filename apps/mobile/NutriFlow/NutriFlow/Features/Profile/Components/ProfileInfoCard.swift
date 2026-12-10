@@ -23,6 +23,6 @@ struct ProfileInfoCard: View {
                 .foregroundColor(AppColors.textPrimary)
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 }

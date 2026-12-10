@@ -57,7 +57,7 @@ struct GoalChangeSummaryCard: View {
                     }
                 }
                 .padding(12)
-                .appGlassSurface(level: .inset)
+                .appCardSurface(level: .inset)
 
                 Text("Recalculated from your updated plan.")
                     .font(.caption)
@@ -65,7 +65,7 @@ struct GoalChangeSummaryCard: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 

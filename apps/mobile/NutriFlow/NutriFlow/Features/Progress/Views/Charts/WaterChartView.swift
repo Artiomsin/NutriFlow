@@ -100,7 +100,7 @@ struct WaterChartView: View {
                 .font(.caption)
                 .foregroundStyle(AppColors.textSecondary)
         }
-        .padding().appGlassSurface()
+        .padding().appCardSurface()
     }
 
     private var selectedPoint: ChartDataPoint? {

@@ -64,7 +64,7 @@ struct WorkoutDetailView: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 
@@ -188,7 +188,7 @@ struct WorkoutDetailView: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private func stat(value: String, label: String) -> some View {
@@ -233,7 +233,7 @@ struct WorkoutDetailView: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .appGlassSurface()
+            .appCardSurface()
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Heart Rate")
@@ -253,7 +253,7 @@ struct WorkoutDetailView: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 
@@ -362,7 +362,7 @@ struct WorkoutDetailView: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 

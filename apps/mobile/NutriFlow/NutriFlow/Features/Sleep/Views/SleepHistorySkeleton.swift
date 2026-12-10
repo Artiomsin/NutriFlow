@@ -17,7 +17,7 @@ struct SleepHistorySkeleton: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .appGlassSurface()
+            .appCardSurface()
 
             VStack(alignment: .leading, spacing: 10) {
                 SkeletonBlock(width: 54, height: 14)
@@ -31,7 +31,7 @@ struct SleepHistorySkeleton: View {
                         SkeletonBlock(width: 42, height: 16)
                     }
                     .padding()
-                    .appGlassSurface()
+                    .appCardSurface()
                 }
             }
         }

@@ -22,7 +22,7 @@ struct ActivityCard: View {
             unavailablePrompt
         case .loading:
             activitySkeleton
-                .appGlassSurface(level: .prominent)
+                .appCardSurface(level: .prominent)
                 .skeletonShimmer()
         case .loaded(let activity):
             activityContent(activity)
@@ -57,7 +57,7 @@ struct ActivityCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity)
-        .appGlassSurface()
+        .appCardSurface()
     }
     
     private var deniedPrompt: some View {
@@ -75,7 +75,7 @@ struct ActivityCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity)
-        .appGlassSurface()
+        .appCardSurface()
     }
     
     private var unavailablePrompt: some View {
@@ -93,7 +93,7 @@ struct ActivityCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private func connectHealth() {
@@ -168,7 +168,7 @@ struct ActivityCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity)
-        .appGlassSurface(level: .prominent)
+        .appCardSurface(level: .prominent)
     }
     
     private var activitySkeleton: some View {
@@ -312,7 +312,6 @@ private struct ActivityMetric: View {
     return ActivityCard(vm: vm, stepGoal: 3444, activeCaloriesGoal: 455)
         .padding()
         .background(AppColors.background)
-        .environment(\.glassEffectsMode, .subtle)
         
 }
 

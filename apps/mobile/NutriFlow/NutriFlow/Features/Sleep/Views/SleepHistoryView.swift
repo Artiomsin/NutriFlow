@@ -136,7 +136,7 @@ struct SleepHistoryView: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private func nightRow(_ night: HealthKitSleep) -> some View {
@@ -169,7 +169,7 @@ struct SleepHistoryView: View {
             }
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 }
 
@@ -217,7 +217,7 @@ private struct NightDetailView: View {
             )
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var timelineChart: some View {
@@ -390,7 +390,7 @@ private struct NightDetailView: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private func legendItem(_ text: String, _ color: Color) -> some View {

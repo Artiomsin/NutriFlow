@@ -100,7 +100,7 @@ struct GoalPlanSummaryCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var header: some View {

@@ -41,7 +41,7 @@ struct GoalRecommendationCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var header: some View {
@@ -115,7 +115,7 @@ struct GoalRecommendationCard: View {
             }
         }
         .padding(12)
-        .appGlassSurface(level: .inset)
+        .appCardSurface(level: .inset)
     }
 
     private var reasonLines: some View {
@@ -149,7 +149,7 @@ struct GoalRecommendationCard: View {
                     .foregroundColor(AppColors.accent)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
-                    .appGlassSurface(level: .inset)
+                    .appCardSurface(level: .inset)
                     .overlay(
                         RoundedRectangle(cornerRadius: AppRadius.medium)
                             .stroke(AppColors.accent, lineWidth: 1.5)
@@ -307,7 +307,7 @@ struct GoalPersonalizationSection: View {
                     }
                     .padding()
                     .frame(maxWidth: .infinity)
-                    .appGlassSurface(level: .inset)
+                    .appCardSurface(level: .inset)
                 }
                 .disabled(isProcessing)
                 .opacity(isProcessing ? 0.6 : 1)
@@ -365,7 +365,7 @@ private struct NextGoalReviewCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface()
+        .appCardSurface()
     }
 }
 

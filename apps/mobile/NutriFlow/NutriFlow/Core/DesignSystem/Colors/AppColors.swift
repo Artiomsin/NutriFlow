@@ -12,10 +12,6 @@ enum AppColors {
     static let textTertiary = Color("TextTertiary")
     static let textDisabled = Color("TextDisabled")
     
-    static let glassBorder = Color("GlassBorder")
-    static let glassSurface = Color("GlassSurface")
-    static let glassHighlight = Color("GlassHighlight")
-
     static let accent = Color("Accent")
     static let accentSecondary = Color("AccentSecondary")
     static let accentOnPrimary = Color("AccentOnPrimary")

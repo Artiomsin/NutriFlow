@@ -65,7 +65,7 @@ struct SleepCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var deniedPrompt: some View {
@@ -83,7 +83,7 @@ struct SleepCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var unavailablePrompt: some View {
@@ -97,7 +97,7 @@ struct SleepCard: View {
         }
         .frame(maxWidth: .infinity)
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var emptyPrompt: some View {
@@ -113,7 +113,7 @@ struct SleepCard: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
         .padding(.horizontal, AppSpacing.paddingHorizontal)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private func sleepContent(_ sleep: HealthKitSleep) -> some View {
@@ -204,7 +204,7 @@ struct SleepCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface(level: .prominent)
+        .appCardSurface(level: .prominent)
     }
 
     private func hours(_ seconds: Double) -> String {
@@ -300,7 +300,7 @@ struct SleepCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface(level: .prominent)
+        .appCardSurface(level: .prominent)
         .accessibilityLabel("Loading sleep data")
     }
 

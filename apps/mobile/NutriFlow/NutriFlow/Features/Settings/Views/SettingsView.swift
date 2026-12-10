@@ -207,7 +207,7 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 12)
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 
@@ -230,7 +230,7 @@ struct SettingsView: View {
             .tint(AppColors.accent)
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 14)
-            .appGlassSurface()
+            .appCardSurface()
 
             Toggle("Achievement notifications", isOn: Binding(
                 get: { achievementNotificationService.isAchievementNotificationsEnabled },
@@ -241,7 +241,7 @@ struct SettingsView: View {
             .tint(AppColors.accent)
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 14)
-            .appGlassSurface()
+            .appCardSurface()
 
             VStack(spacing: 0) {
                 Toggle("Water reminder", isOn: Binding(
@@ -264,7 +264,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 14)
-            .appGlassSurface()
+            .appCardSurface()
 
             #if DEBUG
             Button(role: .destructive) {
@@ -275,7 +275,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 14)
-            .appGlassSurface()
+            .appCardSurface()
             #endif
         }
     }
@@ -361,31 +361,10 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .tint(AppColors.accent)
-
-                Divider().opacity(0.3)
-
-                Toggle(
-                    isOn: Binding(
-                        get: { themeStore.glassEffectsMode == GlassEffectsMode.subtle },
-                        set: { isEnabled in
-                            themeStore.glassEffectsMode = isEnabled ? GlassEffectsMode.subtle : GlassEffectsMode.off
-                        }
-                    )
-                ) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Glass Effects")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(AppColors.textPrimary)
-                        Text("Use subtle glass on supported interface elements.")
-                            .font(.caption)
-                            .foregroundStyle(AppColors.textSecondary)
-                    }
-                }
-                .tint(AppColors.accent)
             }
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 14)
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
     
@@ -432,7 +411,7 @@ struct SettingsView: View {
                     label: { $0 == .kcal ? "kcal" : "kJ" }
                 )
             }
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 
@@ -581,7 +560,7 @@ struct SettingsView: View {
                     .padding(AppSpacing.paddingHorizontal)
                 }
             }
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 

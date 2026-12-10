@@ -187,7 +187,7 @@ struct FoodServingsView: View {
             .fixedSize(horizontal: true, vertical: false)
         }
         .padding(14)
-        .appGlassSurface(cornerRadius: AppRadius.large)
+        .appCardSurface(cornerRadius: AppRadius.large)
     }
 
     @ViewBuilder

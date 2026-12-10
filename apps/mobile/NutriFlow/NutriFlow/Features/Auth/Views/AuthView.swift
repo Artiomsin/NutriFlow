@@ -125,7 +125,7 @@ struct AuthView: View {
             }
         }
         .padding(16)
-        .appGlassSurface(level: .raised)
+        .appCardSurface(level: .raised)
     }
 
     private var appleSignInButton: some View {

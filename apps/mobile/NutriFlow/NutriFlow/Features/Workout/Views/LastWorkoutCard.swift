@@ -25,7 +25,7 @@ struct LastWorkoutCard: View {
             WorkoutLatestErrorNotice(error: error, onRetry: onRetry)
         } else if state == .loading, workout == nil {
             workoutSkeleton
-                .appGlassSurface(level: .prominent)
+                .appCardSurface(level: .prominent)
                 .skeletonShimmer()
         } else {
             workoutContent
@@ -120,7 +120,7 @@ struct LastWorkoutCard: View {
         .accessibilityHint("Opens workout history")
         .padding()
         .frame(maxWidth: .infinity)
-        .appGlassSurface(level: .prominent)
+        .appCardSurface(level: .prominent)
     }
 
     
@@ -252,7 +252,7 @@ struct LastWorkoutCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 }
 
@@ -273,7 +273,7 @@ private struct WorkoutLatestErrorNotice: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .appGlassSurface()
+            .appCardSurface()
         } else {
             ErrorView(error: error, onRetry: onRetry)
         }

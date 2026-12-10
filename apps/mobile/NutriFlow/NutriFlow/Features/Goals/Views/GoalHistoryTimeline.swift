@@ -127,7 +127,7 @@ struct GoalHistoryTimeline: View {
                 )
         }
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var filters: some View {
@@ -210,7 +210,7 @@ struct GoalHistoryTimeline: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
-        .appGlassSurface()
+        .appCardSurface()
     }
 }
 

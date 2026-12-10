@@ -40,7 +40,7 @@ struct TodayWeightCardView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: WeightCardLayout.stableMinimumHeight, alignment: .topLeading)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var header: some View {

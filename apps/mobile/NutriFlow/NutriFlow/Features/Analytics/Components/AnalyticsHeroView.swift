@@ -47,7 +47,7 @@ struct AnalyticsHeroView: View {
                     }
                 }
                 .padding(16)
-                .appGlassSurface(level: .prominent)
+                .appCardSurface(level: .prominent)
             }
         }
     }

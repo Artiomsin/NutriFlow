@@ -155,7 +155,7 @@ struct GoalPlanView: View {
             }
         }
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     @ViewBuilder
@@ -202,7 +202,7 @@ struct GoalPlanView: View {
                 }
             }
             .padding(16)
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 
@@ -254,7 +254,7 @@ struct GoalPlanView: View {
             targetDateSection
         }
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var maintainPlanFields: some View {
@@ -286,7 +286,7 @@ struct GoalPlanView: View {
             )
         }
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var targetDateSection: some View {
@@ -316,7 +316,7 @@ struct GoalPlanView: View {
                         .foregroundStyle(AppColors.accent)
                 }
                 .padding(12)
-                .appGlassSurface(level: .inset)
+                .appCardSurface(level: .inset)
 
                 DatePicker(
                     "Target date",
@@ -328,7 +328,7 @@ struct GoalPlanView: View {
                 .datePickerStyle(.graphical)
                 .tint(AppColors.accent)
                 .padding(8)
-                .appGlassSurface(level: .inset)
+                .appCardSurface(level: .inset)
 
             }
 
