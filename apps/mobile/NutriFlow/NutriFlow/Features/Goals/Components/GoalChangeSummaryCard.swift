@@ -22,7 +22,7 @@ struct GoalChangeSummaryCard: View {
 
     let changes: [Change]
 
-    @State private var prefsStore = PreferencesStore.shared
+    let prefsStore = PreferencesStore.shared
 
     @ViewBuilder
     var body: some View {

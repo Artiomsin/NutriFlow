@@ -12,24 +12,30 @@ struct GoalPlanSummaryCard: View {
     @State private var clearingMetrics: Set<GoalMetricKey> = []
     @State private var prefsStore = PreferencesStore.shared
 
-    private var isManual: Bool {
-        goals.mode == .manual || goals.source == "user"
+    private var fixedMetrics: [GoalMetricKey] {
+        // Fields may arrive in fixedMetrics, in manualOverrides, or in both
+        // at once — combine them, matching the goals management screen.
+        let fixed = Set(goals.fixedMetrics ?? [])
+        let overridden = Set((goals.manualOverrides ?? [:]).keys)
+        let all = fixed.union(overridden)
+
+        return GoalMetricKey.allCases.filter { all.contains($0) }
     }
 
-    private var fixedMetrics: [GoalMetricKey] {
-        if let fixed = goals.fixedMetrics {
-            return GoalMetricKey.allCases.filter { fixed.contains($0) }
-        }
-        if let overrides = goals.manualOverrides {
-            return GoalMetricKey.allCases.filter { overrides[$0] != nil }
-        }
-        return []
+    private var isLegacyManualMode: Bool {
+        goals.mode == .manual && fixedMetrics.isEmpty
     }
 
     private var modeText: String {
-        guard isManual else { return "Automatic" }
-        guard !fixedMetrics.isEmpty else { return "Manual" }
-        return "Manual · \(fixedMetrics.count) fields fixed"
+        if isLegacyManualMode {
+            return "Manual"
+        }
+
+        if !fixedMetrics.isEmpty {
+            return "Automatic · \(fixedMetrics.count) fields fixed"
+        }
+
+        return "Automatic"
     }
 
     private var targetText: String? {
@@ -87,7 +93,7 @@ struct GoalPlanSummaryCard: View {
             }
             row(title: "Estimated completion", value: estimatedCompletionText)
 
-            if isManual && !fixedMetrics.isEmpty {
+            if !fixedMetrics.isEmpty {
                 Divider().opacity(0.3)
                 fixedFieldsControl
             }

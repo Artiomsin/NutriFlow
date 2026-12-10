@@ -97,6 +97,7 @@ struct GoalHistoryCard: View {
                 .buttonStyle(.plain)
             }
         }
+        .animation(.easeInOut(duration: 0.25), value: isExpanded)
         .padding(.horizontal, AppSpacing.paddingHorizontal)
         .padding(.vertical, 12)
         .appGlassSurface()

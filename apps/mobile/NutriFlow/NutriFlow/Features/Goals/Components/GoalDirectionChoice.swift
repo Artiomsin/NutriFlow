@@ -27,9 +27,6 @@ struct GoalDirectionChoice: View {
             .background {
                 RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
                     .fill(isSelected ? AppColors.accent : AppColors.surfaceSecondary)
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
                     .stroke(
                         isSelected ? AppColors.accent : AppColors.border,
                         lineWidth: isSelected ? 1.5 : 1
