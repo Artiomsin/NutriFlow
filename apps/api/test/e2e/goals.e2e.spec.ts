@@ -344,7 +344,7 @@ describe('goals routes', () => {
       .expect(400);
   });
 
-  it('manual mode creates suggestion on recalculate and allows dismiss', async () => {
+  it('recalculate preserves manually fixed goals while keeping automatic mode', async () => {
     const token = await register();
     await createProfile(token);
 
@@ -359,81 +359,13 @@ describe('goals routes', () => {
       .set(auth(token))
       .expect(201);
 
-    expect(recalc.body.mode).toBe('manual');
-    expect(recalc.body.suggestedGoals).toBeDefined();
+    expect(recalc.body.mode).toBe('auto');
+    expect(recalc.body.dailyCaloriesGoal).toBe(2300);
 
-    const dismissed = await http()
-      .post('/api/goals/dismiss-suggestion')
-      .set(auth(token))
-      .expect(201);
-    expect(dismissed.body.suggestedGoals == null).toBe(true);
-  });
+    expect(recalc.body.fixedMetrics).toContain('dailyCaloriesGoal');
+    expect(recalc.body.manualOverrides.dailyCaloriesGoal.value).toBe(2300);
 
-  it('manual suggestion can be partially applied', async () => {
-    const token = await register();
-    await createProfile(token);
-
-    await http()
-      .patch('/api/goals')
-      .set(auth(token))
-      .send({ dailyCaloriesGoal: 2300 })
-      .expect(200);
-
-    const recalc = await http()
-      .post('/api/goals/calculate')
-      .set(auth(token))
-      .expect(201);
-    expect(recalc.body.suggestedGoals).toBeDefined();
-
-    const applied = await http()
-      .post('/api/goals/apply-suggestion')
-      .set(auth(token))
-      .send({ metrics: ['dailyWaterGoal'] })
-      .expect(201);
-
-    expect(applied.body.mode).toBe('manual');
-    expect(applied.body.dailyCaloriesGoal).toBe(2300);
-  });
-
-  it('applying the suggestion after the last override is cleared switches to auto mode', async () => {
-    const token = await register();
-    await createProfile(token);
-
-    await http()
-      .patch('/api/goals')
-      .set(auth(token))
-      .send({ dailyCaloriesGoal: 2300, dailyProteinGoal: 140 })
-      .expect(200);
-
-    const manual = await http()
-      .post('/api/goals/calculate')
-      .set(auth(token))
-      .expect(201);
-    expect(manual.body.mode).toBe('manual');
-
-    await http()
-      .post('/api/goals/clear-manual-override')
-      .set(auth(token))
-      .send({ metric: 'dailyCaloriesGoal' })
-      .expect(201);
-
-    const lastCleared = await http()
-      .post('/api/goals/clear-manual-override')
-      .set(auth(token))
-      .send({ metric: 'dailyProteinGoal' })
-      .expect(201);
-    expect(lastCleared.body.manualOverrides == null).toBe(true);
-    expect(lastCleared.body.suggestedGoals).toBeDefined();
-
-    const applied = await http()
-      .post('/api/goals/apply-suggestion')
-      .set(auth(token))
-      .expect(201);
-
-    expect(applied.body.mode).toBe('auto');
-    expect(applied.body.source).toBe('initial');
-    expect(applied.body.manualOverrides == null).toBe(true);
-    expect(applied.body.suggestedGoals == null).toBe(true);
+    expect(recalc.body.suggestedGoals).toBeUndefined();
   });
 
   it('new-cycle maintain sets maintain range and reapplies goals', async () => {
@@ -499,31 +431,25 @@ describe('goals routes', () => {
       .expect(201);
     expect(calculated.body.dailyCaloriesGoal).toEqual(expect.any(Number));
 
-    // 3) Manual suggestion / partial apply
+    // 3) Hybrid recalculate preserves manually fixed calories
     await http()
       .patch('/api/goals')
       .set(auth(token))
       .send({ dailyCaloriesGoal: 2300 })
       .expect(200);
+
     const recalc = await http()
       .post('/api/goals/calculate')
       .set(auth(token))
       .expect(201);
-    expect(recalc.body.mode).toBe('manual');
-    expect(recalc.body.suggestedGoals).toBeDefined();
 
-    const partialApplied = await http()
-      .post('/api/goals/apply-suggestion')
-      .set(auth(token))
-      .send({ metrics: ['dailyWaterGoal'] })
-      .expect(201);
-    expect(partialApplied.body.mode).toBe('manual');
-    expect(partialApplied.body.dailyCaloriesGoal).toBe(2300);
+    expect(recalc.body.mode).toBe('auto');
+    expect(recalc.body.dailyCaloriesGoal).toBe(2300);
 
-    await http()
-      .post('/api/goals/dismiss-suggestion')
-      .set(auth(token))
-      .expect(201);
+    expect(recalc.body.fixedMetrics).toContain('dailyCaloriesGoal');
+    expect(recalc.body.manualOverrides.dailyCaloriesGoal.value).toBe(2300);
+
+    expect(recalc.body.suggestedGoals).toBeUndefined();
 
     // 4) Progress apply stale-check / no-action guard
     const progress = await http()
@@ -648,62 +574,5 @@ describe('goals routes', () => {
     expect(profileAfterCycle.body.goal).toBe('maintain');
     expect(Number(profileAfterCycle.body.targetWeightMinKg)).toBe(78);
     expect(Number(profileAfterCycle.body.targetWeightMaxKg)).toBe(82);
-  });
-
-  it('real DB lifecycle: manual overrides then reset-to-automatic restores auto mode', async () => {
-    const token = await register();
-    await http()
-      .post('/api/profiles')
-      .set(auth(token))
-      .send({
-        weight: 80,
-        height: 170,
-        age: 30,
-        gender: 'female',
-        goal: 'lose',
-        activityLevel: 'medium',
-        targetWeightKg: 72,
-      })
-      .expect(201);
-
-    const initial = await http()
-      .post('/api/goals/calculate')
-      .set(auth(token))
-      .expect(201);
-    expect(initial.body.mode).toBe('auto');
-    const autoCalories = initial.body.dailyCaloriesGoal;
-
-    await http()
-      .patch('/api/goals')
-      .set(auth(token))
-      .send({ dailyCaloriesGoal: autoCalories + 300 })
-      .expect(200);
-
-    const manual = await http().get('/api/goals').set(auth(token)).expect(200);
-    expect(manual.body.mode).toBe('manual');
-    expect(manual.body.dailyCaloriesGoal).toBe(autoCalories + 300);
-
-    const recalc = await http()
-      .post('/api/goals/calculate')
-      .set(auth(token))
-      .expect(201);
-    expect(recalc.body.mode).toBe('manual');
-    expect(recalc.body.suggestedGoals).toBeDefined();
-
-    const reset = await http()
-      .post('/api/goals/reset-to-automatic')
-      .set(auth(token))
-      .expect(201);
-    expect(reset.body.mode).toBe('auto');
-    expect(reset.body.source).toBe('initial');
-    expect(reset.body.dailyCaloriesGoal).toBe(autoCalories);
-    expect(reset.body.suggestedGoals == null).toBe(true);
-
-    const afterReset = await http()
-      .get('/api/goals')
-      .set(auth(token))
-      .expect(200);
-    expect(afterReset.body.mode).toBe('auto');
-    expect(afterReset.body.dailyCaloriesGoal).toBe(autoCalories);
   });
 });
