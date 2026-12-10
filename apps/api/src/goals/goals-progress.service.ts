@@ -1091,6 +1091,18 @@ export class GoalsProgressService {
     }
   }
 
+  async logPreviewSuggestionEvent(
+    userId: string,
+    eventName: 'preview_suggestion_applied' | 'preview_suggestion_dismissed',
+    payload?: Record<string, unknown> | null,
+  ) {
+    await this.logProgressEvent(userId, eventName, {
+      source: 'goals_plan',
+      screen: 'GoalPlanView',
+      payload: payload ?? null,
+    });
+  }
+
   async snoozeMicroAdjustment(userId: string, days = 7) {
     const safeDays = clamp(Math.round(days), 1, 30);
     const until = new Date(Date.now() + safeDays * DAY_MS);
