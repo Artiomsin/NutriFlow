@@ -39,7 +39,6 @@ import {
   diffGoalMetrics,
   diffGoalPlan,
   EMPTY_GOAL_PLAN,
-  GOAL_METRIC_KEYS,
   planFromBasis,
 } from './goal-versions';
 import type {
@@ -60,6 +59,13 @@ import {
 import { applyMicroOffset, microOffsetFromBasis } from './goals-micro';
 
 type DatabaseExecutor = Pick<Db, 'select' | 'insert' | 'update' | 'execute'>;
+
+type GoalState = UserGoals & {
+  mode: GoalMode;
+  manualOverrides: ManualGoalOverrides | null;
+  fixedMetrics: GoalMetricKey[];
+  estimatedCompletion?: Record<string, unknown> | null;
+};
 
 export interface CalculateOptions {
   forceAutomatic?: boolean;
@@ -82,14 +88,23 @@ export class GoalsService {
    * Without date, returns the active goal state (enriched).
    * With date, returns the goal version effective during that calendar day.
    */
-  async findByUserId(userId: string, date?: string) {
+  async findByUserId(userId: string): Promise<GoalState>;
+  async findByUserId(userId: string, date: string): Promise<UserGoals>;
+  async findByUserId(
+    userId: string,
+    date?: string,
+  ): Promise<GoalState | UserGoals> {
     if (date !== undefined) {
       return this.findVersionForDate(userId, date);
     }
+
     return this.getCurrentState(userId);
   }
 
-  async getCurrentState(userId: string, executor: DatabaseExecutor = this.db) {
+  async getCurrentState(
+    userId: string,
+    executor: DatabaseExecutor = this.db,
+  ): Promise<GoalState> {
     const existing = await this.findActiveRow(userId, executor);
     if (!existing) {
       throw new NotFoundException('Goals not found');
@@ -276,17 +291,22 @@ export class GoalsService {
     const calculation = calculateRecommendedMetrics(input);
     const existing = await this.findActiveRow(userId, this.db);
     const applied = existing ? rowToGoalMetrics(existing) : null;
-    const mode: GoalMode = existing
-      ? ((existing.mode as GoalMode | null) ?? modeFromSource(existing.source))
-      : 'auto';
     const manualOverrides =
       (existing?.manualOverrides as ManualGoalOverrides | null) ?? null;
+
     const fixedMetrics = getFixedMetricKeys(manualOverrides);
+
+    const storedMode: GoalMode = existing
+      ? ((existing.mode as GoalMode | null) ?? modeFromSource(existing.source))
+      : 'auto';
+
+    // A plan with individual fixed fields is still an automatic plan.
+    const mode: GoalMode = fixedMetrics.length > 0 ? 'auto' : storedMode;
 
     let constrainedSuggestion: ReturnType<
       typeof buildManualModeSuggestion
     > | null = null;
-    if (mode === 'manual' && applied) {
+    if (fixedMetrics.length > 0 && applied) {
       constrainedSuggestion = buildManualModeSuggestion({
         applied,
         recommended: calculation.metrics,
@@ -450,219 +470,163 @@ export class GoalsService {
         }
       }
 
-      // Manual user edit: apply only the edited fields as manual, clear the
-      // stale suggestion, then rebuild a coherent suggestion for the nutrition
-      // group. The edit itself is never overwritten by that recalculation.
-      const saved = await this.replaceCurrentGoals(
-        userId,
-        existing,
-        nextMetrics,
-        'user',
-        'user_edit',
-        tx,
-        {
-          mode: 'manual',
-          clearSuggestion: true,
-          manualOverrides,
-          appliedBasis: {
-            editedManually: true,
-            fixedFields: Object.keys(manualOverrides),
-          },
-        },
-      );
-
+      const fixedMetrics = getFixedMetricKeys(manualOverrides);
       const nutritionEdited = NUTRITION_METRIC_KEYS.some((key) =>
         patchKeys.includes(key),
       );
-      if (!nutritionEdited) return saved;
 
-      try {
-        return await this.calculate(userId, tx, {
-          reason: 'manual_nutrition_edit',
-          trigger: 'recalculate_requested',
-        });
-      } catch (error) {
-        // A manual edit must still succeed when no usable profile exists for a
-        // recalculation. The applied values stay exactly as the user set them.
-        if (
-          error instanceof NotFoundException ||
-          error instanceof BadRequestException
-        ) {
-          return saved;
-        }
-        throw error;
-      }
-    });
-  }
+      const existingMode =
+        (existing?.mode as GoalMode | null) ??
+        (existing ? modeFromSource(existing.source) : 'auto');
+      const existingFixedMetrics = getFixedMetricKeys(
+        (existing?.manualOverrides as ManualGoalOverrides | null) ?? null,
+      );
+      const isGlobalManual =
+        existingMode === 'manual' && existingFixedMetrics.length === 0;
 
-  async applySuggestion(userId: string, selectedMetrics?: GoalMetricKey[]) {
-    return this.db.transaction(async (tx) => {
-      await this.acquireUserLock(userId, tx);
-      const existing = await this.findActiveRow(userId, tx);
-      if (!existing) {
-        throw new NotFoundException('Goals not found');
-      }
-      if (!existing.suggestedGoals) {
-        throw new BadRequestException('No pending suggestion to apply');
-      }
-
-      const suggested = existing.suggestedGoals as GoalMetrics;
-      const applied = rowToGoalMetrics(existing);
-      const mode =
-        (existing.mode as GoalMode | null) ?? modeFromSource(existing.source);
-
-      let nextMetrics: GoalMetrics;
-      let remainingSuggestion: GoalMetrics | null = null;
-
-      if (!selectedMetrics || selectedMetrics.length === 0) {
-        nextMetrics = { ...suggested };
-      } else {
-        const selected = new Set<GoalMetricKey>(selectedMetrics);
-        // Nutrition consistency: if any nutrition metric selected, apply the whole nutrition group
-        // from suggestion to avoid inconsistent calories/macros.
-        if (NUTRITION_METRIC_KEYS.some((k) => selected.has(k))) {
-          for (const k of NUTRITION_METRIC_KEYS) selected.add(k);
+      // Global manual mode: keep the whole plan manual (no auto recalculation),
+      // but still allow explicit user edits.
+      if (isGlobalManual) {
+        const prevMetrics = existing ? rowToGoalMetrics(existing) : EMPTY_GOALS_METRICS;
+        if (existing && goalMetricsEqual(prevMetrics, nextMetrics)) {
+          return this.toGoalState(existing);
         }
 
-        nextMetrics = { ...applied };
-        for (const key of selected) {
-          nextMetrics[key] = suggested[key] ?? null;
-        }
+        return this.replaceCurrentGoals(
+          userId,
+          existing,
+          nextMetrics,
+          'user',
+          'user_edit',
+          tx,
+          {
+            mode: 'manual',
+            clearManualOverrides: true,
+            appliedBasis: {
+              ...((existing?.appliedBasis as Record<string, unknown> | null) ??
+                {}),
+              editedManually: true,
+              manualMode: true,
+            },
+          },
+        );
+      }
 
-        // Keep unselected suggestion fields that still differ from the new applied state.
-        const remaining: GoalMetrics = { ...nextMetrics };
-        let hasRemaining = false;
-        for (const key of GOAL_METRIC_KEYS as GoalMetricKey[]) {
-          if (selected.has(key)) {
-            remaining[key] = nextMetrics[key] ?? null;
-            continue;
+      let finalMetrics = nextMetrics;
+      let appliedBasis: Record<string, unknown> = {
+        editedManually: true,
+        fixedFields: Object.keys(manualOverrides),
+      };
+      let estimatedCompletion: Record<string, unknown> | null | undefined;
+
+      // Recalculate dependent nutrition in one pass so manual edit creates a
+      // single goal version (no "edit" + "recalculate" double history entry).
+      if (nutritionEdited) {
+        try {
+          const [profile] = await tx
+            .select()
+            .from(userProfiles)
+            .where(eq(userProfiles.userId, userId))
+            .limit(1);
+
+          if (!profile) {
+            throw new NotFoundException('Profile not found');
           }
-          const sugVal = suggested[key] ?? null;
-          const nextVal = nextMetrics[key] ?? null;
-          if (sugVal !== nextVal) {
-            remaining[key] = sugVal;
-            hasRemaining = true;
-          } else {
-            remaining[key] = nextVal;
+
+          const input = mapProfileRowToInput(profile);
+          if (!input) {
+            throw new BadRequestException(
+              'Not enough profile data to calculate goals. Provide weight, height, age, gender, goal and activityLevel.',
+            );
+          }
+
+          const calculation = calculateRecommendedMetrics(input);
+          const carriedMicro = applyMicroOffset(
+            calculation.metrics,
+            microOffsetFromBasis(existing?.appliedBasis),
+            calculation.calories,
+          );
+          const targetMetrics = carriedMicro.metrics;
+          const baseBasis = carriedMicro.offsetKcal
+            ? {
+                ...this.buildAppliedBasis(profile, calculation),
+                microOffsetKcal: carriedMicro.offsetKcal,
+              }
+            : this.buildAppliedBasis(profile, calculation);
+
+          const constrained =
+            fixedMetrics.length > 0
+              ? buildManualModeSuggestion({
+                  applied: targetMetrics,
+                  recommended: targetMetrics,
+                  overrides: manualOverrides,
+                  profileInput: input,
+                  recommendedCalories: {
+                    minSafeCalories: calculation.calories.minSafeCalories,
+                    maxSafeCalories: calculation.calories.maxSafeCalories,
+                  },
+                })
+              : null;
+
+          finalMetrics = constrained?.suggested ?? targetMetrics;
+          appliedBasis = {
+            ...baseBasis,
+            editedManually: true,
+            fixedFields: Object.keys(manualOverrides),
+          };
+          estimatedCompletion = this.computePlannedEstimatedCompletion(
+            {
+              goal: profile.goal,
+              targetWeightKg: profile.targetWeightKg,
+              currentWeightKg: profile.weight,
+              timeZone: profile.timeZone,
+            },
+            calculation,
+          );
+        } catch (error) {
+          // A manual edit must still succeed when no usable profile exists for a
+          // recalculation. The applied values stay exactly as the user set them.
+          if (
+            !(error instanceof NotFoundException) &&
+            !(error instanceof BadRequestException)
+          ) {
+            throw error;
           }
         }
-        remainingSuggestion = hasRemaining ? remaining : null;
       }
 
-      const prevOverrides =
-        (existing.manualOverrides as ManualGoalOverrides | null) ?? null;
-      let manualOverrides = prevOverrides;
-      if (mode === 'manual' && prevOverrides) {
-        const nowIso = new Date().toISOString();
-        const next: ManualGoalOverrides = { ...prevOverrides };
-        const keysToSync =
-          selectedMetrics && selectedMetrics.length > 0
-            ? new Set<GoalMetricKey>(
-                selectedMetrics.length
-                  ? ((): GoalMetricKey[] => {
-                      const s = new Set<GoalMetricKey>(selectedMetrics);
-                      if (NUTRITION_METRIC_KEYS.some((k) => s.has(k)))
-                        NUTRITION_METRIC_KEYS.forEach((k) => s.add(k));
-                      return Array.from(s);
-                    })()
-                  : [],
-              )
-            : new Set(GOAL_METRIC_KEYS as GoalMetricKey[]);
-        for (const key of keysToSync) {
-          if (next[key]) {
-            const value = nextMetrics[key];
-            if (value == null) delete next[key];
-            else next[key] = { value, setAt: nowIso };
-          }
-        }
-        manualOverrides = next;
-      }
+      const prevManualOverrides =
+        (existing?.manualOverrides as ManualGoalOverrides | null) ?? null;
+      const prevMode =
+        (existing?.mode as GoalMode | null) ??
+        (existing ? modeFromSource(existing.source) : 'auto');
+      const sameManualOverrides =
+        JSON.stringify(prevManualOverrides) === JSON.stringify(manualOverrides);
 
-      // Applying a suggestion is normally an explicit one-off approval, so the
-      // manual mode stays manual. The exception is the last fixed field: once
-      // its cleared-field suggestion is applied, the user has effectively
-      // approved running every goal automatically, so promote to auto mode.
-      const suggestionBasis =
-        (existing.suggestionBasis as Record<string, unknown> | null) ?? null;
-      const clearedFields = Array.isArray(suggestionBasis?.clearedFields)
-        ? (suggestionBasis.clearedFields as GoalMetricKey[])
-        : [];
-      const promoteToAuto =
-        mode === 'manual' &&
-        prevOverrides == null &&
-        clearedFields.length > 0 &&
-        remainingSuggestion == null;
-      const effectiveMode: GoalMode = promoteToAuto ? 'auto' : mode;
-      const source: GoalSource = promoteToAuto
-        ? 'initial'
-        : mode === 'manual'
-          ? 'user'
-          : existing.source === 'personalized'
-            ? 'personalized'
-            : 'initial';
+      // No-op edit: avoid creating a noisy history version.
+      if (
+        existing &&
+        prevMode === 'auto' &&
+        sameManualOverrides &&
+        goalMetricsEqual(rowToGoalMetrics(existing), finalMetrics)
+      ) {
+        return this.toGoalState(existing, estimatedCompletion);
+      }
 
       return this.replaceCurrentGoals(
         userId,
         existing,
-        nextMetrics,
-        source,
-        promoteToAuto
-          ? 'manual_reset_to_automatic'
-          : selectedMetrics?.length
-            ? 'suggestion_partially_applied'
-            : 'suggestion_applied',
+        finalMetrics,
+        'user',
+        'user_edit',
         tx,
         {
-          mode: effectiveMode,
-          clearSuggestion: remainingSuggestion == null,
-          suggestedGoals: remainingSuggestion,
-          suggestionReason:
-            remainingSuggestion == null
-              ? null
-              : (existing.suggestionReason ?? null),
-          suggestedAt:
-            remainingSuggestion == null
-              ? null
-              : (existing.suggestedAt ?? new Date()),
-          suggestionBasis:
-            remainingSuggestion == null
-              ? null
-              : ((existing.suggestionBasis as Record<string, unknown> | null) ??
-                null),
-          manualOverrides: promoteToAuto ? null : manualOverrides,
-          appliedBasis: {
-            fromSuggestion: true,
-            partial: !!(selectedMetrics && selectedMetrics.length > 0),
-            selectedMetrics: selectedMetrics ?? null,
-            suggestionReason: existing.suggestionReason ?? null,
-          },
+          mode: 'auto',
+          manualOverrides,
+          appliedBasis,
+          estimatedCompletion,
         },
       );
-    });
-  }
-
-  async dismissSuggestion(userId: string) {
-    return this.db.transaction(async (tx) => {
-      await this.acquireUserLock(userId, tx);
-      const existing = await this.findActiveRow(userId, tx);
-      if (!existing) {
-        throw new NotFoundException('Goals not found');
-      }
-      if (!existing.suggestedGoals && !existing.suggestionReason) {
-        return this.toGoalState(existing);
-      }
-      const [updated] = await tx
-        .update(userGoals)
-        .set({
-          suggestedGoals: null,
-          suggestionReason: null,
-          suggestedAt: null,
-          suggestionBasis: null,
-          updatedAt: new Date(),
-        })
-        .where(eq(userGoals.id, existing.id))
-        .returning();
-      return this.toGoalState(updated ?? existing);
     });
   }
 
@@ -681,7 +645,11 @@ export class GoalsService {
       const clearedFields = Object.keys(overrides) as GoalMetricKey[];
       await tx
         .update(userGoals)
-        .set({ manualOverrides: null, updatedAt: new Date() })
+        .set({
+          manualOverrides: null,
+          mode: 'auto',
+          updatedAt: new Date(),
+        })
         .where(eq(userGoals.id, existing.id));
       // Refresh suggestion under current mode with no overrides.
       return this.calculate(userId, tx, {
@@ -709,7 +677,11 @@ export class GoalsService {
       const normalized = Object.keys(next).length > 0 ? next : null;
       await tx
         .update(userGoals)
-        .set({ manualOverrides: normalized, updatedAt: new Date() })
+        .set({
+          manualOverrides: normalized,
+          mode: 'auto',
+          updatedAt: new Date(),
+        })
         .where(eq(userGoals.id, existing.id));
       return this.calculate(userId, tx, {
         reason: 'manual_override_cleared',
@@ -731,44 +703,55 @@ export class GoalsService {
   ) {
     return this.db.transaction(async (tx) => {
       await this.acquireUserLock(userId, tx);
+
       const existing = await this.findActiveRow(userId, tx);
+
       if (!existing) {
         throw new NotFoundException('Goals not found');
       }
-      const mode =
-        options?.mode ??
-        (existing.mode as GoalMode | null) ??
-        modeFromSource(existing.source);
-      const source =
-        options?.source ?? (mode === 'manual' ? 'user' : 'initial');
 
       const prevOverrides =
         (existing.manualOverrides as ManualGoalOverrides | null) ?? null;
-      let manualOverrides = prevOverrides;
-      if (prevOverrides && mode === 'manual') {
-        const nowIso = new Date().toISOString();
-        const next: ManualGoalOverrides = { ...prevOverrides };
-        for (const key of Object.keys(prevOverrides) as (keyof GoalMetrics)[]) {
-          const value = metrics[key];
-          if (value == null) delete next[key];
-          else next[key] = { value, setAt: nowIso };
+
+      const fixedMetrics = getFixedMetricKeys(prevOverrides);
+
+      // Individual manual overrides do not disable automatic recalculation.
+      const mode: GoalMode =
+        fixedMetrics.length > 0
+          ? 'auto'
+          : (options?.mode ??
+            (existing.mode as GoalMode | null) ??
+            modeFromSource(existing.source));
+
+      const source =
+        options?.source ?? (mode === 'manual' ? 'user' : 'initial');
+
+      // Never overwrite manually fixed metrics with progress adjustments.
+      const effectiveMetrics: GoalMetrics = { ...metrics };
+
+      for (const key of fixedMetrics) {
+        const override = prevOverrides?.[key];
+
+        if (override?.value != null) {
+          effectiveMetrics[key] = override.value;
         }
-        manualOverrides = next;
-      } else if (mode === 'auto') {
-        manualOverrides = null;
       }
 
       let appliedBasis = options?.appliedBasis ?? {
         fromProgressAdjustment: true,
       };
+
       if (options?.reason?.startsWith('micro_')) {
         // Micro adjustments can stack. Store the cumulative offset from the
         // profile-calculated plan so later recalculations can re-apply it.
         const applied = rowToGoalMetrics(existing);
         const previousOffset = microOffsetFromBasis(existing.appliedBasis);
+
         const delta =
-          (metrics.dailyCaloriesGoal ?? applied.dailyCaloriesGoal ?? 0) -
-          (applied.dailyCaloriesGoal ?? 0);
+          (effectiveMetrics.dailyCaloriesGoal ??
+            applied.dailyCaloriesGoal ??
+            0) - (applied.dailyCaloriesGoal ?? 0);
+
         appliedBasis = {
           ...appliedBasis,
           microOffsetKcal: roundNutrition(previousOffset + delta),
@@ -778,15 +761,13 @@ export class GoalsService {
       return this.replaceCurrentGoals(
         userId,
         existing,
-        metrics,
+        effectiveMetrics,
         source,
         options?.reason ?? 'progress_adjustment_applied',
         tx,
         {
           mode,
-          clearSuggestion: true,
-          manualOverrides,
-          clearManualOverrides: mode === 'auto',
+          manualOverrides: prevOverrides,
           appliedBasis,
         },
       );
@@ -796,9 +777,9 @@ export class GoalsService {
   /**
    * Recalculate goals from current profile.
    * - no active goal: create initial (auto, applied)
-   * - forceAutomatic: apply recommended (auto), clear suggestion
-   * - auto mode: apply if changed, clear suggestion
-   * - manual mode: keep applied, store/update suggestion when different
+   * - forceAutomatic: apply recommended (auto)
+   * - auto mode: apply if changed
+   * - manual mode: keep applied goals unchanged
    */
   async calculate(
     userId: string,
@@ -826,6 +807,45 @@ export class GoalsService {
       forceAutomatic: true,
       reason: 'manual_reset_to_automatic',
       trigger: 'manual_reset',
+    });
+  }
+
+  async setManualMode(userId: string) {
+    return this.db.transaction(async (tx) => {
+      await this.acquireUserLock(userId, tx);
+      const existing = await this.findActiveRow(userId, tx);
+      if (!existing) {
+        throw new NotFoundException('Goals not found');
+      }
+
+      const mode =
+        (existing.mode as GoalMode | null) ?? modeFromSource(existing.source);
+      const fixedMetrics = getFixedMetricKeys(
+        (existing.manualOverrides as ManualGoalOverrides | null) ?? null,
+      );
+
+      // Already in global manual mode.
+      if (mode === 'manual' && fixedMetrics.length === 0) {
+        return this.toGoalState(existing);
+      }
+
+      return this.replaceCurrentGoals(
+        userId,
+        existing,
+        rowToGoalMetrics(existing),
+        'user',
+        'manual_mode_enabled',
+        tx,
+        {
+          mode: 'manual',
+          clearManualOverrides: true,
+          appliedBasis: {
+            ...((existing.appliedBasis as Record<string, unknown> | null) ??
+              {}),
+            manualModeEnabled: true,
+          },
+        },
+      );
     });
   }
 
@@ -978,6 +998,7 @@ export class GoalsService {
     }
 
     const calculation = calculateRecommendedMetrics(input);
+
     const estimatedCompletion = this.computePlannedEstimatedCompletion(
       {
         goal: profile.goal,
@@ -987,10 +1008,12 @@ export class GoalsService {
       },
       calculation,
     );
+
     const existing = await this.findActiveRow(userId, executor);
 
     if (!existing) {
       const reason = options.reason ?? 'initial_calculation';
+
       return this.replaceCurrentGoals(
         userId,
         undefined,
@@ -1000,20 +1023,27 @@ export class GoalsService {
         executor,
         {
           mode: 'auto',
-          clearSuggestion: true,
           appliedBasis: this.buildAppliedBasis(profile, calculation),
           estimatedCompletion,
         },
       );
     }
 
+    const applied = rowToGoalMetrics(existing);
+
+    const manualOverrides =
+      (existing.manualOverrides as ManualGoalOverrides | null) ?? null;
+
+    const fixedMetrics = getFixedMetricKeys(manualOverrides);
+
     const mode: GoalMode = options.forceAutomatic
       ? 'auto'
       : ((existing.mode as GoalMode | null) ?? modeFromSource(existing.source));
-    const applied = rowToGoalMetrics(existing);
 
+    // Explicit full reset: remove every manual override.
     if (options.forceAutomatic) {
       const reason = options.reason ?? 'manual_reset_to_automatic';
+
       return this.replaceCurrentGoals(
         userId,
         existing,
@@ -1023,7 +1053,6 @@ export class GoalsService {
         executor,
         {
           mode: 'auto',
-          clearSuggestion: true,
           clearManualOverrides: true,
           appliedBasis: this.buildAppliedBasis(profile, calculation),
           estimatedCompletion,
@@ -1031,80 +1060,12 @@ export class GoalsService {
       );
     }
 
-    if (mode === 'manual') {
-      // Manual mode: never overwrite applied goals. Build a coherent suggestion
-      // that preserves explicit manual overrides and recalculates dependent fields.
-      const manualOverrides =
-        (existing.manualOverrides as ManualGoalOverrides | null) ?? null;
-      const constrained = buildManualModeSuggestion({
-        applied,
-        recommended: calculation.metrics,
-        overrides: manualOverrides,
-        profileInput: input,
-        recommendedCalories: {
-          minSafeCalories: calculation.calories.minSafeCalories,
-          maxSafeCalories: calculation.calories.maxSafeCalories,
-        },
-      });
-      const suggestionMetrics = constrained.suggested;
-      const suggestionDiffers = !goalMetricsEqual(applied, suggestionMetrics);
-      const previousClearedFields =
-        ((existing.suggestionBasis as Record<string, unknown> | null)
-          ?.clearedFields as GoalMetricKey[] | undefined) ?? [];
-      const clearedFields = [
-        ...new Set([
-          ...(options.clearedFields ?? []),
-          ...previousClearedFields,
-        ]),
-      ];
-      const now = new Date();
-      if (suggestionDiffers) {
-        const [updated] = await executor
-          .update(userGoals)
-          .set({
-            suggestedGoals: suggestionMetrics,
-            suggestionReason:
-              options.reason ?? options.trigger ?? 'recalculate_requested',
-            suggestedAt: now,
-            suggestionBasis: {
-              ...this.buildAppliedBasis(profile, calculation),
-              calculatedAt: now.toISOString(),
-              preservedFixedFields: constrained.preservedFixedFields,
-              recalculatedFields: constrained.recalculatedFields,
-              clearedFields,
-              warnings: [
-                ...(calculation.calories.warnings ?? []),
-                ...constrained.warnings,
-              ],
-              conflicts: constrained.conflicts,
-            },
-            updatedAt: now,
-          })
-          .where(eq(userGoals.id, existing.id))
-          .returning();
-        return this.toGoalState(updated ?? existing, estimatedCompletion);
-      }
-
-      // No difference: clear stale suggestion if present.
-      if (existing.suggestedGoals || existing.suggestionReason) {
-        const [updated] = await executor
-          .update(userGoals)
-          .set({
-            suggestedGoals: null,
-            suggestionReason: null,
-            suggestedAt: null,
-            suggestionBasis: null,
-            updatedAt: now,
-          })
-          .where(eq(userGoals.id, existing.id))
-          .returning();
-        return this.toGoalState(updated ?? existing, estimatedCompletion);
-      }
-
+    // Backward compatibility for legacy fully-manual plans.
+    // Manual plans without individual overrides remain unchanged.
+    if (mode === 'manual' && fixedMetrics.length === 0) {
       return this.toGoalState(existing, estimatedCompletion);
     }
 
-    // Auto mode: apply when changed.
     const reason =
       options.reason ??
       (options.trigger === 'weight_changed'
@@ -1116,13 +1077,15 @@ export class GoalsService {
             : 'profile_recalculation');
 
     // Re-apply an active quick adjustment on top of the freshly calculated
-    // base plan. Otherwise the next weigh-in would silently discard it.
+    // base plan.
     const carriedMicro = applyMicroOffset(
       calculation.metrics,
       microOffsetFromBasis(existing.appliedBasis),
       calculation.calories,
     );
+
     const targetMetrics = carriedMicro.metrics;
+
     const targetBasis = carriedMicro.offsetKcal
       ? {
           ...this.buildAppliedBasis(profile, calculation),
@@ -1130,37 +1093,53 @@ export class GoalsService {
         }
       : this.buildAppliedBasis(profile, calculation);
 
-    if (goalMetricsEqual(applied, targetMetrics)) {
-      // Keep applied basis fresh without creating a noisy new version.
-      const [updated] = await executor
-        .update(userGoals)
-        .set({
-          appliedBasis: targetBasis,
-          suggestedGoals: null,
-          suggestionReason: null,
-          suggestedAt: null,
-          suggestionBasis: null,
-          updatedAt: new Date(),
-        })
-        .where(eq(userGoals.id, existing.id))
-        .returning();
-      return this.toGoalState(updated ?? existing);
-    }
+    // Preserve fixed fields while recalculating all other metrics.
+    const manualSuggestion =
+      fixedMetrics.length > 0
+        ? buildManualModeSuggestion({
+            applied: targetMetrics,
+            recommended: targetMetrics,
+            overrides: manualOverrides,
+            profileInput: input,
+            recommendedCalories: {
+              minSafeCalories: calculation.calories.minSafeCalories,
+              maxSafeCalories: calculation.calories.maxSafeCalories,
+            },
+          })
+        : null;
+
+    const finalMetrics = manualSuggestion?.suggested ?? targetMetrics;
 
     const source: GoalSource =
       existing.source === 'personalized' ? 'personalized' : 'initial';
 
+    if (goalMetricsEqual(applied, finalMetrics)) {
+      // Update the basis and normalize hybrid plans to auto mode
+      // without creating an unnecessary goal version.
+      const [updated] = await executor
+        .update(userGoals)
+        .set({
+          mode: 'auto',
+          manualOverrides,
+          appliedBasis: targetBasis,
+          updatedAt: new Date(),
+        })
+        .where(eq(userGoals.id, existing.id))
+        .returning();
+
+      return this.toGoalState(updated ?? existing, estimatedCompletion);
+    }
+
     return this.replaceCurrentGoals(
       userId,
       existing,
-      targetMetrics,
+      finalMetrics,
       source,
       reason,
       executor,
       {
         mode: 'auto',
-        clearSuggestion: true,
-        clearManualOverrides: true,
+        manualOverrides,
         appliedBasis: targetBasis,
         estimatedCompletion,
       },
@@ -1295,11 +1274,6 @@ export class GoalsService {
     executor: DatabaseExecutor,
     opts?: {
       mode?: GoalMode;
-      clearSuggestion?: boolean;
-      suggestedGoals?: GoalMetrics | null;
-      suggestionReason?: string | null;
-      suggestedAt?: Date | null;
-      suggestionBasis?: Record<string, unknown> | null;
       clearManualOverrides?: boolean;
       manualOverrides?: ManualGoalOverrides | null;
       appliedBasis?: Record<string, unknown> | null;
@@ -1315,34 +1289,51 @@ export class GoalsService {
         ? opts.manualOverrides
         : ((existing?.manualOverrides as ManualGoalOverrides | null) ?? null);
 
-    if (
-      existing &&
-      existing.source === source &&
-      ((existing.mode as GoalMode | null) ??
-        modeFromSource(existing.source)) === mode &&
-      goalMetricsEqual(previousMetrics, nextMetrics) &&
-      !opts?.appliedBasis &&
-      opts?.manualOverrides === undefined &&
-      !opts?.clearManualOverrides
-    ) {
-      if (
-        opts?.clearSuggestion &&
-        (existing.suggestedGoals || existing.suggestionReason)
-      ) {
-        const [updated] = await executor
-          .update(userGoals)
-          .set({
-            suggestedGoals: null,
-            suggestionReason: null,
-            suggestedAt: null,
-            suggestionBasis: null,
-            updatedAt: new Date(),
-          })
-          .where(eq(userGoals.id, existing.id))
-          .returning();
-        return this.toGoalState(updated ?? existing, opts?.estimatedCompletion);
+    if (existing) {
+      const sameMode =
+        ((existing.mode as GoalMode | null) ??
+          modeFromSource(existing.source)) === mode;
+      const sameSource = existing.source === source;
+      const sameMetrics = goalMetricsEqual(previousMetrics, nextMetrics);
+      const sameOverrides = opts?.clearManualOverrides
+        ? existing.manualOverrides == null
+        : opts?.manualOverrides === undefined
+          ? true
+          : JSON.stringify(
+              (existing.manualOverrides as ManualGoalOverrides | null) ?? null,
+            ) === JSON.stringify(opts.manualOverrides ?? null);
+
+      // Production rule: create a new version only when user-visible goal state
+      // actually changes. If only basis/metadata needs refresh, update in place.
+      if (sameSource && sameMode && sameMetrics && sameOverrides) {
+        if (
+          opts?.appliedBasis ||
+          opts?.manualOverrides !== undefined ||
+          opts?.clearManualOverrides
+        ) {
+          const [updated] = await executor
+            .update(userGoals)
+            .set({
+              mode,
+              manualOverrides,
+              appliedBasis: await this.withPlanBasis(
+                userId,
+                executor,
+                opts.appliedBasis ??
+                  (existing.appliedBasis as Record<string, unknown> | null) ??
+                  null,
+              ),
+              updatedAt: new Date(),
+            })
+            .where(eq(userGoals.id, existing.id))
+            .returning();
+          return this.toGoalState(
+            updated ?? existing,
+            opts?.estimatedCompletion,
+          );
+        }
+        return this.toGoalState(existing, opts?.estimatedCompletion);
       }
-      return this.toGoalState(existing, opts?.estimatedCompletion);
     }
 
     const appliedBasis = await this.withPlanBasis(
@@ -1377,27 +1368,6 @@ export class GoalsService {
         mode,
         source,
         changeReason: reason,
-        suggestedGoals: opts?.clearSuggestion
-          ? null
-          : opts?.suggestedGoals !== undefined
-            ? opts.suggestedGoals
-            : ((existing?.suggestedGoals as GoalMetrics | null) ?? null),
-        suggestionReason: opts?.clearSuggestion
-          ? null
-          : opts?.suggestionReason !== undefined
-            ? opts.suggestionReason
-            : (existing?.suggestionReason ?? null),
-        suggestedAt: opts?.clearSuggestion
-          ? null
-          : opts?.suggestedAt !== undefined
-            ? opts.suggestedAt
-            : (existing?.suggestedAt ?? null),
-        suggestionBasis: opts?.clearSuggestion
-          ? null
-          : opts?.suggestionBasis !== undefined
-            ? opts.suggestionBasis
-            : ((existing?.suggestionBasis as Record<string, unknown> | null) ??
-              null),
         appliedBasis,
         manualOverrides,
         startedAt: now,
@@ -1426,32 +1396,26 @@ export class GoalsService {
   private toGoalState(
     row: UserGoals,
     estimatedCompletion?: Record<string, unknown> | null,
-  ) {
-    const applied = rowToGoalMetrics(row);
-    const suggested = (row.suggestedGoals as GoalMetrics | null) ?? null;
+  ): GoalState {
     const mode = (row.mode as GoalMode | null) ?? modeFromSource(row.source);
+
     const manualOverrides =
       (row.manualOverrides as ManualGoalOverrides | null) ?? null;
+
     const fixedMetrics = getFixedMetricKeys(manualOverrides);
-    const suggestion =
-      suggested != null
-        ? {
-            goals: suggested,
-            reason: row.suggestionReason ?? null,
-            suggestedAt: row.suggestedAt ? row.suggestedAt.toISOString() : null,
-            basis:
-              (row.suggestionBasis as Record<string, unknown> | null) ?? null,
-            diff: diffGoalMetrics(applied, suggested),
-          }
-        : null;
+
+    const rest = { ...row };
+
+    Reflect.deleteProperty(rest, 'suggestedGoals');
+    Reflect.deleteProperty(rest, 'suggestionReason');
+    Reflect.deleteProperty(rest, 'suggestedAt');
+    Reflect.deleteProperty(rest, 'suggestionBasis');
 
     return {
-      ...row,
+      ...rest,
       mode,
       manualOverrides,
       fixedMetrics,
-      suggestion,
-      hasPendingSuggestion: suggestion != null,
       ...(estimatedCompletion !== undefined ? { estimatedCompletion } : {}),
     };
   }

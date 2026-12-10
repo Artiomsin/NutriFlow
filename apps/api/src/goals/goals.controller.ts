@@ -19,7 +19,6 @@ import {
   progressApplySchema,
   progressSnoozeSchema,
   clearManualOverrideSchema,
-  applySuggestionSchema,
   newCycleSchema,
   previewDraftSchema,
 } from './goals.schema';
@@ -31,7 +30,6 @@ import type {
   ProgressApplyDto,
   ProgressSnoozeDto,
   ClearManualOverrideDto,
-  ApplySuggestionDto,
   NewCycleDto,
   GoalsPreviewDraftDto,
 } from './goals.schema';
@@ -57,7 +55,9 @@ export class GoalsController {
     @Query(new ZodValidationPipe(goalsQuerySchema))
     query: GoalsQueryDto,
   ) {
-    return this.goalsService.findByUserId(user.userId, query.date);
+    return query.date
+      ? this.goalsService.findByUserId(user.userId, query.date)
+      : this.goalsService.findByUserId(user.userId);
   }
 
   @Get('preview')
@@ -93,18 +93,9 @@ export class GoalsController {
     return this.goalsService.resetToAutomatic(user.userId);
   }
 
-  @Post('apply-suggestion')
-  applySuggestion(
-    @User() user: AuthPayload,
-    @Body(new ZodValidationPipe(applySuggestionSchema))
-    body?: ApplySuggestionDto,
-  ) {
-    return this.goalsService.applySuggestion(user.userId, body?.metrics);
-  }
-
-  @Post('dismiss-suggestion')
-  dismissSuggestion(@User() user: AuthPayload) {
-    return this.goalsService.dismissSuggestion(user.userId);
+  @Post('manual-mode')
+  setManualMode(@User() user: AuthPayload) {
+    return this.goalsService.setManualMode(user.userId);
   }
 
   @Post('clear-manual-overrides')

@@ -17,8 +17,6 @@ function setup() {
     resetToAutomatic: mock(async () => ({ userId: 'user-1' })),
     preview: mock(async () => ({ recommended: {} })),
     previewDraft: mock(async () => ({ recommended: {} })),
-    applySuggestion: mock(async () => ({ userId: 'user-1' })),
-    dismissSuggestion: mock(async () => ({ userId: 'user-1' })),
     clearManualOverrides: mock(async () => ({ userId: 'user-1' })),
     clearManualOverride: mock(async () => ({ userId: 'user-1' })),
     startNewCycle: mock(async () => ({ userId: 'user-1' })),
@@ -91,11 +89,7 @@ describe('GoalsController', () => {
       limit: 20,
     });
 
-    expect(goalsService.findByUserId).toHaveBeenNthCalledWith(
-      1,
-      'user-1',
-      undefined,
-    );
+    expect(goalsService.findByUserId).toHaveBeenNthCalledWith(1, 'user-1');
     expect(goalsService.findByUserId).toHaveBeenNthCalledWith(
       2,
       'user-1',
@@ -148,21 +142,13 @@ describe('GoalsController', () => {
     );
   });
 
-  it('delegates suggestion and manual-override actions', async () => {
+  it('delegates manual-override actions', async () => {
     const { controller, goalsService } = setup();
-    await controller.applySuggestion(user, {
-      metrics: ['dailyCaloriesGoal'],
-    } as any);
-    await controller.dismissSuggestion(user);
     await controller.clearManualOverrides(user);
     await controller.clearManualOverride(user, {
       metric: 'dailyCaloriesGoal',
     } as any);
 
-    expect(goalsService.applySuggestion).toHaveBeenCalledWith('user-1', [
-      'dailyCaloriesGoal',
-    ]);
-    expect(goalsService.dismissSuggestion).toHaveBeenCalledWith('user-1');
     expect(goalsService.clearManualOverrides).toHaveBeenCalledWith('user-1');
     expect(goalsService.clearManualOverride).toHaveBeenCalledWith(
       'user-1',
@@ -427,15 +413,6 @@ describe('GoalsController', () => {
       'user-1',
       { dailyCaloriesGoal: 2300 },
       expect.objectContaining({ reason: 'micro_slow_down' }),
-    );
-  });
-
-  it('delegates applySuggestion with undefined metrics', async () => {
-    const { controller, goalsService } = setup();
-    await controller.applySuggestion(user, undefined as any);
-    expect(goalsService.applySuggestion).toHaveBeenCalledWith(
-      'user-1',
-      undefined,
     );
   });
 });
