@@ -291,13 +291,8 @@ struct EditFoodView: View {
                 }
 
                 if viewModel.isLoadingServings && viewModel.servings.isEmpty {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                            .tint(AppColors.accent)
-                        Spacer()
-                    }
-                    .padding(.vertical, 8)
+                    ServingPresetRowsSkeleton()
+                        .padding(.vertical, 8)
                 } else if let error = viewModel.servingsError {
                     ErrorView(error: error) { viewModel.retryLoadServings() }
                 } else if viewModel.servings.isEmpty {

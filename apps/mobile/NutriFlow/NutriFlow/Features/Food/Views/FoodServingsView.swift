@@ -259,13 +259,7 @@ struct FoodServingsView: View {
     }
 
     private var loadingState: some View {
-        HStack {
-            Spacer()
-            ProgressView()
-                .tint(AppColors.accent)
-            Spacer()
-        }
-        .padding(.vertical, 32)
+        ServingsListSkeleton(rowCount: 2)
     }
 
     private var portionOverview: some View {

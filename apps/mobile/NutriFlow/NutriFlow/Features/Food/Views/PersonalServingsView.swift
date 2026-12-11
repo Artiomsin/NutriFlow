@@ -19,7 +19,10 @@ struct PersonalServingsView: View {
         NavigationStack {
             Group {
                 if viewModel.isLoading && viewModel.servings.isEmpty {
-                    ProgressView()
+                    ScrollView {
+                        ServingsListSkeleton()
+                            .padding()
+                    }
                 } else if viewModel.servings.isEmpty {
                     ContentUnavailableView("No personal portions", systemImage: "scalemass", description: Text("Create a portion, then attach it to the foods where you use it."))
                 } else {
