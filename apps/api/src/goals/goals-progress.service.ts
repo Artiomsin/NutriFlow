@@ -35,6 +35,11 @@ import {
 import { diffGoalMetrics } from './goal-versions';
 import { maxMicroOffsetKcal, microOffsetFromBasis } from './goals-micro';
 import type { GoalMetrics, SuggestedGoalPlan } from './personalization/types';
+import {
+  buildMacroWarningText,
+  localizeProgressText,
+  type ProgressLocale,
+} from './goals-progress.localization';
 
 type ProgressStatus =
   | 'on_track'
@@ -103,7 +108,11 @@ function clamp(value: number, min: number, max: number): number {
 export class GoalsProgressService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async getWeeklyProgress(userId: string, days = 14) {
+  async getWeeklyProgress(
+    userId: string,
+    days = 14,
+    locale: ProgressLocale = 'en',
+  ) {
     const periodDays = clamp(Math.round(days), 7, 30);
     const [profile] = await this.db
       .select()
@@ -493,7 +502,7 @@ export class GoalsProgressService {
       return {
         metrics: calc.metrics,
         diff,
-        note: note ?? safetyNote,
+        note: localizeProgressText(note ?? safetyNote ?? '', locale) || undefined,
         basis: {
           previousWeeklyRateKg: profile.weeklyRateKg ?? null,
           newWeeklyRateKg: persistedRateKgPerWeek,
@@ -670,20 +679,7 @@ export class GoalsProgressService {
       canApplyMicro = false;
     }
 
-    const macroWarningText =
-      macroWarnings.length > 0
-        ? 'Macro consistency is low (' +
-          macroWarnings
-            .map((w) =>
-              w === 'protein_low'
-                ? 'protein'
-                : w === 'fat_low'
-                  ? 'fat'
-                  : 'carbs',
-            )
-            .join(', ') +
-          '). Focus on macro balance; calorie adjustment remains the primary signal.'
-        : null;
+    const macroWarningText = buildMacroWarningText(macroWarnings, locale);
 
     const proteinLowGuard =
       microAdjustment != null &&
@@ -955,7 +951,7 @@ export class GoalsProgressService {
       },
       recommendation: {
         action,
-        text: recommendationText,
+        text: localizeProgressText(recommendationText, locale),
         nothingToChange:
           !personalizationPending &&
           action === 'none' &&
@@ -980,7 +976,10 @@ export class GoalsProgressService {
       personalizationPending,
       microOffsetKcal: microOffsetFromBasis(activeGoal.appliedBasis),
       lastMicroAppliedAt: lastMicroAt ? lastMicroAt.toISOString() : null,
-      achievement,
+      achievement: {
+        ...achievement,
+        message: localizeProgressText(achievement.message, locale),
+      },
       progressToTarget,
       estimatedCompletion,
       appliedGoals: applied,
