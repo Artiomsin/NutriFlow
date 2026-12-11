@@ -307,8 +307,15 @@ private struct PersonalServingDetailView: View {
             .navigationTitle("Manage Portion")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: dismiss.callAsFunction) } }
-            .confirmationDialog("Delete this portion from all attached foods?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-                Button("Delete portion", role: .destructive) { if let serving { Task { if await viewModel.delete(serving) { dismiss() } } } }
+            .alert("Delete this portion from all attached foods?", isPresented: $isConfirmingDelete) {
+                Button("Delete portion", role: .destructive) {
+                    if let serving {
+                        Task {
+                            if await viewModel.delete(serving) { dismiss() }
+                        }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
             }
             .sheet(isPresented: $isChoosingFood) {
                 NavigationStack {
