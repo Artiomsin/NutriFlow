@@ -51,7 +51,7 @@ struct PersonalServingsView: View {
             }
             .sheet(isPresented: $isCreating) {
                 PersonalServingEditorView(viewModel: viewModel)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
             .alert("Couldn’t load portions", isPresented: Binding(get: { viewModel.error != nil }, set: { if !$0 { viewModel.error = nil } })) { Button("Retry") { Task { await viewModel.load() } } } message: { Text("Please try again.") }
@@ -419,7 +419,8 @@ private struct PersonalServingEditorView: View {
                 }
                 .padding(20)
             }
-            .background(AppColors.background.ignoresSafeArea())
+            .scrollDismissesKeyboard(.interactively)
+            .background(AppColors.background)
             .navigationTitle("Add Portion")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -429,7 +430,8 @@ private struct PersonalServingEditorView: View {
                         .disabled(!canSave)
                 }
             }
-            .onAppear { focusedField = .name }
+            // Без автофокуса при появлении: клавиатура поверх анимации шита
+            // даёт рывок, а средний детент заставляет шит прыгать в большой.
         }
     }
 
