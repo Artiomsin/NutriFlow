@@ -476,6 +476,15 @@ private struct DraftPortionEditorView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
+                // Centered heading in content instead of the navigation title:
+                // the bar title centers between the unequal Cancel/Save
+                // capsules and looks off-center (worse in Russian).
+                Text("Add Portion")
+                    .font(.headline)
+                    .foregroundStyle(AppColors.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, 20)
+
                 AppCard {
                     VStack(alignment: .leading, spacing: 14) {
                         AppTextField(
@@ -511,8 +520,6 @@ private struct DraftPortionEditorView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(AppColors.background.ignoresSafeArea())
-            .navigationTitle("Add Portion")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
