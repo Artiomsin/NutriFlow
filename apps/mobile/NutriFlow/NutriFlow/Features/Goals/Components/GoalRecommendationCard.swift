@@ -6,6 +6,8 @@ struct GoalRecommendationCard: View {
     let onAccept: () -> Void
     let onDismiss: () -> Void
 
+    @Environment(\.locale) private var locale
+
     @State private var prefsStore = PreferencesStore.shared
 
     private var baseline: GoalMetrics {
@@ -22,7 +24,7 @@ struct GoalRecommendationCard: View {
             header
             evidenceLine
             if !rows.isEmpty {
-                changeSection(title: "Daily goals", rows: rows)
+                changeSection(title: "Daily Goals", rows: rows)
             }
             if !planRows.isEmpty {
                 changeSection(title: "Goal plan", rows: planRows)
@@ -68,7 +70,7 @@ struct GoalRecommendationCard: View {
         case "medium": "Medium"
         default: "Low"
         }
-        return Text(text)
+        return Text(AppLocalization.serverText(text, locale: locale))
             .font(.caption.weight(.semibold))
             .foregroundColor(AppColors.accent)
             .padding(.horizontal, 10)
@@ -82,12 +84,18 @@ struct GoalRecommendationCard: View {
         let trackedDays = confidence.trackedDays
         let activityDays = confidence.activityDays
 
-        return Text("Based on \(trackedDays) tracked days" + (activityDays > 0 ? " and \(activityDays) activity days." : "."))
-            .font(.caption)
-            .foregroundStyle(AppColors.textSecondary)
+        return Group {
+            if activityDays > 0 {
+                Text("Based on \(trackedDays) tracked days and \(activityDays) activity days.")
+            } else {
+                Text("Based on \(trackedDays) tracked days.")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(AppColors.textSecondary)
     }
 
-    private func changeSection(title: String, rows: [DiffRow]) -> some View {
+    private func changeSection(title: LocalizedStringKey, rows: [DiffRow]) -> some View {
         VStack(spacing: 8) {
             Text(title)
                 .font(.caption.weight(.semibold))
@@ -121,7 +129,7 @@ struct GoalRecommendationCard: View {
     private var reasonLines: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(reasons.prefix(2)), id: \.self) { reason in
-                Label(reason, systemImage: "checkmark.circle.fill")
+                Label { Text(LocalizedStringKey(reason)) } icon: { Image(systemName: "checkmark.circle.fill") }
                     .font(.caption)
                     .foregroundColor(AppColors.textSecondary)
             }
@@ -174,17 +182,19 @@ struct GoalRecommendationCard: View {
             return UnitConversion.formatEnergy(kcal: v, preferred: prefs)
         }
         func grams(_ v: Double?) -> String {
-            v.map { "\($0.formatted(.number.precision(.fractionLength(1)))) g" } ?? ""
+            v.map { "\($0.formatted(.number.precision(.fractionLength(1)).locale(locale))) \(UnitConversion.localizedUnitLabel("g", locale: locale))" } ?? ""
         }
         func plain(_ v: Int?) -> String { v.map { "\(number($0))" } ?? "" }
-        func minutes(_ v: Int?) -> String { v.map { "\($0) min" } ?? "" }
+        func minutes(_ v: Int?) -> String {
+            v.map { "\(number($0)) \(UnitConversion.localizedUnitLabel("min", locale: locale))" } ?? ""
+        }
         func sleep(_ v: Int?) -> String {
             guard let v else { return "" }
-            return "\(v / 60)h \(v % 60)m"
+            return AppLocalization.string("\(v / 60)h \(v % 60)m", locale: locale)
         }
 
         var rows: [DiffRow] = []
-        func add<V: Equatable>(_ id: String, _ label: String, _ color: Color, _ bv: V?, _ rv: V?, _ fmt: (V?) -> String) {
+        func add<V: Equatable>(_ id: String, _ label: LocalizedStringKey, _ color: Color, _ bv: V?, _ rv: V?, _ fmt: (V?) -> String) {
             guard let rv, rv != bv else { return }
             rows.append(DiffRow(id: id, label: label, color: color, from: fmt(bv), to: fmt(rv)))
         }
@@ -193,7 +203,7 @@ struct GoalRecommendationCard: View {
         add("protein", "Protein", .yellow, b.dailyProteinGoal, r.dailyProteinGoal, grams)
         add("fat", "Fat", .purple, b.dailyFatGoal, r.dailyFatGoal, grams)
         add("carbs", "Carbs", .blue, b.dailyCarbsGoal, r.dailyCarbsGoal, grams)
-        add("water", "Water", .cyan, b.dailyWaterGoal, r.dailyWaterGoal, { $0.map { "\($0) ml" } ?? "" })
+        add("water", "Water", .cyan, b.dailyWaterGoal, r.dailyWaterGoal, { $0.map { "\(number($0)) \(UnitConversion.localizedUnitLabel("ml", locale: locale))" } ?? "" })
         add("steps", "Steps", .green, b.dailyStepsGoal, r.dailyStepsGoal, plain)
         add("activeCalories", "Active calories", .orange, b.dailyActiveCaloriesGoal, r.dailyActiveCaloriesGoal, energyInt)
         add("workouts", "Workouts / week", .pink, b.weeklyWorkoutsGoal, r.weeklyWorkoutsGoal, plain)
@@ -208,7 +218,7 @@ struct GoalRecommendationCard: View {
         var rows: [DiffRow] = []
         func add<V: Equatable>(
             _ id: String,
-            _ label: String,
+            _ label: LocalizedStringKey,
             _ previous: V?,
             _ proposed: V?,
             format: (V?) -> String
@@ -231,7 +241,8 @@ struct GoalRecommendationCard: View {
             plan.previousWeeklyRateKg,
             plan.weeklyRateKg,
             format: { value in
-                value.map { "\($0.formatted(.number.precision(.fractionLength(0...2)))) kg/week" } ?? "Not set"
+                value.map { UnitConversion.formatWeeklyRate(kgPerWeek: $0, preferred: prefsStore.preferredUnits, locale: locale) }
+                    ?? AppLocalization.string("Not set", locale: locale)
             }
         )
         add(
@@ -244,31 +255,37 @@ struct GoalRecommendationCard: View {
         return rows
     }
 
-    private var reasons: [String] { recommendation.reasons }
+    /// Server reasons mix machine codes (status:/reason:/action:/guard:...)
+    /// with the canonical English sentence. Only sentences are displayable;
+    /// codes resolve to their catalog translation, never shown raw.
+    private var reasons: [String] {
+        let prefixes = ["status:", "reason:", "action:", "guard:", "micro_offset_kcal:"]
+        return recommendation.reasons.filter { reason in
+            !prefixes.contains(where: { reason.hasPrefix($0) })
+        }
+    }
 
-    private func number(_ v: Int) -> String {
-        NumberFormatter.goalDiffGrouping.string(from: NSNumber(value: v)) ?? "\(v)"
+    private func number(_ value: Int) -> String {
+        value.formatted(.number.grouping(.automatic).locale(locale))
     }
 
     private func displayDate(_ value: String?) -> String {
-        guard let value else { return "Not set" }
-        let formatter = DateFormatter()
-        formatter.locale = Locale.current
-        formatter.dateFormat = "yyyy-MM-dd"
-        guard let date = formatter.date(from: value) else { return value }
-        return AppDate.displayFormatter("d MMM yyyy").string(from: date)
+        guard let value else { return AppLocalization.string("Not set", locale: locale) }
+        guard let date = AppDate.dateOnlyFormatter().date(from: value) else { return value }
+        return AppDate.displayFormatter("d MMM yyyy", locale: locale).string(from: date)
     }
 }
 
 private struct DiffRow: Identifiable {
     let id: String
-    let label: String
+    let label: LocalizedStringKey
     let color: Color
     let from: String
     let to: String
 }
 
 struct GoalPersonalizationSection: View {
+    @Environment(\.locale) private var locale
     let state: PersonalizationState?
     let goals: UserGoals?
     let isProcessing: Bool
@@ -321,6 +338,8 @@ struct GoalPersonalizationSection: View {
 private struct NextGoalReviewCard: View {
     let nextAvailableAt: String
 
+    @Environment(\.locale) private var locale
+
     private var availableDate: Date? {
         let withFractionalSeconds = ISO8601DateFormatter()
         withFractionalSeconds.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -329,13 +348,19 @@ private struct NextGoalReviewCard: View {
     }
 
     private var dateText: String {
-        guard let availableDate else { return "soon" }
-        return AppDate.displayFormatter("d MMMM").string(from: availableDate)
+        guard let availableDate else {
+            return AppLocalization.string( "soon", locale: locale)
+        }
+
+        return AppDate.displayFormatter("d MMMM", locale: locale).string(from: availableDate)
     }
 
     private var relativeText: String? {
         guard let availableDate else { return nil }
-        return RelativeDateTimeFormatter().localizedString(
+
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        return formatter.localizedString(
             for: availableDate,
             relativeTo: Date()
         )
@@ -367,15 +392,6 @@ private struct NextGoalReviewCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .appCardSurface()
     }
-}
-
-private extension NumberFormatter {
-    static let goalDiffGrouping: NumberFormatter = {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 0
-        return formatter
-    }()
 }
 
 #Preview("Pending recommendation") {

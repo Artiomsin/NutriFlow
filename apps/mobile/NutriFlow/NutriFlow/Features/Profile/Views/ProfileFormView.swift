@@ -21,13 +21,15 @@ struct ProfileOnboardingView: View {
 
     @FocusState private var focusedField: ProfileField?
 
+    @Environment(\.locale) private var locale
+
     private enum ProfileStep: Int, CaseIterable {
         case about
         case goal
         case plan
         case review
 
-        var title: String {
+        var title: LocalizedStringKey {
             switch self {
             case .about: "About you"
             case .goal: "Your direction"
@@ -36,7 +38,7 @@ struct ProfileOnboardingView: View {
             }
         }
 
-        var subtitle: String {
+        var subtitle: LocalizedStringKey {
             switch self {
             case .about: "A few details help us calculate a useful starting point."
             case .goal: "Choose what you want your weight to do."
@@ -236,7 +238,7 @@ struct ProfileOnboardingView: View {
             }
 
             if let error = viewModel.fieldErrors["goal"] {
-                ErrorMessageView(text: error)
+                ErrorMessageView(text: Text(error))
             }
         }
     }
@@ -304,7 +306,7 @@ struct ProfileOnboardingView: View {
             }
 
             if let error = reviewViewModel.error {
-                ErrorMessageView(text: error.localizedDescription)
+                ErrorMessageView(text: Text(verbatim: error.localizedDescription))
             }
         }
     }
@@ -322,10 +324,10 @@ struct ProfileOnboardingView: View {
             HStack(spacing: 10) {
                 ForEach(["0.25", "0.5", "0.75"], id: \.self) { rate in
                     ChoiceChip(
-                        title: "\(rate) kg",
-                        isSelected: viewModel.weeklyRateKg == rate
+                        title: "\(paceDisplayText(rate)) \(UnitConversion.bodyWeightUnitLabel(preferred: viewModel.preferredUnits, locale: locale))",
+                        isSelected: viewModel.currentWeeklyRateKg() == Double(rate)
                     ) {
-                        viewModel.weeklyRateKg = rate
+                        viewModel.weeklyRateKg = paceDisplayText(rate)
                     }
                 }
             }
@@ -333,7 +335,7 @@ struct ProfileOnboardingView: View {
             ProfileInput(
                 title: "Custom pace · Optional",
                 placeholder: "0.5",
-                unit: "kg / week",
+                unit: AppLocalization.string("\(UnitConversion.bodyWeightUnitLabel(preferred: viewModel.preferredUnits, locale: locale)) / week", locale: locale),
                 text: $viewModel.weeklyRateKg,
                 error: viewModel.fieldErrors["weeklyRateKg"],
                 keyboard: .decimalPad,
@@ -367,7 +369,7 @@ struct ProfileOnboardingView: View {
             }
 
             if let error = viewModel.fieldErrors["targetDate"] {
-                ErrorMessageView(text: error)
+                ErrorMessageView(text: Text(error))
             }
         }
     }
@@ -400,7 +402,7 @@ struct ProfileOnboardingView: View {
         return Calendar.current.date(byAdding: .day, value: 14, to: today) ?? today
     }
 
-    private func planHint(_ text: String) -> some View {
+    private func planHint(_ text: LocalizedStringKey) -> some View {
         Label(text, systemImage: "info.circle.fill")
             .font(.subheadline)
             .foregroundStyle(AppColors.textSecondary)
@@ -425,8 +427,14 @@ struct ProfileOnboardingView: View {
     }
 
     private var targetWeightHint: String {
-        let direction = viewModel.goal == .gain ? "higher" : "lower"
-        return "Enter a value between \(allowedWeightRangeText). It must be \(direction) than your current weight."
+        let direction = AppLocalization.serverText(
+            viewModel.goal == .gain ? "higher" : "lower",
+            locale: locale
+        )
+        return AppLocalization.string(
+            "Enter a value between \(allowedWeightRangeText). It must be \(direction) than your current weight.",
+            locale: locale
+        )
     }
 
     @ViewBuilder
@@ -474,7 +482,7 @@ struct ProfileOnboardingView: View {
                     .font(.headline)
                     .foregroundStyle(AppColors.textPrimary)
                 if let error = reviewViewModel.error {
-                    Text(error.localizedDescription)
+                    Text(verbatim: error.localizedDescription)
                         .font(.subheadline)
                         .foregroundStyle(AppColors.textSecondary)
                         .multilineTextAlignment(.center)
@@ -492,16 +500,25 @@ struct ProfileOnboardingView: View {
 
     private func grams(_ value: Double?) -> String {
         guard let value else { return "—" }
-        return "\(value.formatted(.number.precision(.fractionLength(1)))) g"
+        return "\(value.formatted(.number.precision(.fractionLength(1)).locale(locale))) \(UnitConversion.localizedUnitLabel("g", locale: locale))"
+    }
+
+    /// Canonical kg chip value -> text in the preferred unit for the field.
+    private func paceDisplayText(_ kgText: String) -> String {
+        UnitConversion.bodyWeightToDisplay(
+            kg: Double(kgText) ?? 0,
+            preferred: viewModel.preferredUnits
+        ).formatted(.number.precision(.fractionLength(0...2)).locale(locale))
     }
 
     private func weeklyPaceText(_ rate: Double) -> String {
         let absolute = abs(rate)
-        guard absolute > 0 else { return "Maintain weight" }
-        let value = absolute.formatted(
-            .number.precision(.fractionLength(0...2))
+        guard absolute > 0 else { return AppLocalization.string( "Maintain weight", locale: locale) }
+        return UnitConversion.formatWeeklyRate(
+            kgPerWeek: absolute,
+            preferred: viewModel.preferredUnits,
+            locale: locale
         )
-        return "\(value) kg/week"
     }
 
     private func formattedDate(_ value: String?) -> String? {
@@ -509,7 +526,7 @@ struct ProfileOnboardingView: View {
         let date = AppDate.dateOnlyFormatter().date(from: value)
             ?? AppDate.parseISO(value)
         guard let date else { return value }
-        return AppDate.displayFormatter("d MMMM yyyy").string(from: date)
+        return AppDate.displayFormatter("d MMMM yyyy", locale: locale).string(from: date)
     }
 
     private func completionSummary(
@@ -561,7 +578,7 @@ struct ProfileOnboardingView: View {
     }
 
     private func timelineRow(
-        title: String,
+        title: LocalizedStringKey,
         value: String,
         systemImage: String
     ) -> some View {
@@ -590,28 +607,28 @@ struct ProfileOnboardingView: View {
             ?? preview.basis?.weeklyRateKg
 
         if preview.basis?.weeklyRateKg != nil && completion.plannedDate != nil {
-            return "You chose a target date, but the selected weekly pace takes priority, so the estimate follows the pace."
+            return AppLocalization.string("You chose a target date, but the selected weekly pace takes priority, so the estimate follows the pace.", locale: locale)
         }
 
         if warnings.contains("target_rate_limited_to_safe_maximum")
             || warnings.contains("derived_rate_limited_to_safe_maximum") {
-            return "Your date would require a faster pace than we consider safe, so the plan uses a safer pace of \(pace.map(weeklyPaceText) ?? "the recommended rate")."
+            return AppLocalization.string("Your date would require a faster pace than we consider safe, so the plan uses a safer pace of \(pace.map(weeklyPaceText) ?? AppLocalization.serverText("the recommended rate", locale: locale)).", locale: locale)
         }
 
         if warnings.contains("target_rate_increased_to_safe_minimum")
             || warnings.contains("derived_rate_increased_to_safe_minimum") {
-            return "Your date would require a slower pace than our safe minimum, so the plan uses \(pace.map(weeklyPaceText) ?? "the recommended rate") instead."
+            return AppLocalization.string("Your date would require a slower pace than our safe minimum, so the plan uses \(pace.map(weeklyPaceText) ?? AppLocalization.serverText("the recommended rate", locale: locale)) instead.", locale: locale)
         }
 
         switch preview.calories?.paceSource {
         case "explicit_rate":
-            return "Your selected weekly pace takes priority over the target date, so the estimate follows that pace."
+            return AppLocalization.string("Your selected weekly pace takes priority over the target date, so the estimate follows that pace.", locale: locale)
         case "target_date":
-            return "We calculated the weekly pace needed to work toward your target date. This is still an estimate."
+            return AppLocalization.string("We calculated the weekly pace needed to work toward your target date. This is still an estimate.", locale: locale)
         case "recommended_default":
-            return "No weekly pace was selected, so this estimate uses a safe recommended pace."
+            return AppLocalization.string("No weekly pace was selected, so this estimate uses a safe recommended pace.", locale: locale)
         default:
-            return "This is an estimate based on your current weight, target, and selected pace."
+            return AppLocalization.string("This is an estimate based on your current weight, target, and selected pace.", locale: locale)
         }
     }
 
@@ -654,7 +671,7 @@ struct ProfileOnboardingView: View {
         .background(AppColors.background)
     }
 
-    private var primaryActionTitle: String {
+    private var primaryActionTitle: LocalizedStringKey {
         switch step {
         case .plan: "Create my plan"
         case .review: "Continue with this plan"
@@ -730,7 +747,7 @@ struct ProfileOnboardingView: View {
 }
 
 private struct PlanMetricRow: View {
-    let title: String
+    let title: LocalizedStringResource
     let value: String
 
     var body: some View {
@@ -753,11 +770,11 @@ private struct PlanMetricRow: View {
 }
 
 private struct ProfileInput: View {
-    let title: String
+    let title: LocalizedStringResource
     let placeholder: String
     let unit: String
     @Binding var text: String
-    let error: String?
+    let error: LocalizedStringResource?
     let keyboard: UIKeyboardType
     var focus: FocusState<ProfileField?>.Binding? = nil
     var focusValue: ProfileField? = nil
@@ -795,16 +812,16 @@ private struct ProfileInput: View {
             }
 
             if let error {
-                ErrorMessageView(text: error)
+                ErrorMessageView(text: Text(error))
             }
         }
     }
 }
 
 private struct SelectionSection<Content: View>: View {
-    let title: String
-    let subtitle: String
-    let error: String?
+    let title: LocalizedStringResource
+    let subtitle: LocalizedStringResource
+    let error: LocalizedStringResource?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -830,7 +847,7 @@ private struct SelectionSection<Content: View>: View {
             }
 
             if let error {
-                ErrorMessageView(text: error)
+                ErrorMessageView(text: Text(error))
             }
         }
         .padding(16)
@@ -840,7 +857,7 @@ private struct SelectionSection<Content: View>: View {
 }
 
 private struct ChoiceChip: View {
-    let title: String
+    let title: LocalizedStringResource
     let isSelected: Bool
     let action: () -> Void
 
@@ -850,7 +867,7 @@ private struct ChoiceChip: View {
 }
 
 struct SelectableChip: View {
-    let title: String
+    let title: LocalizedStringResource
     let isSelected: Bool
     let action: () -> Void
 
@@ -886,7 +903,7 @@ private struct GoalChoice: View {
     let isSelected: Bool
     let action: () -> Void
 
-    private var detail: String {
+    private var detail: LocalizedStringKey {
         switch goal {
         case .lose: "Set a lower target weight and a sustainable pace."
         case .maintain: "Stay within a weight range that feels right."

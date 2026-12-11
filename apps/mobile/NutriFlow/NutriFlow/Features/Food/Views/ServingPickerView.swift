@@ -216,9 +216,9 @@ struct ServingPickerView: View {
 
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(viewModel.suggestedUnit == "ml"
+                    Text(AppLocalization.serverText(viewModel.suggestedUnit == "ml"
                          ? (prefsStore.preferredUnits.volume == .imperial ? "Fluid Ounces" : "Milliliters")
-                         : (prefsStore.preferredUnits.weight == .imperial ? "Ounces" : "Grams"))
+                         : (prefsStore.preferredUnits.weight == .imperial ? "Ounces" : "Grams")))
                         .font(.caption)
                         .foregroundColor(AppColors.textSecondary)
 
@@ -300,7 +300,7 @@ struct ServingPickerView: View {
 }
 
 private struct MacroCard: View {
-    let label: String
+    let label: LocalizedStringResource
     let per100: String
     let total: String
     let color: Color

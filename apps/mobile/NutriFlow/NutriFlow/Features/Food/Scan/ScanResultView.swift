@@ -487,7 +487,7 @@ struct ScanResultView: View {
             macroField(
                 field: .calories(item.id),
                 label: "Cal",
-                unit: viewModel.preferredUnits.energy == .kj ? "kJ" : "kcal",
+                unit: UnitConversion.localizedUnitLabel(viewModel.preferredUnits.energy == .kj ? "kJ" : "kcal", locale: AppLocale.current),
                 color: .orange,
                 text: Binding(
                     get: { item.caloriesText },
@@ -498,7 +498,7 @@ struct ScanResultView: View {
             macroField(
                 field: .protein(item.id),
                 label: "Protein",
-                unit: viewModel.preferredUnits.weight == .imperial ? "oz" : "g",
+                unit: UnitConversion.localizedUnitLabel(viewModel.preferredUnits.weight == .imperial ? "oz" : "g", locale: AppLocale.current),
                 color: Color(red: 0.9, green: 0.3, blue: 0.3),
                 text: Binding(
                     get: { item.proteinText },
@@ -509,7 +509,7 @@ struct ScanResultView: View {
             macroField(
                 field: .fat(item.id),
                 label: "Fat",
-                unit: viewModel.preferredUnits.weight == .imperial ? "oz" : "g",
+                unit: UnitConversion.localizedUnitLabel(viewModel.preferredUnits.weight == .imperial ? "oz" : "g", locale: AppLocale.current),
                 color: Color(red: 0.2, green: 0.5, blue: 0.9),
                 text: Binding(
                     get: { item.fatText },
@@ -520,7 +520,7 @@ struct ScanResultView: View {
             macroField(
                 field: .carbs(item.id),
                 label: "Carbs",
-                unit: viewModel.preferredUnits.weight == .imperial ? "oz" : "g",
+                unit: UnitConversion.localizedUnitLabel(viewModel.preferredUnits.weight == .imperial ? "oz" : "g", locale: AppLocale.current),
                 color: Color(red: 0.2, green: 0.7, blue: 0.3),
                 text: Binding(
                     get: { item.carbsText },
@@ -533,7 +533,7 @@ struct ScanResultView: View {
 
     private func macroField(
         field: Field,
-        label: String,
+        label: LocalizedStringKey,
         unit: String,
         color: Color,
         text: Binding<String>

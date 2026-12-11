@@ -12,6 +12,8 @@ import Charts
 struct WorkoutHistoryView: View {
     @Bindable var vm: WorkoutViewModel
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         VStack(spacing: 0) {
             switch vm.state {
@@ -236,6 +238,8 @@ private struct WorkoutRow: View {
     let workout: HealthKitWorkout
     let heartRatePoints: [HeartRatePoint]
 
+    @Environment(\.locale) private var locale
+
     private var bars: [HeartRateBar] {
         WorkoutFormatter.minuteBars(points: heartRatePoints)
     }
@@ -250,10 +254,10 @@ private struct WorkoutRow: View {
                 .cornerRadius(AppRadius.medium)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(workout.workoutType)
+                Text(WorkoutFormatter.localizedType(workout.workoutType, locale: locale))
                     .font(.headline)
                     .foregroundColor(AppColors.textPrimary)
-                Text(WorkoutFormatter.formattedDate(workout.startDate))
+                Text(WorkoutFormatter.formattedDate(workout.startDate, locale: locale))
                     .font(.caption)
                     .foregroundColor(AppColors.textSecondary)
             }
@@ -261,7 +265,7 @@ private struct WorkoutRow: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 4) {
-                Text(WorkoutFormatter.formattedDuration(workout.durationSeconds))
+                Text(WorkoutFormatter.formattedDuration(workout.durationSeconds, locale: locale))
                     .font(.footnote)
                     .foregroundColor(AppColors.textPrimary)
                 if let kcal = workout.caloriesBurned {

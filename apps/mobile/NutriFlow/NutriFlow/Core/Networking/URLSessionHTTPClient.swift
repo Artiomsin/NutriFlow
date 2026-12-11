@@ -422,6 +422,10 @@ final class URLSessionHTTPClient: HTTPClient, Sendable {
             )
         }
 
+        // The server may provide localized detail, but the client always prefers
+        // stable error codes and its own catalog-backed presentation.
+        urlRequest.setValue(AppLocale.current.identifier, forHTTPHeaderField: "Accept-Language")
+
         if let body = request.body {
             do {
                 urlRequest.httpBody = try JSONEncoder().encode(body)

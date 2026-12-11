@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ActivityGoalRow: View {
     let icon: String
-    let label: String
+    let label: LocalizedStringKey
     let current: Int
     let goal: Int
     let color: Color
@@ -14,6 +14,7 @@ struct ActivityGoalRow: View {
     var isEmbedded: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.locale) private var locale
 
     private var isLight: Bool {
         colorScheme == .light
@@ -25,19 +26,15 @@ struct ActivityGoalRow: View {
     }
 
     private var currentText: String {
-        displayCurrent
-            ?? NumberFormatter.groupingFormatter.string(
-                from: NSNumber(value: current)
-            )
-            ?? "\(current)"
+        displayCurrent ?? grouped(current)
     }
 
     private var goalText: String {
-        displayGoal
-            ?? NumberFormatter.groupingFormatter.string(
-                from: NSNumber(value: goal)
-            )
-            ?? "\(goal)"
+        displayGoal ?? grouped(goal)
+    }
+
+    private func grouped(_ value: Int) -> String {
+        value.formatted(.number.grouping(.automatic).locale(locale))
     }
 
     private var progressColor: Color {
@@ -303,16 +300,6 @@ struct ActivityGoalRow: View {
             y: 4
         )
     }
-}
-
-private extension NumberFormatter {
-    static let groupingFormatter: NumberFormatter = {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.groupingSeparator = ","
-        formatter.maximumFractionDigits = 0
-        return formatter
-    }()
 }
 
 #Preview("Activity Goal Row") {

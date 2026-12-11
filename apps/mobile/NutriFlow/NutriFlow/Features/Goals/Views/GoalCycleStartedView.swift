@@ -8,6 +8,8 @@ enum GoalPlanCompletion: Equatable {
 
 /// Explicit completion state shown after the API applies a goal plan change.
 struct GoalCycleStartedView: View {
+    @Environment(\.locale) private var locale
+
     let goals: UserGoals
     let completion: GoalPlanCompletion
     let goal: Goal?
@@ -79,7 +81,7 @@ struct GoalCycleStartedView: View {
         }
     }
 
-    private var completionTitle: String {
+    private var completionTitle: LocalizedStringKey {
         switch completion {
         case .newCycle:
             return "New goal cycle started"
@@ -90,7 +92,7 @@ struct GoalCycleStartedView: View {
         }
     }
 
-    private var completionMessage: String {
+    private var completionMessage: LocalizedStringKey {
         switch completion {
         case .newCycle:
             return "Your previous cycle is saved in history. Your daily goals below have been recalculated for the new plan."
@@ -151,7 +153,9 @@ struct GoalCycleStartedView: View {
                 .font(.headline)
                 .foregroundStyle(AppColors.textPrimary)
 
-            LabeledContent("Direction", value: goal?.displayName ?? "Not set")
+            LabeledContent("Direction") {
+                Text(goal?.displayName ?? "Not set")
+            }
             if let targetDescription {
                 LabeledContent("Target", value: targetDescription)
             }
@@ -183,7 +187,7 @@ struct GoalCycleStartedView: View {
 
     private var goalsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(goalsSectionTitle, systemImage: "sparkles")
+            Label(LocalizedStringKey(goalsSectionTitle), systemImage: "sparkles")
                 .font(.headline)
                 .foregroundStyle(AppColors.textPrimary)
 
@@ -196,7 +200,7 @@ struct GoalCycleStartedView: View {
                         Image(systemName: icon(for: row.title))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(AppColors.accent)
-                        Text(row.title)
+                        Text(LocalizedStringKey(row.title))
                             .font(.footnote)
                             .foregroundStyle(AppColors.textSecondary)
                         Text(row.value)
@@ -241,9 +245,13 @@ struct GoalCycleStartedView: View {
             kg: kgPerWeek,
             preferred: preferredUnits
         )
-        let value = display.formatted(.number.precision(.fractionLength(0...2)))
-        let unit = UnitConversion.bodyWeightUnitLabel(preferred: preferredUnits)
-        return "\(value) \(unit)/week"
+        let value = display.formatted(
+            .number
+                .precision(.fractionLength(0...2))
+                .locale(locale)
+        )
+        let unit = UnitConversion.bodyWeightUnitLabel(preferred: preferredUnits, locale: locale)
+        return AppLocalization.string("\(value) \(unit)/week", locale: locale)
     }
 
     private var targetDateDescription: String? {
@@ -253,7 +261,7 @@ struct GoalCycleStartedView: View {
     private func displayDate(_ value: String?) -> String? {
         guard let value, !value.isEmpty else { return nil }
         guard let date = AppDate.dateOnlyFormatter().date(from: value) else { return value }
-        return AppDate.displayFormatter("d MMM yyyy").string(from: date)
+        return AppDate.displayFormatter("d MMM yyyy", locale: locale).string(from: date)
     }
 
     private func icon(for title: String) -> String {
@@ -271,22 +279,22 @@ struct GoalCycleStartedView: View {
     private var goalRows: [(title: String, value: String)] {
         var rows: [(title: String, value: String)] = []
         if let calories = goals.dailyCaloriesGoal {
-            rows.append(("Calories", UnitConversion.formatEnergy(kcal: calories, preferred: preferredUnits)))
+            rows.append(("Calories", UnitConversion.formatEnergy(kcal: calories, preferred: preferredUnits, locale: locale)))
         }
         if let protein = goals.dailyProteinGoal {
-            rows.append(("Protein", "\(protein.formatted(.number.precision(.fractionLength(1)))) g"))
+            rows.append(("Protein", UnitConversion.formatMacro(grams: protein, preferred: preferredUnits, locale: locale)))
         }
         if let carbs = goals.dailyCarbsGoal {
-            rows.append(("Carbohydrates", "\(carbs.formatted(.number.precision(.fractionLength(1)))) g"))
+            rows.append(("Carbohydrates", UnitConversion.formatMacro(grams: carbs, preferred: preferredUnits, locale: locale)))
         }
         if let fat = goals.dailyFatGoal {
-            rows.append(("Fat", "\(fat.formatted(.number.precision(.fractionLength(1)))) g"))
+            rows.append(("Fat", UnitConversion.formatMacro(grams: fat, preferred: preferredUnits, locale: locale)))
         }
         if let water = goals.dailyWaterGoal {
-            rows.append(("Water", "\(water.formatted()) ml"))
+            rows.append(("Water", UnitConversion.formatAmount(grams: water, unit: "ml", preferred: preferredUnits, locale: locale)))
         }
         if let steps = goals.dailyStepsGoal {
-            rows.append(("Steps", steps.formatted()))
+            rows.append(("Steps", steps.formatted(.number.locale(locale))))
         }
         return rows
     }

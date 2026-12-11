@@ -2,8 +2,8 @@ import SwiftUI
 
 struct ProfileInfoCard: View {
     let icon: String
-    let title: String
-    let value: String
+    let title: LocalizedStringResource
+    let value: Text
     
     var body: some View {
         HStack {
@@ -18,7 +18,7 @@ struct ProfileInfoCard: View {
             
             Spacer()
             
-            Text(value)
+            value
                 .font(.subheadline.bold())
                 .foregroundColor(AppColors.textPrimary)
         }

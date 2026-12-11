@@ -5,11 +5,11 @@ enum SearchScope: String, CaseIterable {
     case all, personal, system
 
     /// Human-readable title for UI display.
-    var displayTitle: String {
+    var displayTitle: LocalizedStringResource {
         switch self {
-        case .all: return "All"
-        case .personal: return "Personal"
-        case .system: return "System"
+        case .all: "All"
+        case .personal: "Personal"
+        case .system: "System"
         }
     }
 }

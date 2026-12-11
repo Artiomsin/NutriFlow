@@ -1,9 +1,17 @@
 import SwiftUI
 
 struct GoalDirectionChoice: View {
+    @Environment(\.locale) private var locale
+
     let goal: Goal
     let isSelected: Bool
     let action: () -> Void
+
+    private var resolvedDisplayName: String {
+        var resource = goal.displayName
+        resource.locale = locale
+        return String(localized: resource)
+    }
 
     private var icon: String {
         switch goal {
@@ -34,7 +42,7 @@ struct GoalDirectionChoice: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(goal.displayName) direction")
+        .accessibilityLabel(Text(AppLocalization.string("\(resolvedDisplayName) direction", locale: locale)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

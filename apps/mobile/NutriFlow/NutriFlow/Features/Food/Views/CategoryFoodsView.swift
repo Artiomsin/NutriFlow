@@ -382,7 +382,7 @@ struct CategoryFoodsView: View {
         .listSectionSpacing(16)
         .scrollContentBackground(.hidden)
         .background(AppColors.background)
-        .navigationTitle(displayedCategory?.name ?? "Manage Foods")
+        .navigationTitle(displayedCategory.map { Text($0.name) } ?? Text("Manage Foods"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

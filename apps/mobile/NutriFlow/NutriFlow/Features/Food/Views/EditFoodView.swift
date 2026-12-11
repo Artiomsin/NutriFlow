@@ -411,7 +411,7 @@ struct EditFoodView: View {
         viewModel.categories.first { $0.name == viewModel.entry.categoryName }?.icon ?? "tag.fill"
     }
 
-    private func sectionLabel(_ text: String, icon: String) -> some View {
+    private func sectionLabel(_ text: LocalizedStringKey, icon: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.caption)

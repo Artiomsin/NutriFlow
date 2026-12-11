@@ -1,15 +1,20 @@
 import SwiftUI
 
 struct CustomCalendarView: View {
+    @Environment(\.locale) private var locale
     @Binding var fromDate: Date
     @Binding var toDate: Date
     @State private var currentMonth: Date = Date()
 
-    private let calendar = AppDate.calendar
+    private var calendar: Calendar {
+        var calendar = AppDate.calendar
+        calendar.locale = locale
+        return calendar
+    }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
     private var monthYearString: String {
-        AppDate.displayFormatter("MMMM yyyy").string(from: currentMonth)
+        AppDate.displayFormatter("MMMM yyyy", locale: locale).string(from: currentMonth)
     }
 
     private var daySymbols: [String] {

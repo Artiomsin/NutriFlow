@@ -11,6 +11,12 @@ final class PreferencesStore {
         }
     }
 
+    var appLanguage: AppLanguage = .system {
+        didSet {
+            defaults.set(appLanguage.rawValue, forKey: appLanguageKey)
+        }
+    }
+
     var timeZone: String = TimeZone.current.identifier {
         didSet {
             saveTimeZone()
@@ -37,6 +43,7 @@ final class PreferencesStore {
 
     private let defaults = UserDefaults.standard
     private let unitsKey = "preferred_units"
+    private let appLanguageKey = "app_language"
     private let timeZoneKey = "user_time_zone"
     private let autoUpdateTimeZoneKey = "user_auto_update_time_zone"
     private let activityBackfillKey = "user_activity_backfill_completed"
@@ -85,6 +92,10 @@ final class PreferencesStore {
         }
         if let savedTimeZone = defaults.string(forKey: timeZoneKey), !savedTimeZone.isEmpty {
             timeZone = savedTimeZone
+        }
+        if let rawLanguage = defaults.string(forKey: appLanguageKey),
+           let savedLanguage = AppLanguage(rawValue: rawLanguage) {
+            appLanguage = savedLanguage
         }
         autoUpdateTimeZone = defaults.bool(forKey: autoUpdateTimeZoneKey)
 

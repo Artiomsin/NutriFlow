@@ -2,8 +2,8 @@ import SwiftUI
 
 /// A category section: header with optional count badge / trailing button, subtitle, and rows.
 struct CategorySectionView: View {
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringResource
+    let subtitle: LocalizedStringResource
     let categories: [FoodCategory]
     let isPersonal: Bool
     let countBadge: Int?
@@ -13,8 +13,8 @@ struct CategorySectionView: View {
     let onDelete: (FoodCategory) -> Void
 
     init(
-        title: String,
-        subtitle: String,
+        title: LocalizedStringResource,
+        subtitle: LocalizedStringResource,
         categories: [FoodCategory],
         isPersonal: Bool,
         countBadge: Int? = nil,

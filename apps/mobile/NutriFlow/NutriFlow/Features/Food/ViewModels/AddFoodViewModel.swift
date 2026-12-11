@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import UIKit
 import SwiftUI
 import PhotosUI
@@ -27,7 +28,7 @@ final class AddFoodViewModel: Identifiable {
     var categories: [FoodCategory] = []
     var categoriesError: AppError?
     var categoryMutationError: AppError?
-    var categoryNameError: String?
+    var categoryNameError: LocalizedStringResource?
     var isLoadingCategories = false
     var selectedCategory: FoodCategory?
     var photosItem: PhotosPickerItem?
@@ -44,25 +45,25 @@ final class AddFoodViewModel: Identifiable {
     @ObservationIgnored private var uploadedImageUrl: String?
     @ObservationIgnored private let todayFoodVM: TodayFoodViewModel
 
-    var gramsLabel: String {
+    var gramsLabel: LocalizedStringResource {
         prefsStore.preferredUnits.weight == .imperial ? "Ounces" : "Grams"
     }
 
-    var caloriesLabel: String {
+    var caloriesLabel: LocalizedStringResource {
         "Calories (\(UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits)))"
     }
 
     var macroUnit: String {
-        prefsStore.preferredUnits.weight == .imperial ? "oz" : "g"
+        prefsStore.preferredUnits.weight == .imperial ? UnitConversion.localizedUnitLabel("oz", locale: AppLocale.current) : UnitConversion.localizedUnitLabel("g", locale: AppLocale.current)
     }
 
     func makePersonalServingsViewModel() -> PersonalServingsViewModel {
         PersonalServingsViewModel(service: service, coordinator: coordinator)
     }
 
-    var proteinLabel: String { "Protein (\(macroUnit))" }
-    var fatLabel: String { "Fat (\(macroUnit))" }
-    var carbsLabel: String { "Carbs (\(macroUnit))" }
+    var proteinLabel: LocalizedStringResource { "Protein (\(macroUnit))" }
+    var fatLabel: LocalizedStringResource { "Fat (\(macroUnit))" }
+    var carbsLabel: LocalizedStringResource { "Carbs (\(macroUnit))" }
 
     private var foodDisplayFractionDigits: Int {
         prefsStore.preferredUnits.weight == .imperial ? 3 : UnitConversion.nutritionFractionDigits

@@ -11,6 +11,8 @@ struct AnalyticsStatsView: View {
 
     @State private var prefsStore = PreferencesStore.shared
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         LazyVGrid(
             columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2),
@@ -21,34 +23,34 @@ struct AnalyticsStatsView: View {
                 iconColor: .orange,
                 title: "Avg Calories",
                 value: UnitConversion.formatEnergyValueText(kcal: avgCalories, preferred: prefsStore.preferredUnits),
-                unit: UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits)
+                unit: UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits, locale: locale)
             )
             StatCard(
                 icon: "drop.fill",
                 iconColor: .blue,
                 title: "Avg Water",
-                value: UnitConversion.formatAmount(grams: avgWater, unit: "ml", preferred: prefsStore.preferredUnits),
+                value: UnitConversion.formatAmount(grams: avgWater, unit: "ml", preferred: prefsStore.preferredUnits, locale: locale),
                 unit: ""
             )
             StatCard(
                 icon: "bolt.fill",
                 iconColor: .indigo,
                 title: "Avg Protein",
-                value: UnitConversion.formatMacro(grams: avgProtein, preferred: prefsStore.preferredUnits),
+                value: UnitConversion.formatMacro(grams: avgProtein, preferred: prefsStore.preferredUnits, locale: locale),
                 unit: ""
             )
             StatCard(
                 icon: "drop.degreesign.fill",
                 iconColor: .green,
                 title: "Avg Fat",
-                value: UnitConversion.formatMacro(grams: avgFat, preferred: prefsStore.preferredUnits),
+                value: UnitConversion.formatMacro(grams: avgFat, preferred: prefsStore.preferredUnits, locale: locale),
                 unit: ""
             )
             StatCard(
                 icon: "leaf.arrow.circlepath",
                 iconColor: .mint,
                 title: "Avg Carbs",
-                value: UnitConversion.formatMacro(grams: avgCarbs, preferred: prefsStore.preferredUnits),
+                value: UnitConversion.formatMacro(grams: avgCarbs, preferred: prefsStore.preferredUnits, locale: locale),
                 unit: ""
             )
             StatCard(
@@ -56,7 +58,7 @@ struct AnalyticsStatsView: View {
                 iconColor: .yellow,
                 title: "Tracked",
                 value: "\(daysTracked)/\(totalDays)",
-                unit: "days"
+                unit: AppLocalization.string( "days", locale: locale)
             )
         }
     }
@@ -65,7 +67,7 @@ struct AnalyticsStatsView: View {
 private struct StatCard: View {
     let icon: String
     let iconColor: Color
-    let title: String
+    let title: LocalizedStringResource
     let value: String
     let unit: String
 

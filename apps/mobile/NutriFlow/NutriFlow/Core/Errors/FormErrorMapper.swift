@@ -20,7 +20,7 @@ enum FormErrorMapper {
         return errors
     }
 
-    static func message(for code: String) -> String {
+    static func message(for code: String) -> LocalizedStringResource {
         let normalized = code
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased()
@@ -31,50 +31,23 @@ enum FormErrorMapper {
 
         switch code {
         case .required:
-            return String(
-                localized: "form.error.required",
-                defaultValue: "This field is required."
-            )
+            return "form.error.required"
         case .invalidEmail:
-            return String(
-                localized: "form.error.invalid_email",
-                defaultValue: "Enter a valid email address."
-            )
+            return "form.error.invalid_email"
         case .invalidFormat, .invalidType:
-            return String(
-                localized: "form.error.invalid_format",
-                defaultValue: "Enter a valid value."
-            )
+            return "form.error.invalid_format"
         case .invalidValue:
-            return String(
-                localized: "form.error.invalid_value",
-                defaultValue: "Choose a valid option."
-            )
+            return "form.error.invalid_value"
         case .alreadyExists:
-            return String(
-                localized: "form.error.already_exists",
-                defaultValue: "This name is already taken."
-            )
+            return "form.error.already_exists"
         case .tooShort:
-            return String(
-                localized: "form.error.too_short",
-                defaultValue: "This value is too short."
-            )
+            return "form.error.too_short"
         case .tooLong:
-            return String(
-                localized: "form.error.too_long",
-                defaultValue: "This value is too long."
-            )
+            return "form.error.too_long"
         case .outOfRange:
-            return String(
-                localized: "form.error.out_of_range",
-                defaultValue: "Enter a value within the allowed range."
-            )
+            return "form.error.out_of_range"
         case .unknownField:
-            return String(
-                localized: "form.error.unknown_field",
-                defaultValue: "This field is not recognized."
-            )
+            return "form.error.unknown_field"
         case .weeklyRateMustBePositive:
             return "Choose a weekly pace greater than 0."
         case .targetDateInPast:
@@ -113,7 +86,7 @@ enum FormErrorMapper {
     /// Adds the missing context that the current API contract does not carry in
     /// `FieldProblem` (it contains only a field name and stable error code).
     /// Keep required errors generic: they already explain the action clearly.
-    static func message(for problem: FieldProblem) -> String {
+    static func message(for problem: FieldProblem) -> LocalizedStringResource {
         let code = problem.code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let usesFieldRangeCopy = [
             FieldErrorCode.outOfRange.rawValue,
@@ -138,7 +111,7 @@ enum FormErrorMapper {
         case "targetWeightMinKg", "targetWeightMaxKg":
             return "Enter both limits between \(displayWeight(20)) and \(displayWeight(400)). The range must be 0.5–10 kg wide."
         case "weeklyRateKg":
-            return "Enter a pace between 0.1 and 2 kg per week."
+            return "Enter a pace between \(displayWeight(0.1)) and \(displayWeight(2)) per week."
         case "targetDate":
             return "Choose a date at least 14 days from today."
         default:
@@ -153,10 +126,7 @@ enum FormErrorMapper {
         return "\(value) \(unit)"
     }
 
-    private static var unknownMessage: String {
-        String(
-            localized: "form.error.unknown",
-            defaultValue: "Check this value and try again."
-        )
+    private static var unknownMessage: LocalizedStringResource {
+        "form.error.unknown"
     }
 }

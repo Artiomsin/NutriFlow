@@ -1,12 +1,12 @@
 import SwiftUI
 
 struct PrimaryButton: View {
-    let title: String
+    let title: LocalizedStringResource
     let isLoading: Bool
     let action: () -> Void
 
     init(
-        title: String,
+        title: LocalizedStringResource,
         isLoading: Bool = false,
         action: @escaping () -> Void
     ) {

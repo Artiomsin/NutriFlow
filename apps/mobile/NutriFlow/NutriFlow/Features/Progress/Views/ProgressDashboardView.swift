@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ProgressDashboardView: View {
+    @Environment(\.locale) private var locale
+
     @Bindable var analyticsVM: AnalyticsViewModel
     @Bindable var chartVM: ProgressChartViewModel
     @Bindable var goalsVM: GoalsViewModel
@@ -355,7 +357,7 @@ struct ProgressDashboardView: View {
 
     private func recordWeight() {
         guard let displayWeight = UnitConversion.parseDecimal(weightInput) else {
-            weightEntryError = .validation(message: "Enter a valid weight.")
+            weightEntryError = .validation(message: AppLocalization.string( "Enter a valid weight.", locale: locale))
             return
         }
 
@@ -364,7 +366,7 @@ struct ProgressDashboardView: View {
             preferred: prefsStore.preferredUnits
         )
         guard (20...400).contains(weightKg) else {
-            weightEntryError = .validation(message: "Enter a weight between 20 and 400 kg.")
+            weightEntryError = .validation(message: AppLocalization.string( "Enter a weight between 20 and 400 kg.", locale: locale))
             return
         }
 
@@ -421,7 +423,9 @@ struct ProgressDashboardView: View {
             kg: entry.weightKg,
             preferred: prefsStore.preferredUnits
         )
-        let unitLabel = UnitConversion.bodyWeightUnitLabel(preferred: prefsStore.preferredUnits)
+        let unitLabel = prefsStore.preferredUnits.weight == .imperial
+            ? AppLocalization.string("lb", locale: locale)
+            : AppLocalization.string( "kg", locale: locale)
         let dateText = formattedWeightDate(entry.entryDate)
 
         return HStack {
@@ -553,7 +557,7 @@ struct ProgressDashboardView: View {
         guard let date = AppDate.dateOnlyFormatter().date(from: String(value.prefix(10))) else {
             return value
         }
-        return AppDate.displayFormatter("EEEE, MMM d").string(from: date)
+        return AppDate.displayFormatter("EEEE, MMM d", locale: locale).string(from: date)
     }
 
     /// Describes what one chart point represents. Derived from the same
@@ -562,9 +566,11 @@ struct ProgressDashboardView: View {
     private var chartPointCaption: String {
         switch chartVM.chartAggregationLevel {
         case .day:
-            return periodState.type == .today ? "Hourly intake" : "Daily intake"
+            return periodState.type == .today
+                ? AppLocalization.string("Hourly intake", locale: locale)
+                : AppLocalization.string("Daily intake", locale: locale)
         case .week, .month:
-            return "Average per tracked day"
+            return AppLocalization.string("Average per tracked day", locale: locale)
         }
     }
 
@@ -663,7 +669,7 @@ struct ProgressDashboardView: View {
         func nutritionItem(
             icon: String,
             color: Color,
-            title: String,
+            title: LocalizedStringResource,
             pct: Int?
         ) -> ProgressRingItem {
             ProgressRingItem(
@@ -742,6 +748,7 @@ struct ProgressDashboardView: View {
 
 private struct WeightEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @Binding var weightInput: String
     @Binding var entryDate: Date
     @Binding var error: AppError?
@@ -756,7 +763,9 @@ private struct WeightEntrySheet: View {
     @FocusState private var isWeightFieldFocused: Bool
 
     private var unit: String {
-        UnitConversion.bodyWeightUnitLabel(preferred: preferredUnits)
+        preferredUnits.weight == .imperial
+            ? AppLocalization.string("lb", locale: locale)
+            : AppLocalization.string( "kg", locale: locale)
     }
 
     private var lastWeightText: String? {
@@ -766,14 +775,14 @@ private struct WeightEntrySheet: View {
     }
 
     private var selectedDateText: String {
-        AppDate.displayFormatter("d MMM").string(from: entryDate)
+        AppDate.displayFormatter("d MMM", locale: locale).string(from: entryDate)
     }
 
     private var isToday: Bool {
         AppDate.calendar.isDateInToday(entryDate)
     }
 
-    private var buttonTitle: String {
+    private var buttonTitle: LocalizedStringKey {
         if isSaving { return "Saving…" }
         if existingEntry != nil { return "Update weight" }
         return "Save weight"
@@ -788,7 +797,7 @@ private struct WeightEntrySheet: View {
         let difference = abs(weightKg - comparisonWeightKg)
         guard difference >= 3 else { return nil }
         let text = UnitConversion.formatBodyWeight(kg: difference, preferred: preferredUnits)
-        return "A change of \(text) \(unit) since the previous record looks unusual. Please check the value."
+        return AppLocalization.string( "A change of \(text) \(unit) since the previous record looks unusual. Please check the value.", locale: locale)
     }
 
     var body: some View {
@@ -1027,7 +1036,7 @@ weeklyWorkoutsGoal: 5,
 }
 
 extension FitnessGoalKind {
-    var title: String {
+    var title: LocalizedStringResource {
         switch self {
         case .steps: return "Steps"
         case .activeCalories: return "Active kcal"

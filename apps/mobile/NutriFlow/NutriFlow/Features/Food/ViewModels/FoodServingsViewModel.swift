@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 
 /// Manages the reusable portions (preset servings) attached to a product.
 ///
@@ -64,7 +65,7 @@ final class FoodServingsViewModel {
         UnitConversion.displayUnit(for: "g", preferred: prefsStore.preferredUnits)
     }
 
-    var amountFieldTitle: String {
+    var amountFieldTitle: LocalizedStringResource {
         prefsStore.preferredUnits.weight == .imperial
             ? "Amount (oz)"
             : "Amount (g)"

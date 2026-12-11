@@ -188,7 +188,9 @@ private struct PersonalServingCard: View {
 
     private var foodCountText: String {
         let count = serving.foods.count
-        return count == 1 ? "1 attached food" : "\(count) attached foods"
+        return count == 1
+            ? AppLocalization.string("1 attached food")
+            : AppLocalization.string("\(count) attached foods")
     }
 }
 
@@ -442,7 +444,7 @@ private struct PersonalServingEditorView: View {
 
     private var amountSummary: String {
         guard let grams = Double(grams.replacing(",", with: ".")), grams > 0 else {
-            return "Enter a portion amount"
+            return AppLocalization.string("Enter a portion amount")
         }
         return UnitConversion.formatPortionAmount(grams: grams, unit: "g", preferred: PreferencesStore.shared.preferredUnits)
     }
@@ -452,8 +454,12 @@ private struct PersonalServingEditorView: View {
         Task { if await viewModel.create(name: name.trimmingCharacters(in: .whitespacesAndNewlines), grams: value) { dismiss() } }
     }
 
-    private func sectionLabel(_ text: String, icon: String) -> some View {
-        Label(text, systemImage: icon)
+    private func sectionLabel(_ text: LocalizedStringKey, icon: String) -> some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: icon)
+        }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(AppColors.textPrimary)
             .symbolRenderingMode(.hierarchical)

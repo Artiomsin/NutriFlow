@@ -8,6 +8,8 @@ import SwiftUI
 @MainActor
 struct SleepCard: View {
 
+    @Environment(\.locale) private var locale
+
     @Bindable var vm: SleepViewModel
     var onTap: () -> Void = {}
     var goals: UserGoals? = nil
@@ -119,22 +121,27 @@ struct SleepCard: View {
     private func sleepContent(_ sleep: HealthKitSleep) -> some View {
         VStack(spacing: 12) {
             HStack {
-                Label(
-                    vm.showsOlderNight ? "Last recorded night" : "Sleep",
-                    systemImage: "moon.zzz.fill"
-                )
+                Label {
+                    if vm.showsOlderNight {
+                        Text("Last recorded night")
+                    } else {
+                        Text("Sleep")
+                    }
+                } icon: {
+                    Image(systemName: "moon.zzz.fill")
+                }
                 .font(.headline)
                 .foregroundColor(AppColors.textPrimary)
                 Spacer()
                 if let hr = sleep.heartRateAvg {
-                    Label(String(format: "%.0f bpm", hr), systemImage: "heart.fill")
+                    Label(AppLocalization.string( "\(Int(hr.rounded())) bpm", locale: locale), systemImage: "heart.fill")
                         .font(.caption)
                         .foregroundColor(AppColors.textSecondary)
                 }
             }
 
             if vm.showsOlderNight {
-                Text(sleep.startDate.formatted(date: .abbreviated, time: .omitted))
+                Text(sleep.startDate.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(locale)))
                     .font(.caption2)
                     .foregroundColor(AppColors.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -144,18 +151,18 @@ struct SleepCard: View {
                 SleepMetric(
                     icon: "bed.double.fill",
                     value: hours(sleep.asleepSeconds),
-                    unit: "asleep"
+                    unit: "Asleep"
                 )
                 SleepMetric(
                     icon: "moon",
                     value: hours(sleep.timeInBedSeconds),
-                    unit: "in bed"
+                    unit: "In bed"
                 )
                 if sleep.awakeSeconds > 0 {
                     SleepMetric(
                         icon: "alarm",
                         value: hours(sleep.awakeSeconds),
-                        unit: "awake"
+                        unit: "Awake"
                     )
                 }
             }
@@ -208,23 +215,31 @@ struct SleepCard: View {
     }
 
     private func hours(_ seconds: Double) -> String {
-        String(format: "%.1fh", seconds / 3600)
+        "\(formattedHours(seconds)) \(UnitConversion.localizedUnitLabel("h", locale: locale))"
     }
 
     private func sleepGoalRangeText(min: Int, max: Int) -> String {
-        String(format: "%.0f–%.0f h", Double(min) / 60, Double(max) / 60)
+        "\(formattedHours(Double(min) * 60, fractionDigits: 0))–\(formattedHours(Double(max) * 60, fractionDigits: 0)) \(UnitConversion.localizedUnitLabel("h", locale: locale))"
+    }
+
+    private func formattedHours(_ seconds: Double, fractionDigits: Int = 1) -> String {
+        (seconds / 3600).formatted(
+            .number
+                .precision(.fractionLength(fractionDigits))
+                .locale(locale)
+        )
     }
 
     private func statistics(_ sleep: HealthKitSleep) -> String {
         var parts: [String] = []
-        if sleep.awakenings > 0 { parts.append("\(sleep.awakenings) awakenings") }
+        if sleep.awakenings > 0 { parts.append(AppLocalization.string( "\(sleep.awakenings) awakenings", locale: locale)) }
         if let efficiency = sleep.efficiency {
             let percentage = (efficiency / 100).formatted(
-                .percent.precision(.fractionLength(0))
+                .percent.precision(.fractionLength(0)).locale(locale)
             )
-            parts.append("\(percentage) efficiency")
+            parts.append(AppLocalization.string( "\(percentage) efficiency", locale: locale))
         }
-        if sleep.segmentCount > 0 { parts.append("\(sleep.segmentCount) segments") }
+        if sleep.segmentCount > 0 { parts.append(AppLocalization.string( "\(sleep.segmentCount) segments", locale: locale)) }
         return parts.joined(separator: " · ")
     }
     
@@ -346,7 +361,7 @@ struct SleepCard: View {
 private struct SleepMetric: View {
     let icon: String
     let value: String
-    let unit: String
+    let unit: LocalizedStringKey
 
     var body: some View {
         VStack(spacing: 6) {
@@ -409,7 +424,7 @@ private struct StageBar: View {
             .frame(height: 8)
     }
 
-    private func legendItem(_ text: String, _ color: Color) -> some View {
+    private func legendItem(_ text: LocalizedStringKey, _ color: Color) -> some View {
         HStack(spacing: 3) {
             Circle().fill(color).frame(width: 6, height: 6)
             Text(text)

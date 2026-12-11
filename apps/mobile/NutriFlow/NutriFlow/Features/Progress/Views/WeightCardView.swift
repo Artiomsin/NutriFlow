@@ -17,8 +17,12 @@ struct WeightCardView: View {
 
     @State private var preferencesStore = PreferencesStore.shared
 
+    @Environment(\.locale) private var locale
+
     private var targetUnit: String {
-        UnitConversion.bodyWeightUnitLabel(preferred: preferencesStore.preferredUnits)
+        preferencesStore.preferredUnits.weight == .imperial
+            ? AppLocalization.string("lb", locale: locale)
+            : AppLocalization.string( "kg", locale: locale)
     }
 
     private var latestText: String {
@@ -217,7 +221,7 @@ struct WeightCardView: View {
         .padding(.horizontal, 2)
     }
 
-    private func metric(value: String, label: String) -> some View {
+    private func metric(value: String, label: LocalizedStringResource) -> some View {
         VStack(alignment: .trailing, spacing: 2) {
             Text(value)
                 .font(.footnote.weight(.semibold))

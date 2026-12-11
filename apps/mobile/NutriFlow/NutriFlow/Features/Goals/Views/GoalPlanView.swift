@@ -15,6 +15,7 @@ struct GoalPlanView: View {
     @Bindable var goalsVM: GoalsViewModel
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @FocusState private var focusedField: Field?
     @State private var isSaving = false
     @State private var showNewCycleConfirmation = false
@@ -174,7 +175,7 @@ struct GoalPlanView: View {
 
                 ForEach(diff.prefix(6), id: \.metric) { change in
                     HStack {
-                        Text(change.metric)
+                        Text(LocalizedStringKey(change.metric))
                             .font(.caption)
                             .foregroundStyle(AppColors.textSecondary)
                         Spacer()
@@ -311,7 +312,7 @@ struct GoalPlanView: View {
 
                     Spacer()
 
-                    Text(AppDate.displayFormatter("d MMM yyyy").string(from: selectedTargetDate.wrappedValue))
+                    Text(AppDate.displayFormatter("d MMM yyyy", locale: locale).string(from: selectedTargetDate.wrappedValue))
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(AppColors.accent)
                 }
@@ -346,7 +347,7 @@ struct GoalPlanView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(AppColors.textPrimary)
 
-            Text("Choose a common pace or enter a custom value in kg per week.")
+            Text("Choose a common pace or enter a custom value in \(UnitConversion.bodyWeightUnitLabel(preferred: profileVM.preferredUnits, locale: locale)) per week.")
                 .font(.footnote)
                 .foregroundStyle(AppColors.textSecondary)
 
@@ -365,7 +366,7 @@ struct GoalPlanView: View {
             }
 
             AppTextField(
-                title: "Custom pace (kg/week) · Optional",
+                title: "Custom pace (\(UnitConversion.bodyWeightUnitLabel(preferred: profileVM.preferredUnits, locale: locale))/week) · Optional",
                 text: $profileVM.weeklyRateKg,
                 keyboardType: .decimalPad,
                 focus: $focusedField,
@@ -375,14 +376,22 @@ struct GoalPlanView: View {
         }
     }
 
+    /// Canonical kg chip value -> text in the preferred unit for the field.
+    private func paceDisplayText(_ kgText: String) -> String {
+        UnitConversion.bodyWeightToDisplay(
+            kg: Double(kgText) ?? 0,
+            preferred: profileVM.preferredUnits
+        ).formatted(.number.precision(.fractionLength(0...2)).locale(locale))
+    }
+
     @ViewBuilder
     private var paceChoices: some View {
         ForEach(["0.25", "0.5", "0.75"], id: \.self) { pace in
             SelectableChip(
-                title: "\(pace) kg",
-                isSelected: profileVM.weeklyRateKg == pace
+                title: "\(paceDisplayText(pace)) \(UnitConversion.bodyWeightUnitLabel(preferred: profileVM.preferredUnits, locale: locale))",
+                isSelected: profileVM.currentWeeklyRateKg() == Double(pace)
             ) {
-                profileVM.weeklyRateKg = pace
+                profileVM.weeklyRateKg = paceDisplayText(pace)
             }
         }
     }
@@ -453,7 +462,7 @@ struct GoalPlanView: View {
         ].forEach(profileVM.clearFieldError)
     }
 
-    private func directionDetail(for goal: Goal) -> String {
+    private func directionDetail(for goal: Goal) -> LocalizedStringKey {
         switch goal {
         case .lose:
             "Choose a target below your current weight."
@@ -569,7 +578,7 @@ struct GoalPlanView: View {
 
         func addChange(
             id: String,
-            label: String,
+            label: LocalizedStringKey,
             from before: GoalChangeSummaryCard.Value,
             to after: GoalChangeSummaryCard.Value
         ) {

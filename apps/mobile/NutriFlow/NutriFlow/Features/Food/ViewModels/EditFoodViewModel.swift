@@ -62,21 +62,21 @@ final class EditFoodViewModel {
         UnitConversion.displayUnit(for: entry.unit, preferred: prefsStore.preferredUnits)
     }
 
-    var gramsLabel: String {
+    var gramsLabel: LocalizedStringResource {
         "Weight (\(displayUnit))"
     }
 
-    var caloriesLabel: String {
+    var caloriesLabel: LocalizedStringResource {
         "Calories (\(UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits)))"
     }
 
     var macroUnit: String {
-        prefsStore.preferredUnits.weight == .imperial ? "oz" : "g"
+        prefsStore.preferredUnits.weight == .imperial ? UnitConversion.localizedUnitLabel("oz", locale: AppLocale.current) : UnitConversion.localizedUnitLabel("g", locale: AppLocale.current)
     }
 
-    var proteinLabel: String { "Protein (\(macroUnit))" }
-    var fatLabel: String { "Fat (\(macroUnit))" }
-    var carbsLabel: String { "Carbs (\(macroUnit))" }
+    var proteinLabel: LocalizedStringResource { "Protein (\(macroUnit))" }
+    var fatLabel: LocalizedStringResource { "Fat (\(macroUnit))" }
+    var carbsLabel: LocalizedStringResource { "Carbs (\(macroUnit))" }
 
     init(entry: FoodEntry, foodService: FoodServiceProtocol, coordinator: AppCoordinator? = nil, analyticsTracker: AnalyticsTracking? = nil) {
         self.entry = entry
@@ -151,17 +151,13 @@ final class EditFoodViewModel {
         )
     }
 
-    private func macroValidationError(for field: String) -> String {
-        let fieldName: String
-
+    private func macroValidationError(for field: String) -> LocalizedStringResource {
         switch field {
-        case "protein": fieldName = "Protein"
-        case "fat": fieldName = "Fat"
-        case "carbs": fieldName = "Carbs"
-        default: fieldName = "Value"
+        case "protein": return "Protein: enter a valid number with supported precision."
+        case "fat": return "Fat: enter a valid number with supported precision."
+        case "carbs": return "Carbs: enter a valid number with supported precision."
+        default: return "Value: enter a valid number with supported precision."
         }
-
-        return "\(fieldName): enter a valid number with supported precision."
     }
     
     private func validatedAmount(

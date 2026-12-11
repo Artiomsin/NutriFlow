@@ -74,7 +74,7 @@ struct AnalyticsHeroView: View {
         }
     }
 
-    private var trendLabel: String {
+    private var trendLabel: LocalizedStringKey {
         switch trend {
         case .increasing: "Increasing"
         case .decreasing: "Decreasing"

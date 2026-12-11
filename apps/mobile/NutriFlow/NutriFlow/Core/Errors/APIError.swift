@@ -136,6 +136,10 @@ extension APIError: AppErrorConvertible {
     }
 
     private static func appError(for problem: ProblemDetails) -> AppError {
+        if let serverProblem = ServerProblemCode(serverCode: problem.code) {
+            return .serverProblem(serverProblem)
+        }
+
         switch problem.problemType {
         case .foodAnalysisQuotaExceeded:
             return .foodAnalysisQuotaExceeded

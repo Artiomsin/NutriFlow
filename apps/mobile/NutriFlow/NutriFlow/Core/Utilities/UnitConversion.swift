@@ -15,6 +15,12 @@ struct UnitConversion {
     /// «30,9» / «g» на узких карточках).
     private static let nbsp = "\u{00A0}"
 
+    /// Resolves a unit symbol key (for example "kg" or "kcal") for a locale.
+    /// Imperial symbols (oz, lb, fl oz) resolve through the catalog too.
+    static func localizedUnitLabel(_ key: String, locale: Locale) -> String {
+        AppLocalization.string( String.LocalizationValue(key), locale: locale)
+    }
+
     /// Nutrition values persisted by food and goal APIs use PostgreSQL numeric(10, 1).
     static func roundedForNutritionStorage(_ value: Double) -> Double {
         let multiplier = pow(10, Double(nutritionFractionDigits))
@@ -53,26 +59,75 @@ struct UnitConversion {
         unit == "ml" || unit == "l"
     }
 
-    static func displayUnit(for baseUnit: String, preferred: PreferredUnits) -> String {
+    static func displayUnit(
+        for baseUnit: String,
+        preferred: PreferredUnits,
+        locale: Locale = AppLocale.current
+    ) -> String {
         if isVolumeUnit(baseUnit) {
-            return preferred.volume == .imperial ? "fl oz" : "ml"
+            return preferred.volume == .imperial
+                ? localizedUnitLabel("fl oz", locale: locale)
+                : localizedUnitLabel("ml", locale: locale)
         }
 
-        return preferred.weight == .imperial ? "oz" : "g"
+        return preferred.weight == .imperial
+            ? localizedUnitLabel("oz", locale: locale)
+            : localizedUnitLabel("g", locale: locale)
+    }
+
+    static func weightPickerLabel(
+        for unit: PreferredUnits.WeightUnit
+    ) -> LocalizedStringResource {
+        switch unit {
+        case .metric:
+            "kg / g"
+        case .imperial:
+            "lb / oz"
+        }
+    }
+
+    static func volumePickerLabel(
+        for unit: PreferredUnits.VolumeUnit
+    ) -> LocalizedStringResource {
+        switch unit {
+        case .metric:
+            "L / ml"
+        case .imperial:
+            "fl oz"
+        }
+    }
+
+    static func energyPickerLabel(
+        for unit: PreferredUnits.EnergyUnit
+    ) -> LocalizedStringResource {
+        switch unit {
+        case .kcal:
+            "kcal"
+        case .kj:
+            "kJ"
+        }
     }
 
     /// Formats values stored by food APIs with up to one fractional digit.
-    static func formatNutritionValue(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...nutritionFractionDigits)))
+    static func formatNutritionValue(_ value: Double, locale: Locale = AppLocale.current) -> String {
+        value.formatted(
+            .number
+                .precision(.fractionLength(0...nutritionFractionDigits))
+                .locale(locale)
+        )
     }
 
-    static func formatMetricValue(_ value: Double) -> String {
-        formatNutritionValue(value)
+    static func formatMetricValue(_ value: Double, locale: Locale = AppLocale.current) -> String {
+        formatNutritionValue(value, locale: locale)
     }
 
     /// Formats a food portion in grams using the same precision as storage.
-    static func formatGramValue(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...portionFractionDigits)))
+    static func formatGramValue(_ value: Double, locale: Locale = AppLocale.current) -> String {
+        value.formatted(
+            .number
+                .precision(.fractionLength(0...portionFractionDigits))
+                .locale(locale)
+        )
     }
 
     static func grams(fromOunces ounces: Double) -> Double {
@@ -84,27 +139,35 @@ struct UnitConversion {
     }
 
     /// Formats kilogram values with up to three fractional digits.
-    static func formatKilogramValue(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...3)))
+    static func formatKilogramValue(_ value: Double, locale: Locale = AppLocale.current) -> String {
+        value.formatted(
+            .number
+                .precision(.fractionLength(0...3))
+                .locale(locale)
+        )
     }
 
     /// Formats imperial values with up to three fractional digits.
-    static func formatImperialValue(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...3)))
+    static func formatImperialValue(_ value: Double, locale: Locale = AppLocale.current) -> String {
+        value.formatted(
+            .number
+                .precision(.fractionLength(0...3))
+                .locale(locale)
+        )
     }
 
-    static func formatAmount(grams: Double, unit: String, preferred: PreferredUnits) -> String {
+    static func formatAmount(grams: Double, unit: String, preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
         if isVolumeUnit(unit) {
             switch preferred.volume {
             case .imperial:
-                return "\(formatImperialValue(grams / mlPerFluidOunce)) fl oz"
+                return "\(formatImperialValue(grams / mlPerFluidOunce, locale: locale)) \(localizedUnitLabel("fl oz", locale: locale))"
 
             case .metric:
                 if grams >= 1000 {
-                    return "\(formatMetricValue(grams / 1000)) l"
+                    return "\(formatMetricValue(grams / 1000, locale: locale)) \(localizedUnitLabel("l", locale: locale))"
                 }
 
-                return "\(formatMetricValue(grams)) ml"
+                return "\(formatMetricValue(grams, locale: locale)) \(localizedUnitLabel("ml", locale: locale))"
             }
         }
 
@@ -113,51 +176,51 @@ struct UnitConversion {
             let ounces = grams / gramsPerOunce
 
             if ounces >= 16 {
-                return "\(formatImperialValue(ounces / 16))\(nbsp)lb"
+                return "\(formatImperialValue(ounces / 16, locale: locale))\(nbsp)\(localizedUnitLabel("lb", locale: locale))"
             }
 
-            return "\(formatImperialValue(ounces))\(nbsp)oz"
+            return "\(formatImperialValue(ounces, locale: locale))\(nbsp)\(localizedUnitLabel("oz", locale: locale))"
 
         case .metric:
             if grams >= 1000 {
-                return "\(formatKilogramValue(grams / 1000))\(nbsp)kg"
+                return "\(formatKilogramValue(grams / 1000, locale: locale))\(nbsp)\(localizedUnitLabel("kg", locale: locale))"
             }
 
-            return "\(formatMetricValue(grams))\(nbsp)g"
+            return "\(formatMetricValue(grams, locale: locale))\(nbsp)\(localizedUnitLabel("g", locale: locale))"
         }
     }
 
-    static func formatAmount(grams: Int, unit: String, preferred: PreferredUnits) -> String {
-        formatAmount(grams: Double(grams), unit: unit, preferred: preferred)
+    static func formatAmount(grams: Int, unit: String, preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
+        formatAmount(grams: Double(grams), unit: unit, preferred: preferred, locale: locale)
     }
 
     /// Formats a food portion without reducing metric grams to nutrition precision.
-    static func formatPortionAmount(grams: Double, unit: String, preferred: PreferredUnits) -> String {
+    static func formatPortionAmount(grams: Double, unit: String, preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
         guard !isVolumeUnit(unit), preferred.weight == .metric else {
-            return formatAmount(grams: grams, unit: unit, preferred: preferred)
+            return formatAmount(grams: grams, unit: unit, preferred: preferred, locale: locale)
         }
 
         if grams >= 1000 {
-            return "\(formatKilogramValue(grams / 1000)) kg"
+            return "\(formatKilogramValue(grams / 1000, locale: locale)) \(localizedUnitLabel("kg", locale: locale))"
         }
 
-        return "\(formatGramValue(grams)) g"
+        return "\(formatGramValue(grams, locale: locale)) \(localizedUnitLabel("g", locale: locale))"
     }
 
-    static func formatMacro(grams: Double, preferred: PreferredUnits) -> String {
-        formatAmount(grams: grams, unit: "g", preferred: preferred)
+    static func formatMacro(grams: Double, preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
+        formatAmount(grams: grams, unit: "g", preferred: preferred, locale: locale)
     }
 
-    static func formatMacro(grams: Int, preferred: PreferredUnits) -> String {
-        formatMacro(grams: Double(grams), preferred: preferred)
+    static func formatMacro(grams: Int, preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
+        formatMacro(grams: Double(grams), preferred: preferred, locale: locale)
     }
 
-    static func formatEnergy(kcal: Double, preferred: PreferredUnits) -> String {
-        "\(formatEnergyValueText(kcal: kcal, preferred: preferred)) \(formatEnergyUnit(preferred: preferred))"
+    static func formatEnergy(kcal: Double, preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
+        "\(formatEnergyValueText(kcal: kcal, preferred: preferred, locale: locale)) \(formatEnergyUnit(preferred: preferred, locale: locale))"
     }
 
-    static func formatEnergyValueText(kcal: Double, preferred: PreferredUnits) -> String {
-        formatMetricValue(formatEnergyValue(kcal: kcal, preferred: preferred))
+    static func formatEnergyValueText(kcal: Double, preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
+        formatMetricValue(formatEnergyValue(kcal: kcal, preferred: preferred), locale: locale)
     }
 
     static func formatEnergyValue(kcal: Double, preferred: PreferredUnits) -> Double {
@@ -169,18 +232,18 @@ struct UnitConversion {
         }
     }
 
-    static func formatEnergy(kcal: Int, preferred: PreferredUnits) -> String {
-        formatEnergy(kcal: Double(kcal), preferred: preferred)
+    static func formatEnergy(kcal: Int, preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
+        formatEnergy(kcal: Double(kcal), preferred: preferred, locale: locale)
     }
 
     static func formatEnergyValue(kcal: Int, preferred: PreferredUnits) -> Int {
         Int(formatEnergyValue(kcal: Double(kcal), preferred: preferred).rounded())
     }
 
-    static func formatEnergyUnit(preferred: PreferredUnits) -> String {
+    static func formatEnergyUnit(preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
         switch preferred.energy {
-        case .kj: "kJ"
-        case .kcal: "kcal"
+        case .kj: localizedUnitLabel("kJ", locale: locale)
+        case .kcal: localizedUnitLabel("kcal", locale: locale)
         }
     }
 
@@ -189,16 +252,21 @@ struct UnitConversion {
     /// Distance follows the same metric/imperial choice as weight units.
     static func formatDistanceValueText(
         meters: Double,
-        preferred: PreferredUnits
+        preferred: PreferredUnits,
+        locale: Locale = AppLocale.current
     ) -> String {
         let value = preferred.weight == .imperial
             ? meters / metersPerMile
             : meters / 1000
-        return value.formatted(.number.precision(.fractionLength(0...1)))
+        return value.formatted(
+            .number
+                .precision(.fractionLength(0...1))
+                .locale(locale)
+        )
     }
 
-    static func formatDistanceUnit(preferred: PreferredUnits) -> String {
-        preferred.weight == .imperial ? "mi" : "km"
+    static func formatDistanceUnit(preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
+        preferred.weight == .imperial ? "mi" : localizedUnitLabel("km", locale: locale)
     }
 
     /// User-entered value in the display unit -> canonical grams (or ml).
@@ -224,21 +292,21 @@ struct UnitConversion {
     }
 
     /// Keeps converted display values precise enough to round-trip to stored grams.
-    static func formatDisplayValue(_ value: Double, displayUnit: String) -> String {
+    static func formatDisplayValue(_ value: Double, displayUnit: String, locale: Locale = AppLocale.current) -> String {
         switch displayUnit {
         case "oz", "lb", "fl oz":
-            formatImperialValue(value)
+            formatImperialValue(value, locale: locale)
         case "kg":
-            formatKilogramValue(value)
+            formatKilogramValue(value, locale: locale)
         case "g":
-            formatGramValue(value)
+            formatGramValue(value, locale: locale)
         default:
-            formatNutritionValue(value)
+            formatNutritionValue(value, locale: locale)
         }
     }
 
-    static func bodyWeightUnitLabel(preferred: PreferredUnits) -> String {
-        preferred.weight == .imperial ? "lb" : "kg"
+    static func bodyWeightUnitLabel(preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
+        preferred.weight == .imperial ? localizedUnitLabel("lb", locale: locale) : localizedUnitLabel("kg", locale: locale)
     }
 
     static func bodyWeightToDisplay(kg: Double, preferred: PreferredUnits) -> Double {
@@ -251,16 +319,35 @@ struct UnitConversion {
         return (kilograms * 100).rounded() / 100
     }
 
-    static func formatBodyWeight(kg: Double, preferred: PreferredUnits) -> String {
+    static func formatBodyWeight(kg: Double, preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
         let value = bodyWeightToDisplay(kg: kg, preferred: preferred)
 
         return preferred.weight == .imperial
-            ? formatImperialValue(value)
-            : formatKilogramValue(value)
+            ? formatImperialValue(value, locale: locale)
+            : formatKilogramValue(value, locale: locale)
     }
 
-    static func heightUnitLabel(preferred: PreferredUnits) -> String {
-        preferred.weight == .imperial ? "in" : "cm"
+    /// Weekly body-weight pace in the preferred unit, e.g. "0.5 kg/week".
+    /// Single source for pace labels so no call site hardcodes kg.
+    static func formatWeeklyRate(
+        kgPerWeek: Double,
+        preferred: PreferredUnits,
+        locale: Locale = AppLocale.current,
+        signed: Bool = false
+    ) -> String {
+        let converted = bodyWeightToDisplay(kg: kgPerWeek, preferred: preferred)
+        let sign = signed ? (converted > 0 ? "+" : converted < 0 ? "−" : "") : ""
+        let value = abs(converted).formatted(
+            .number
+                .precision(.fractionLength(0...2))
+                .locale(locale)
+        )
+        let unit = bodyWeightUnitLabel(preferred: preferred, locale: locale)
+        return AppLocalization.string("\(sign)\(value) \(unit)/week", locale: locale)
+    }
+
+    static func heightUnitLabel(preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
+        preferred.weight == .imperial ? localizedUnitLabel("in", locale: locale) : localizedUnitLabel("cm", locale: locale)
     }
 
     static func heightToDisplay(cm: Double, preferred: PreferredUnits) -> Double {
@@ -294,14 +381,14 @@ struct UnitConversion {
     }
 
     /// Macro grams -> display value.
-    static func macroDisplay(grams: Double, preferred: PreferredUnits) -> String {
+    static func macroDisplay(grams: Double, preferred: PreferredUnits, locale: Locale = AppLocale.current) -> String {
         let value = preferred.weight == .imperial
             ? grams / gramsPerOunce
             : grams
 
         return preferred.weight == .imperial
-            ? formatImperialValue(value)
-            : formatNutritionValue(value)
+            ? formatImperialValue(value, locale: locale)
+            : formatNutritionValue(value, locale: locale)
     }
 
     /// Re-expresses a user-entered amount when the preferred unit system changes.
@@ -309,7 +396,8 @@ struct UnitConversion {
         _ text: String,
         from old: PreferredUnits,
         to new: PreferredUnits,
-        baseUnit: String = "g"
+        baseUnit: String = "g",
+        locale: Locale = AppLocale.current
     ) -> String {
         let dimensionChanged = isVolumeUnit(baseUnit)
             ? old.volume != new.volume
@@ -324,7 +412,8 @@ struct UnitConversion {
 
         return formatDisplayValue(
             display,
-            displayUnit: displayUnit(for: baseUnit, preferred: new)
+            displayUnit: displayUnit(for: baseUnit, preferred: new),
+            locale: locale
         )
     }
 
@@ -332,7 +421,8 @@ struct UnitConversion {
     static func convertEnergyText(
         _ text: String,
         from old: PreferredUnits,
-        to new: PreferredUnits
+        to new: PreferredUnits,
+        locale: Locale = AppLocale.current
     ) -> String {
         guard old.energy != new.energy, let value = parseDecimal(text) else {
             return text
@@ -341,7 +431,7 @@ struct UnitConversion {
         let kcal = energyToKcal(value, preferred: old)
         let display = new.energy == .kj ? kcal * kjPerKcal : kcal
 
-        return formatMetricValue(display)
+        return formatMetricValue(display, locale: locale)
     }
 }
 

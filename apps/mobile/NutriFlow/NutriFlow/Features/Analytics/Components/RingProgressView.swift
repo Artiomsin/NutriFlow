@@ -4,9 +4,9 @@ struct RingProgressView: View {
     let pct: Int
     let color: Color
     let icon: String
-    let title: String
+    let title: LocalizedStringResource
     let value: String
-    let unit: String
+    let unit: LocalizedStringResource
     var compact: Bool = false
 
     private var progress: Double {

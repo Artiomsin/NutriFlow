@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DailySummarySection: View {
+    @Environment(\.locale) private var locale
 
     let state: DailySummaryState
     let goals: UserGoals?
@@ -14,6 +15,7 @@ struct DailySummarySection: View {
 
             content
         }
+        .id(locale.identifier)
     }
 
     private var header: some View {

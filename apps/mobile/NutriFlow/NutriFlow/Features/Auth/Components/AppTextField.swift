@@ -3,7 +3,7 @@ import UIKit
 
 struct AppTextField<Field: Hashable>: View {
 
-    let title: String
+    let title: LocalizedStringResource
 
     @Binding var text: String
 
@@ -14,7 +14,7 @@ struct AppTextField<Field: Hashable>: View {
     var focus: FocusState<Field?>.Binding
     var focusValue: Field
 
-    var errorMessage: String? = nil
+    var errorMessage: LocalizedStringResource? = nil
 
     var onSubmit: (() -> Void)? = nil
     

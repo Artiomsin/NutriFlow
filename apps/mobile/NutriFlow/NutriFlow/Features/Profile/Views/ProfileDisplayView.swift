@@ -4,6 +4,8 @@ struct ProfileDisplayView: View {
     @Bindable var viewModel: ProfileViewModel
     let onEdit: () -> Void
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         ZStack {
             AppColors.background.ignoresSafeArea()
@@ -50,37 +52,41 @@ struct ProfileDisplayView: View {
                             ProfileInfoCard(
                                 icon: "scalemass",
                                 title: "Weight",
-                                value: viewModel.weight.isEmpty ? "Not set" : "\(viewModel.weight) \(UnitConversion.bodyWeightUnitLabel(preferred: viewModel.preferredUnits))"
+                                value: viewModel.weight.isEmpty
+                                    ? Text("Not set")
+                                    : Text(verbatim: "\(viewModel.weight) \(UnitConversion.bodyWeightUnitLabel(preferred: viewModel.preferredUnits, locale: locale))")
                             )
                             ProfileInfoCard(
                                 icon: "ruler",
                                 title: "Height",
-                                value: viewModel.height.isEmpty ? "Not set" : "\(viewModel.height) \(UnitConversion.heightUnitLabel(preferred: viewModel.preferredUnits))"
+                                value: viewModel.height.isEmpty
+                                    ? Text("Not set")
+                                    : Text(verbatim: "\(viewModel.height) \(UnitConversion.heightUnitLabel(preferred: viewModel.preferredUnits, locale: locale))")
                             )
                             ProfileInfoCard(
                                 icon: "calendar",
                                 title: "Age",
-                                value: viewModel.age.isEmpty ? "Not set" : "\(viewModel.age) years"
+                                value: viewModel.age.isEmpty ? Text("Not set") : (Int(viewModel.age).map { Text("\($0) years") } ?? Text(verbatim: viewModel.age))
                             )
                             ProfileInfoCard(
                                 icon: "figure.stand",
                                 title: "Gender",
-                                value: viewModel.gender?.displayName ?? "Not set"
+                                value: Text(viewModel.gender?.displayName ?? "Not set")
                             )
                             ProfileInfoCard(
                                 icon: "target",
                                 title: "Goal",
-                                value: viewModel.goal?.displayName ?? "Not set"
+                                value: Text(viewModel.goal?.displayName ?? "Not set")
                             )
                             ProfileInfoCard(
                                 icon: "figure.walk",
                                 title: "Activity",
-                                value: viewModel.activityLevel?.displayName ?? "Not set"
+                                value: Text(viewModel.activityLevel?.displayName ?? "Not set")
                             )
                             ProfileInfoCard(
                                 icon: "clock",
                                 title: "Time Zone",
-                                value: PreferencesStore.shared.timeZone
+                                value: Text(verbatim: PreferencesStore.shared.timeZone)
                             )
                         }
                     } else if case .loading = viewModel.state {

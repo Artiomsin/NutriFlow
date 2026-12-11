@@ -10,7 +10,7 @@ import SwiftUI
 struct GoalProgressRow: View {
     let current: Double
     let goal: Double?
-    let label: String
+    let label: LocalizedStringKey
     let color: Color
     let unit: String
     var displayCurrent: String? = nil

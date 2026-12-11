@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 
 enum GoalHistoryFormat {
@@ -32,7 +33,8 @@ enum GoalHistoryFormat {
         planMetrics.firstIndex(of: metric) ?? planMetrics.count
     }
 
-    static func metricLabel(_ metric: String) -> String {
+    /// Localized key for standalone `Text` displays.
+    static func metricLabel(_ metric: String) -> LocalizedStringKey {
         switch metric {
         case "dailyCaloriesGoal": return "Calories"
         case "dailyProteinGoal": return "Protein"
@@ -45,22 +47,40 @@ enum GoalHistoryFormat {
         case "weeklyWorkoutMinutesGoal": return "Workout minutes / week"
         case "nightlySleepMinMinutes": return "Sleep min / night"
         case "nightlySleepMaxMinutes": return "Sleep max / night"
+        default: return LocalizedStringKey(metric)
+        }
+    }
+
+    /// Resolved label for embedding into a larger localized message.
+    static func metricLabel(_ metric: String, locale: Locale) -> String {
+        switch metric {
+        case "dailyCaloriesGoal": return AppLocalization.string( "Calories", locale: locale)
+        case "dailyProteinGoal": return AppLocalization.string( "Protein", locale: locale)
+        case "dailyFatGoal": return AppLocalization.string( "Fat", locale: locale)
+        case "dailyCarbsGoal": return AppLocalization.string( "Carbs", locale: locale)
+        case "dailyWaterGoal": return AppLocalization.string( "Water", locale: locale)
+        case "dailyStepsGoal": return AppLocalization.string( "Steps", locale: locale)
+        case "dailyActiveCaloriesGoal": return AppLocalization.string( "Active calories", locale: locale)
+        case "weeklyWorkoutsGoal": return AppLocalization.string( "Workouts / week", locale: locale)
+        case "weeklyWorkoutMinutesGoal": return AppLocalization.string( "Workout minutes / week", locale: locale)
+        case "nightlySleepMinMinutes": return AppLocalization.string( "Sleep min / night", locale: locale)
+        case "nightlySleepMaxMinutes": return AppLocalization.string( "Sleep max / night", locale: locale)
         default: return metric
         }
     }
 
-    static func planLabel(_ metric: String) -> String {
+    static func planLabel(_ metric: String) -> LocalizedStringKey {
         switch metric {
         case "targetWeightKg": return "Target weight"
         case "targetWeightMinKg": return "Min target"
         case "targetWeightMaxKg": return "Max target"
         case "weeklyRateKg": return "Weekly pace"
         case "targetDate": return "Target date"
-        default: return metric
+        default: return LocalizedStringKey(metric)
         }
     }
 
-    static func sourceLabel(_ source: String, reason: String? = nil) -> String {
+    static func sourceLabel(_ source: String, reason: String? = nil) -> LocalizedStringKey {
         // Older versions stored suggestion applies with `initial` source.
         // Treat them as manual so historical events stay correctly classified.
         if let reason, isManualReason(reason) {
@@ -75,7 +95,7 @@ enum GoalHistoryFormat {
         }
     }
 
-    static func reasonLabel(_ reason: String?) -> String? {
+    static func reasonLabel(_ reason: String?) -> LocalizedStringKey? {
         guard let reason, !reason.isEmpty else { return nil }
 
         if reason.hasPrefix("new_cycle_") {
@@ -102,7 +122,7 @@ enum GoalHistoryFormat {
         case "initial_calculation":
             return "Initial automatic calculation"
         default:
-            return reason
+            return "error.unknown.title"
         }
     }
 
@@ -112,29 +132,58 @@ enum GoalHistoryFormat {
             || reason == "suggestion_partially_applied"
     }
 
+    private static func localizedUnit(_ key: String, locale: Locale) -> String {
+        AppLocalization.string( String.LocalizationValue(key), locale: locale)
+    }
+
     static func value(
         _ metric: String,
         _ value: Double?,
-        preferredUnits: PreferredUnits
+        preferredUnits: PreferredUnits,
+        locale: Locale = AppLocale.current
     ) -> String {
         guard let value else { return "—" }
-        let number = value.formatted(.number.precision(.fractionLength(0...1)))
+        let number = value.formatted(
+            .number
+                .precision(.fractionLength(0...1))
+                .locale(locale)
+        )
 
         switch metric {
         case "dailyCaloriesGoal", "dailyActiveCaloriesGoal":
-            return UnitConversion.formatEnergy(kcal: value, preferred: preferredUnits)
+            let unit = preferredUnits.energy == .kj
+                ? localizedUnit("kJ", locale: locale)
+                : localizedUnit("kcal", locale: locale)
+            return "\(UnitConversion.formatEnergyValueText(kcal: value, preferred: preferredUnits, locale: locale)) \(unit)"
         case "dailyProteinGoal", "dailyFatGoal", "dailyCarbsGoal":
-            return UnitConversion.formatMacro(grams: value, preferred: preferredUnits)
+            switch preferredUnits.weight {
+            case .imperial:
+                return UnitConversion.formatMacro(grams: value, preferred: preferredUnits, locale: locale)
+            case .metric:
+                if value >= 1000 {
+                    return "\(UnitConversion.formatKilogramValue(value / 1000, locale: locale))\u{00A0}\(localizedUnit("kg", locale: locale))"
+                }
+                return "\(UnitConversion.formatMetricValue(value, locale: locale))\u{00A0}\(localizedUnit("g", locale: locale))"
+            }
         case "dailyWaterGoal":
-            return UnitConversion.formatAmount(
-                grams: value,
-                unit: "ml",
-                preferred: preferredUnits
-            )
+            switch preferredUnits.volume {
+            case .imperial:
+                return UnitConversion.formatAmount(
+                    grams: value,
+                    unit: "ml",
+                    preferred: preferredUnits,
+                    locale: locale
+                )
+            case .metric:
+                if value >= 1000 {
+                    return "\(UnitConversion.formatMetricValue(value / 1000, locale: locale)) \(localizedUnit("l", locale: locale))"
+                }
+                return "\(UnitConversion.formatMetricValue(value, locale: locale)) \(localizedUnit("ml", locale: locale))"
+            }
         case "weeklyWorkoutMinutesGoal",
              "nightlySleepMinMinutes",
              "nightlySleepMaxMinutes":
-            return "\(number) min"
+            return "\(number) \(localizedUnit("min", locale: locale))"
         default:
             return number
         }
@@ -143,7 +192,8 @@ enum GoalHistoryFormat {
     static func planValue(
         _ metric: String,
         _ value: GoalHistoryValue,
-        preferredUnits: PreferredUnits
+        preferredUnits: PreferredUnits,
+        locale: Locale = AppLocale.current
     ) -> String {
         switch value {
         case .none:
@@ -153,26 +203,39 @@ enum GoalHistoryFormat {
                   let date = AppDate.dateOnlyFormatter().date(from: text) else {
                 return text
             }
-            return AppDate.displayFormatter("d MMM yyyy").string(from: date)
+            return AppDate.displayFormatter("d MMM yyyy", locale: locale).string(from: date)
         case .number(let number):
             switch metric {
             case "targetWeightKg", "targetWeightMinKg", "targetWeightMaxKg":
                 let text = UnitConversion.formatBodyWeight(
                     kg: number,
-                    preferred: preferredUnits
+                    preferred: preferredUnits,
+                    locale: locale
                 )
-                let unit = UnitConversion.bodyWeightUnitLabel(preferred: preferredUnits)
+                let unit = preferredUnits.weight == .imperial
+                    ? AppLocalization.string("lb", locale: locale)
+                    : localizedUnit("kg", locale: locale)
                 return "\(text) \(unit)"
             case "weeklyRateKg":
                 let display = UnitConversion.bodyWeightToDisplay(
                     kg: number,
                     preferred: preferredUnits
                 )
-                let text = display.formatted(.number.precision(.fractionLength(0...2)))
-                let unit = UnitConversion.bodyWeightUnitLabel(preferred: preferredUnits)
-                return "\(text) \(unit)/week"
+                let text = display.formatted(
+                    .number
+                        .precision(.fractionLength(0...2))
+                        .locale(locale)
+                )
+                let unit = preferredUnits.weight == .imperial
+                    ? AppLocalization.string("lb", locale: locale)
+                    : localizedUnit("kg", locale: locale)
+                return AppLocalization.string( "\(text) \(unit)/week", locale: locale)
             default:
-                return number.formatted(.number.precision(.fractionLength(0...1)))
+                return number.formatted(
+                    .number
+                        .precision(.fractionLength(0...1))
+                        .locale(locale)
+                )
             }
         }
     }

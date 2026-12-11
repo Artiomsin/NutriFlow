@@ -18,7 +18,7 @@ enum ThemeMode: String, CaseIterable, Identifiable {
         }
     }
 
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .system:
             "System"

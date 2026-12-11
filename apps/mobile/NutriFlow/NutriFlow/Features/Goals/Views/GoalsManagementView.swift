@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct GoalsManagementView: View {
+    @Environment(\.locale) private var locale
+
     private struct GoalDraftSnapshot: Equatable {
         let calories: Double
         let protein: Double
@@ -40,7 +42,7 @@ struct GoalsManagementView: View {
     }
 
     @State private var isSaving = false
-    @State private var successMessage: String?
+    @State private var successMessage: LocalizedStringKey?
     @State private var history: [GoalVersionEntry] = []
     @State private var historyNextCursor: String?
     @State private var isLoadingMoreHistory = false
@@ -265,11 +267,29 @@ struct GoalsManagementView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(isLegacyManualMode ? "Manual mode" : "Automatic mode")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AppColors.textPrimary)
+                    Group {
+                        if isLegacyManualMode {
+                            Text("Manual mode")
+                        } else {
+                            Text("Automatic mode")
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppColors.textPrimary)
 
-                    Text(modeControlDescription)
+                    Group {
+                        if isLegacyManualMode {
+                            Text("Manual mode is on. Goals will not be recalculated automatically from weight or profile changes.")
+                        } else if hasFixedFields {
+                            if fixedFieldsCount == 1 {
+                                Text("Automatic mode with \(fixedFieldsCount) fixed field. Fixed fields stay as you set them.")
+                            } else {
+                                Text("Automatic mode with \(fixedFieldsCount) fixed fields. Fixed fields stay as you set them.")
+                            }
+                        } else {
+                            Text("Goals are recalculated automatically from your profile and progress.")
+                        }
+                    }
                         .font(.footnote)
                         .foregroundStyle(AppColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -336,21 +356,11 @@ struct GoalsManagementView: View {
         .appCardSurface()
     }
 
-    private var modeControlDescription: String {
-        if isLegacyManualMode {
-            return "Manual mode is on. Goals will not be recalculated automatically from weight or profile changes."
-        }
-
-        if hasFixedFields {
-            let count = Set(
-                (currentGoals?.fixedMetrics ?? [])
-                + Array((currentGoals?.manualOverrides ?? [:]).keys)
-            ).count
-
-            return "Automatic mode with \(count) fixed field\(count == 1 ? "" : "s"). Fixed fields stay as you set them."
-        }
-
-        return "Goals are recalculated automatically from your profile and progress."
+    private var fixedFieldsCount: Int {
+        Set(
+            (currentGoals?.fixedMetrics ?? [])
+            + Array((currentGoals?.manualOverrides ?? [:]).keys)
+        ).count
     }
 
     private var nutritionSection: some View {
@@ -361,7 +371,6 @@ struct GoalsManagementView: View {
                 value: $calories,
                 range: 1_000...5_000,
                 step: 50,
-                unit: UnitConversion.formatEnergyUnit(preferred: PreferencesStore.shared.preferredUnits),
                 field: "dailyCaloriesGoal",
                 focus: .calories,
                 errorMessage: goalsVM.fieldErrors["dailyCaloriesGoal"]
@@ -375,7 +384,6 @@ struct GoalsManagementView: View {
                 value: $protein,
                 range: 30...300,
                 step: 5,
-                unit: "g",
                 field: "dailyProteinGoal",
                 focus: .protein,
                 errorMessage: goalsVM.fieldErrors["dailyProteinGoal"]
@@ -389,7 +397,6 @@ struct GoalsManagementView: View {
                 value: $fat,
                 range: 20...200,
                 step: 5,
-                unit: "g",
                 field: "dailyFatGoal",
                 focus: .fat,
                 errorMessage: goalsVM.fieldErrors["dailyFatGoal"]
@@ -403,7 +410,6 @@ struct GoalsManagementView: View {
                 value: $carbs,
                 range: 50...600,
                 step: 5,
-                unit: "g",
                 field: "carbs",
                 focus: .carbs,
                 errorMessage: goalsVM.fieldErrors["dailyCarbsGoal"]
@@ -412,12 +418,11 @@ struct GoalsManagementView: View {
             divider
 
             stepperRow(
-                label: "Water",
+                labelLines: ["Water"],
                 caption: "per day",
                 value: $water,
                 range: 500...6000,
                 step: 100,
-                unit: "ml",
                 field: "dailyWaterGoal",
                 focus: .water,
                 errorMessage: goalsVM.fieldErrors["dailyWaterGoal"]
@@ -428,12 +433,11 @@ struct GoalsManagementView: View {
     private var activitySection: some View {
         groupedSection(title: "Activity") {
             stepperRow(
-                label: "Steps",
+                labelLines: ["Steps"],
                 caption: "per day",
                 value: $steps,
                 range: 1000...30000,
                 step: 500,
-                unit: "steps",
                 field: "dailyStepsGoal",
                 focus: .steps,
                 errorMessage: goalsVM.fieldErrors["dailyStepsGoal"]
@@ -442,12 +446,11 @@ struct GoalsManagementView: View {
             divider
 
             stepperRow(
-                label: "Active\ncalories",
+                labelLines: ["Active", "calories"],
                 caption: "per day",
                 value: $activeCalories,
                 range: 100...3000,
                 step: 50,
-                unit: UnitConversion.formatEnergyUnit(preferred: PreferencesStore.shared.preferredUnits),
                 field: "dailyActiveCaloriesGoal",
                 focus: .activeCalories,
                 errorMessage: goalsVM.fieldErrors["dailyActiveCaloriesGoal"]
@@ -456,12 +459,11 @@ struct GoalsManagementView: View {
             divider
 
             stepperRow(
-                label: "Workouts",
+                labelLines: ["Workouts"],
                 caption: "per week",
                 value: $workouts,
                 range: 1...14,
                 step: 1,
-                unit: "",
                 field: "weeklyWorkoutsGoal",
                 focus: .workouts,
                 errorMessage: goalsVM.fieldErrors["weeklyWorkoutsGoal"]
@@ -470,12 +472,11 @@ struct GoalsManagementView: View {
             divider
 
             stepperRow(
-                label: "Workout\nminutes",
+                labelLines: ["Workout", "minutes"],
                 caption: "per week",
                 value: $workoutMinutes,
                 range: 15...900,
                 step: 15,
-                unit: "min",
                 field: "weeklyWorkoutMinutesGoal",
                 focus: .workoutMinutes,
                 errorMessage: goalsVM.fieldErrors["weeklyWorkoutMinutesGoal"]
@@ -486,12 +487,11 @@ struct GoalsManagementView: View {
     private var sleepSection: some View {
         groupedSection(title: "Sleep") {
             stepperRow(
-                label: "Min sleep",
+                labelLines: ["Min sleep"],
                 caption: "per night",
                 value: $sleepMinMinutes,
                 range: 180...720,
                 step: 30,
-                unit: "min",
                 field: "nightlySleepMinMinutes",
                 focus: .sleepMin,
                 errorMessage: goalsVM.fieldErrors["nightlySleepMinMinutes"]
@@ -500,12 +500,11 @@ struct GoalsManagementView: View {
             divider
 
             stepperRow(
-                label: "Max sleep",
+                labelLines: ["Max sleep"],
                 caption: "per night",
                 value: $sleepMaxMinutes,
                 range: 360...960,
                 step: 30,
-                unit: "min",
                 field: "nightlySleepMaxMinutes",
                 focus: .sleepMax,
                 errorMessage: goalsVM.fieldErrors["nightlySleepMaxMinutes"]
@@ -514,7 +513,7 @@ struct GoalsManagementView: View {
     }
 
     private func groupedSection<Content: View>(
-        title: String,
+        title: LocalizedStringKey,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(spacing: 10) {
@@ -545,15 +544,14 @@ struct GoalsManagementView: View {
     }
 
     private func nutritionStepperRow(
-        label: String,
-        caption: String? = nil,
+        label: LocalizedStringResource,
+        caption: LocalizedStringResource? = nil,
         value: Binding<Double>,
         range: ClosedRange<Double>,
         step: Double,
-        unit: String,
         field: String,
         focus: Field,
-        errorMessage: String?
+        errorMessage: LocalizedStringResource?
     ) -> some View {
         let stepperValue = Binding(
             get: { value.wrappedValue },
@@ -606,9 +604,6 @@ struct GoalsManagementView: View {
                     .background(AppColors.surfaceSecondary)
                     .clipShape(.rect(cornerRadius: 6))
 
-                    Text(unit)
-                        .font(.system(size: 11))
-                        .foregroundStyle(AppColors.textSecondary)
                 }
 
                 Stepper("", value: stepperValue, in: range, step: step)
@@ -626,15 +621,14 @@ struct GoalsManagementView: View {
     }
 
     private func stepperRow(
-        label: String,
-        caption: String? = nil,
+        labelLines: [LocalizedStringResource],
+        caption: LocalizedStringResource? = nil,
         value: Binding<Int>,
         range: ClosedRange<Int>,
         step: Int,
-        unit: String,
         field: String,
         focus: Field,
-        errorMessage: String?
+        errorMessage: LocalizedStringResource?
     ) -> some View {
         let stepperValue = Binding(
             get: { value.wrappedValue },
@@ -644,11 +638,6 @@ struct GoalsManagementView: View {
             }
         )
 
-        // Название может быть в две строки через "\n" (Active\ncalories):
-        // каждое слово — отдельная строка, чтобы узкая колонка
-        // уменьшала шрифт, а не обрезала текст точками.
-        let labelParts = label.components(separatedBy: "\n")
-
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
                 Circle()
@@ -656,7 +645,7 @@ struct GoalsManagementView: View {
                     .frame(width: 8, height: 8)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    ForEach(labelParts, id: \.self) { part in
+                    ForEach(Array(labelLines.enumerated()), id: \.offset) { _, part in
                         Text(part)
                             .font(.system(size: 13))
                             .foregroundStyle(AppColors.textPrimary)
@@ -694,11 +683,6 @@ struct GoalsManagementView: View {
                     .background(AppColors.surfaceSecondary)
                     .clipShape(.rect(cornerRadius: 6))
 
-                    if !unit.isEmpty {
-                        Text(unit)
-                            .font(.system(size: 11))
-                            .foregroundStyle(AppColors.textSecondary)
-                    }
                 }
 
                 Stepper("", value: stepperValue, in: range, step: step)
@@ -886,7 +870,7 @@ struct GoalsManagementView: View {
 
         seedDrafts()
 
-        successMessage = "Automatic calculation enabled for \(GoalHistoryFormat.metricLabel(metric.rawValue))"
+        successMessage = "Automatic calculation enabled for \(GoalHistoryFormat.metricLabel(metric.rawValue, locale: locale))"
 
         await loadHistory(forceNetwork: true)
 

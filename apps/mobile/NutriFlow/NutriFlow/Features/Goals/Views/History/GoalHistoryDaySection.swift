@@ -2,6 +2,7 @@
 import SwiftUI
 
 struct GoalHistoryDaySection: View {
+    @Environment(\.locale) private var locale
     let group: GoalHistoryDayGroup
     let dayStart: Date?
 
@@ -30,14 +31,14 @@ struct GoalHistoryDaySection: View {
         let calendar = AppDate.calendar
 
         if calendar.isDateInToday(date) {
-            return "Today"
+            return AppLocalization.string("Today", locale: locale)
         }
 
         if calendar.isDateInYesterday(date) {
-            return "Yesterday"
+            return AppLocalization.string("Yesterday", locale: locale)
         }
 
-        return AppDate.displayFormatter("d MMM yyyy")
+        return AppDate.displayFormatter("d MMM yyyy", locale: locale)
             .string(from: date)
     }
 }

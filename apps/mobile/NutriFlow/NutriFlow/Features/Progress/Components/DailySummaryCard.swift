@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct DailySummaryCard: View {
+    @Environment(\.locale) private var locale
 
     let summary: DailySummary
     let goals: UserGoals?
@@ -22,7 +23,7 @@ struct DailySummaryCard: View {
                 .font(.headline)
                 .foregroundColor(AppColors.textPrimary)
 
-            Text(UnitConversion.formatEnergy(kcal: summary.totalCalories, preferred: prefsStore.preferredUnits))
+            Text(UnitConversion.formatEnergy(kcal: summary.totalCalories, preferred: prefsStore.preferredUnits, locale: locale))
                 .font(AppTypography.displayLarge)
                 .foregroundColor(AppColors.accent)
 
@@ -32,9 +33,9 @@ struct DailySummaryCard: View {
                     goal: goals.dailyCaloriesGoal.map { UnitConversion.formatEnergyValue(kcal: $0, preferred: prefsStore.preferredUnits) },
                     label: "Calories",
                     color: .orange,
-                    unit: UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits),
-                    displayCurrent: UnitConversion.formatEnergyValueText(kcal: summary.totalCalories, preferred: prefsStore.preferredUnits),
-                    displayGoal: goals.dailyCaloriesGoal.map { UnitConversion.formatEnergyValueText(kcal: $0, preferred: prefsStore.preferredUnits) }
+                    unit: UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits, locale: locale),
+                    displayCurrent: UnitConversion.formatEnergyValueText(kcal: summary.totalCalories, preferred: prefsStore.preferredUnits, locale: locale),
+                    displayGoal: goals.dailyCaloriesGoal.map { UnitConversion.formatEnergyValueText(kcal: $0, preferred: prefsStore.preferredUnits, locale: locale) }
                 )
                 GoalProgressRow(
                     current: summary.totalProtein,
@@ -42,8 +43,8 @@ struct DailySummaryCard: View {
                     label: "Protein",
                     color: .blue,
                     unit: "",
-                    displayCurrent: UnitConversion.formatMacro(grams: summary.totalProtein, preferred: prefsStore.preferredUnits),
-                    displayGoal: goals.dailyProteinGoal.map { UnitConversion.formatMacro(grams: $0, preferred: prefsStore.preferredUnits) }
+                    displayCurrent: UnitConversion.formatMacro(grams: summary.totalProtein, preferred: prefsStore.preferredUnits, locale: locale),
+                    displayGoal: goals.dailyProteinGoal.map { UnitConversion.formatMacro(grams: $0, preferred: prefsStore.preferredUnits, locale: locale) }
                 )
                 GoalProgressRow(
                     current: summary.totalFat,
@@ -51,8 +52,8 @@ struct DailySummaryCard: View {
                     label: "Fat",
                     color: .green,
                     unit: "",
-                    displayCurrent: UnitConversion.formatMacro(grams: summary.totalFat, preferred: prefsStore.preferredUnits),
-                    displayGoal: goals.dailyFatGoal.map { UnitConversion.formatMacro(grams: $0, preferred: prefsStore.preferredUnits) }
+                    displayCurrent: UnitConversion.formatMacro(grams: summary.totalFat, preferred: prefsStore.preferredUnits, locale: locale),
+                    displayGoal: goals.dailyFatGoal.map { UnitConversion.formatMacro(grams: $0, preferred: prefsStore.preferredUnits, locale: locale) }
                 )
                 GoalProgressRow(
                     current: summary.totalCarbs,
@@ -60,8 +61,8 @@ struct DailySummaryCard: View {
                     label: "Carbs",
                     color: .purple,
                     unit: "",
-                    displayCurrent: UnitConversion.formatMacro(grams: summary.totalCarbs, preferred: prefsStore.preferredUnits),
-                    displayGoal: goals.dailyCarbsGoal.map { UnitConversion.formatMacro(grams: $0, preferred: prefsStore.preferredUnits) }
+                    displayCurrent: UnitConversion.formatMacro(grams: summary.totalCarbs, preferred: prefsStore.preferredUnits, locale: locale),
+                    displayGoal: goals.dailyCarbsGoal.map { UnitConversion.formatMacro(grams: $0, preferred: prefsStore.preferredUnits, locale: locale) }
                 )
                 GoalProgressRow(
                     current: Double(summary.totalWaterMl),
@@ -69,20 +70,20 @@ struct DailySummaryCard: View {
                     label: "Water",
                     color: .cyan,
                     unit: "",
-                    displayCurrent: UnitConversion.formatAmount(grams: summary.totalWaterMl, unit: "ml", preferred: prefsStore.preferredUnits),
-                    displayGoal: goals.dailyWaterGoal.map { UnitConversion.formatAmount(grams: $0, unit: "ml", preferred: prefsStore.preferredUnits) }
+                    displayCurrent: UnitConversion.formatAmount(grams: summary.totalWaterMl, unit: "ml", preferred: prefsStore.preferredUnits, locale: locale),
+                    displayGoal: goals.dailyWaterGoal.map { UnitConversion.formatAmount(grams: $0, unit: "ml", preferred: prefsStore.preferredUnits, locale: locale) }
                 )
             } else {
-                Text("Water: \(UnitConversion.formatAmount(grams: summary.totalWaterMl, unit: "ml", preferred: prefsStore.preferredUnits))")
+                Text("Water: \(UnitConversion.formatAmount(grams: summary.totalWaterMl, unit: "ml", preferred: prefsStore.preferredUnits, locale: locale))")
                     .font(.caption)
                     .foregroundColor(AppColors.textSecondary)
             }
 
             HStack(spacing: 12) {
 
-                MacroBadge(title: "P", value: UnitConversion.formatMacro(grams: summary.totalProtein, preferred: prefsStore.preferredUnits))
-                MacroBadge(title: "F", value: UnitConversion.formatMacro(grams: summary.totalFat, preferred: prefsStore.preferredUnits))
-                MacroBadge(title: "C", value: UnitConversion.formatMacro(grams: summary.totalCarbs, preferred: prefsStore.preferredUnits))
+                MacroBadge(title: "P", value: UnitConversion.formatMacro(grams: summary.totalProtein, preferred: prefsStore.preferredUnits, locale: locale))
+                MacroBadge(title: "F", value: UnitConversion.formatMacro(grams: summary.totalFat, preferred: prefsStore.preferredUnits, locale: locale))
+                MacroBadge(title: "C", value: UnitConversion.formatMacro(grams: summary.totalCarbs, preferred: prefsStore.preferredUnits, locale: locale))
 
                 Spacer()
             }

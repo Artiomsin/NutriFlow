@@ -160,7 +160,7 @@ struct BarcodeScanView: View {
         case .preparing:
             statusCard(
                 icon: "camera.fill",
-                title: "Preparing camera",
+                title: Text("Preparing camera"),
                 message: nil
             ) {
                 ProgressView()
@@ -191,8 +191,8 @@ struct BarcodeScanView: View {
         case .invalidBarcode:
             statusCard(
                 icon: "exclamationmark.triangle.fill",
-                title: "Barcode not recognized",
-                message: "Make sure the barcode is fully visible and try again."
+                title: Text("Barcode not recognized"),
+                message: Text("Make sure the barcode is fully visible and try again.")
             ) {
                 actionButton("Scan again") {
                     viewModel.scanAgain()
@@ -202,8 +202,8 @@ struct BarcodeScanView: View {
         case .notFound(let barcode):
             statusCard(
                 icon: "questionmark.circle.fill",
-                title: "Product not found",
-                message: "No product matches \(barcode). You can add it manually."
+                title: Text("Product not found"),
+                message: Text("No product matches \(barcode). You can add it manually.")
             ) {
                 VStack(spacing: 10) {
                     actionButton("Scan again") {
@@ -219,8 +219,8 @@ struct BarcodeScanView: View {
         case .permissionDenied:
             statusCard(
                 icon: "camera.fill",
-                title: "Camera access denied",
-                message: "Allow camera access in Settings to scan barcodes."
+                title: Text("Camera access denied"),
+                message: Text("Allow camera access in Settings to scan barcodes.")
             ) {
                 VStack(spacing: 10) {
                     actionButton("Open Settings") {
@@ -269,8 +269,8 @@ struct BarcodeScanView: View {
 
     private func statusCard<Content: View>(
         icon: String,
-        title: String,
-        message: String?,
+        title: Text,
+        message: Text?,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(spacing: 14) {
@@ -278,13 +278,13 @@ struct BarcodeScanView: View {
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(AppColors.accent)
 
-            Text(title)
+            title
                 .font(.headline)
                 .foregroundStyle(AppColors.textPrimary)
                 .multilineTextAlignment(.center)
 
             if let message {
-                Text(message)
+                message
                     .font(.subheadline)
                     .foregroundStyle(AppColors.textSecondary)
                     .multilineTextAlignment(.center)

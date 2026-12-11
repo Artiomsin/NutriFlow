@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WaterCard: View {
+    @Environment(\.locale) private var locale
 
     let entry: WaterEntry
     var onDelete: (() -> Void)?
@@ -20,7 +21,7 @@ struct WaterCard: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(UnitConversion.formatAmount(grams: entry.amountMl, unit: "ml", preferred: prefsStore.preferredUnits))
+                Text(UnitConversion.formatAmount(grams: entry.amountMl, unit: "ml", preferred: prefsStore.preferredUnits, locale: locale))
                     .font(.headline)
                     .foregroundColor(AppColors.textPrimary)
 
@@ -63,6 +64,6 @@ struct WaterCard: View {
     }
 
     private func formatTime(_ value: String) -> String {
-        AppDate.formatTime(value)
+        AppDate.formatTime(value, locale: locale)
     }
 }

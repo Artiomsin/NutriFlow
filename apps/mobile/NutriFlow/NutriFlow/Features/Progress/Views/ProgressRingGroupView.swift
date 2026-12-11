@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ProgressRingGroupView: View {
-    let title: String
+    let title: LocalizedStringResource
     let items: [ProgressRingItem]
     let columnCount: Int
 

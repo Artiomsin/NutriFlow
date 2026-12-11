@@ -2,6 +2,7 @@ import SwiftUI
 import Kingfisher
 
 struct FoodCard: View {
+    @Environment(\.locale) private var locale
 
     let entry: FoodEntry
     var onEdit: (() -> Void)?
@@ -63,17 +64,20 @@ struct FoodCard: View {
                 FoodCardNutritionSummary(
                     energyValue: UnitConversion.formatEnergyValueText(
                         kcal: entry.calories,
-                        preferred: prefsStore.preferredUnits
+                        preferred: prefsStore.preferredUnits,
+                        locale: locale
                     ),
                     energyUnit: UnitConversion.formatEnergyUnit(
-                        preferred: prefsStore.preferredUnits
+                        preferred: prefsStore.preferredUnits,
+                        locale: locale
                     ),
                     portion: entry.grams.flatMap { grams in
                         grams > 0
                             ? UnitConversion.formatPortionAmount(
                                 grams: grams,
                                 unit: entry.unit,
-                                preferred: prefsStore.preferredUnits
+                                preferred: prefsStore.preferredUnits,
+                                locale: locale
                             )
                             : nil
                     }
@@ -119,11 +123,12 @@ struct FoodCard: View {
     }
 
     private func formatTime(_ value: String) -> String {
-        AppDate.formatTime(value)
+        AppDate.formatTime(value, locale: locale)
     }
 }
 
 private struct FoodCardHeader: View {
+    @Environment(\.locale) private var locale
     let name: String
 
     var body: some View {
@@ -137,6 +142,7 @@ private struct FoodCardHeader: View {
 }
 
 private struct FoodCardActionButton: View {
+    @Environment(\.locale) private var locale
     let title: LocalizedStringKey
     let systemImage: String
     let color: Color
@@ -154,6 +160,7 @@ private struct FoodCardActionButton: View {
 }
 
 private struct FoodCardNutritionSummary: View {
+    @Environment(\.locale) private var locale
     let energyValue: String
     let energyUnit: String
     let portion: String?
@@ -182,6 +189,7 @@ private struct FoodCardNutritionSummary: View {
 }
 
 private struct FoodCardMetadata: View {
+    @Environment(\.locale) private var locale
     let time: String
     let categoryName: String?
     let categoryIcon: String?
@@ -224,22 +232,24 @@ private struct FoodCardMacros: View {
     let carbs: Double
     let preferredUnits: PreferredUnits
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         HStack(spacing: 4) {
             MacroDot(
                 color: Color(red: 0.22, green: 0.6, blue: 0.99),
                 label: "P",
-                value: UnitConversion.formatMacro(grams: protein, preferred: preferredUnits)
+                value: UnitConversion.formatMacro(grams: protein, preferred: preferredUnits, locale: locale)
             )
             MacroDot(
                 color: Color(red: 1.0, green: 0.58, blue: 0.18),
                 label: "F",
-                value: UnitConversion.formatMacro(grams: fat, preferred: preferredUnits)
+                value: UnitConversion.formatMacro(grams: fat, preferred: preferredUnits, locale: locale)
             )
             MacroDot(
                 color: Color(red: 0.28, green: 0.82, blue: 0.38),
                 label: "C",
-                value: UnitConversion.formatMacro(grams: carbs, preferred: preferredUnits)
+                value: UnitConversion.formatMacro(grams: carbs, preferred: preferredUnits, locale: locale)
             )
         }
     }
@@ -247,7 +257,7 @@ private struct FoodCardMacros: View {
 
 private struct MacroDot: View {
     let color: Color
-    let label: String
+    let label: LocalizedStringResource
     let value: String
 
     var body: some View {
@@ -272,7 +282,7 @@ private struct MacroDot: View {
 
 struct MacroBadge: View {
 
-    let title: String
+    let title: LocalizedStringKey
     let value: String
 
     var body: some View {

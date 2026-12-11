@@ -83,7 +83,7 @@ struct ActivityChartView: View {
     private func legendDot(color: Color, text: String) -> some View {
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 8, height: 8)
-            Text(text).font(.caption).foregroundColor(AppColors.textSecondary)
+            Text(LocalizedStringKey(text)).font(.caption).foregroundColor(AppColors.textSecondary)
         }
     }
 

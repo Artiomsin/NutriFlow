@@ -3,6 +3,7 @@ import SwiftUI
 /// Read-only summary of the values recalculated for a saved plan.
 /// It deliberately has no actions: automatic goals are applied immediately.
 struct GoalChangeSummaryCard: View {
+    @Environment(\.locale) private var locale
     /// Raw values are kept so the card can re-format them when the person
     /// switches units while this result screen is still open.
     enum Value: Equatable {
@@ -15,7 +16,7 @@ struct GoalChangeSummaryCard: View {
 
     struct Change: Identifiable, Equatable {
         let id: String
-        let label: String
+        let label: LocalizedStringKey
         let from: Value
         let to: Value
     }
@@ -81,7 +82,7 @@ struct GoalChangeSummaryCard: View {
         }
     }
 
-    private static func label(for key: GoalMetricKey) -> String {
+    private static func label(for key: GoalMetricKey) -> LocalizedStringKey {
         switch key {
         case .dailyCaloriesGoal: "Calories"
         case .dailyProteinGoal: "Protein"
@@ -102,35 +103,44 @@ struct GoalChangeSummaryCard: View {
 
         switch value {
         case .metric(let metric, let number):
-            guard let number else { return "Not set" }
+            guard let number else { return AppLocalization.string("Not set", locale: locale) }
             return GoalHistoryFormat.value(
                 metric,
                 number,
-                preferredUnits: preferredUnits
+                preferredUnits: preferredUnits,
+                locale: locale
             )
         case .bodyWeight(let kg):
-            guard let kg else { return "Not set" }
+            guard let kg else { return AppLocalization.string("Not set", locale: locale) }
             let amount = UnitConversion.formatBodyWeight(
                 kg: kg,
                 preferred: preferredUnits
             )
-            let unit = UnitConversion.bodyWeightUnitLabel(preferred: preferredUnits)
+            let unit = preferredUnits.weight == .imperial
+                ? AppLocalization.string("lb", locale: locale)
+                : AppLocalization.string( "kg", locale: locale)
             return "\(amount) \(unit)"
         case .weeklyRate(let kgPerWeek):
-            guard let kgPerWeek else { return "Not set" }
+            guard let kgPerWeek else { return AppLocalization.string("Not set", locale: locale) }
             let amount = UnitConversion.bodyWeightToDisplay(
                 kg: kgPerWeek,
                 preferred: preferredUnits
             )
-            let text = amount.formatted(.number.precision(.fractionLength(0...2)))
-            let unit = UnitConversion.bodyWeightUnitLabel(preferred: preferredUnits)
-            return "\(text) \(unit)/week"
+            let text = amount.formatted(
+                .number
+                    .precision(.fractionLength(0...2))
+                    .locale(locale)
+            )
+            let unit = preferredUnits.weight == .imperial
+                ? AppLocalization.string("lb", locale: locale)
+                : AppLocalization.string( "kg", locale: locale)
+            return AppLocalization.string( "\(text) \(unit)/week", locale: locale)
         case .date(let date):
-            guard let date, !date.isEmpty else { return "Not set" }
+            guard let date, !date.isEmpty else { return AppLocalization.string("Not set", locale: locale) }
             guard let parsed = AppDate.dateOnlyFormatter().date(from: date) else {
                 return date
             }
-            return AppDate.displayFormatter("d MMM yyyy").string(from: parsed)
+            return AppDate.displayFormatter("d MMM yyyy", locale: locale).string(from: parsed)
         case .text(let text):
             return text
         }

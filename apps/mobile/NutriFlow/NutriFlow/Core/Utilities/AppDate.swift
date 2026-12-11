@@ -16,7 +16,7 @@ enum AppDate {
     /// Gregorian calendar in the profile time zone.
     static var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = .current
+        calendar.locale = AppLocale.current
         calendar.timeZone = timeZone
         return calendar
     }
@@ -30,18 +30,24 @@ enum AppDate {
     }
 
     /// Formatter for human-readable labels, still anchored to the profile zone.
-    static func displayFormatter(_ format: String) -> DateFormatter {
-        makeFormatter(format, locale: .current)
+    /// Pass the view's environment locale so in-app language switching applies.
+    static func displayFormatter(_ template: String, locale: Locale = AppLocale.current) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = timeZone
+        formatter.setLocalizedDateFormatFromTemplate(template)
+        return formatter
     }
 
-    static func formatTime(_ iso: String) -> String {
+    static func formatTime(_ iso: String, locale: Locale = AppLocale.current) -> String {
         guard let date = parseISO(iso) else { return String(iso.dropFirst(11).prefix(5)) }
-        return displayFormatter("HH:mm").string(from: date)
+        return displayFormatter("HH:mm", locale: locale).string(from: date)
     }
 
-    static func formatDate(_ iso: String, format: String) -> String {
+    static func formatDate(_ iso: String, format: String, locale: Locale = AppLocale.current) -> String {
         guard let date = parseISO(iso) else { return iso }
-        return displayFormatter(format).string(from: date)
+        return displayFormatter(format, locale: locale).string(from: date)
     }
 
     /// Parses an ISO 8601 timestamp returned by the API.

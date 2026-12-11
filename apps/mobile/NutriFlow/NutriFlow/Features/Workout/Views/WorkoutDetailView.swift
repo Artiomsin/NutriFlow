@@ -17,6 +17,8 @@ struct WorkoutDetailView: View {
     var onRetryHeartRate: (() -> Void)? = nil
     var onRetrySeries: (() -> Void)? = nil
 
+    @Environment(\.locale) private var locale
+
     private var isCardio: Bool {
         WorkoutFormatter.icon(for: workout.workoutType) != "dumbbell.fill"
     }
@@ -37,7 +39,7 @@ struct WorkoutDetailView: View {
             .padding(.vertical)
         }
         .background(AppColors.background)
-        .navigationTitle(workout.workoutType)
+        .navigationTitle(WorkoutFormatter.localizedType(workout.workoutType, locale: locale))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -57,7 +59,7 @@ struct WorkoutDetailView: View {
                     ],
                     spacing: 12
                 ) {
-                    ForEach(tiles, id: \.label) { tile in
+                    ForEach(Array(tiles.enumerated()), id: \.offset) { _, tile in
                         metricTile(value: tile.value, label: tile.label)
                     }
                 }
@@ -68,8 +70,8 @@ struct WorkoutDetailView: View {
         }
     }
 
-    private var metricTiles: [(value: String, label: String)] {
-        var raw: [(value: String?, label: String)] = []
+    private var metricTiles: [(value: String, label: LocalizedStringResource)] {
+        var raw: [(value: String?, label: LocalizedStringResource)] = []
         if isRunLike {
             raw.append((paceString, "Pace"))
         } else {
@@ -90,7 +92,7 @@ struct WorkoutDetailView: View {
         raw.append((detailsDescended, "Elev. Down"))
         raw.append((detailsMETs, "Avg METs"))
 
-        return raw.compactMap { entry -> (value: String, label: String)? in
+        return raw.compactMap { entry -> (value: String, label: LocalizedStringResource)? in
             guard let value = entry.value else { return nil }
             return (value, entry.label)
         }
@@ -101,23 +103,25 @@ struct WorkoutDetailView: View {
         let minutesPerKm = 1000.0 / mps / 60.0
         let minutes = Int(minutesPerKm)
         let seconds = Int((minutesPerKm - Double(minutes)) * 60)
-        return String(format: "%d:%02d /km", minutes, seconds)
+        let minuteText = minutes.formatted(.number.locale(locale))
+        let secondText = seconds.formatted(.number.precision(.integerLength(2...)).locale(locale))
+        return "\(minuteText):\(secondText) /\(UnitConversion.localizedUnitLabel("km", locale: locale))"
     }
 
     private var speedKmh: String? {
-        workout.avgSpeedMps.map { String(format: "%.1f km/h", $0 * 3.6) }
+        workout.avgSpeedMps.map { "\(formattedNumber($0 * 3.6)) \(UnitConversion.localizedUnitLabel("km/h", locale: locale))" }
     }
 
     private var maxSpeedKmh: String? {
-        workout.maxSpeedMps.map { String(format: "%.1f km/h", $0 * 3.6) }
+        workout.maxSpeedMps.map { "\(formattedNumber($0 * 3.6)) \(UnitConversion.localizedUnitLabel("km/h", locale: locale))" }
     }
 
     private var cadenceString: String? {
-        workout.avgCadence.map { "\(Int($0))/min" }
+        workout.avgCadence.map { "\(Int($0))/\(UnitConversion.localizedUnitLabel("min", locale: locale))" }
     }
 
     private var avgPowerString: String? {
-        workout.avgPowerWatts.map { "\(Int($0)) W" }
+        workout.avgPowerWatts.map { "\(Int($0)) \(UnitConversion.localizedUnitLabel("W", locale: locale))" }
     }
 
     private var maxPowerString: String? {
@@ -138,8 +142,8 @@ struct WorkoutDetailView: View {
 
     private var detailsWater: String? {
         switch workout.details?.water {
-        case "pool": return "Pool"
-        case "openWater": return "Open Water"
+        case "pool": return AppLocalization.string( "Pool", locale: locale)
+        case "openWater": return AppLocalization.string( "Open Water", locale: locale)
         case .some(let value): return value
         case .none: return nil
         }
@@ -151,7 +155,7 @@ struct WorkoutDetailView: View {
 
     private var indoorString: String? {
         guard let indoor = workout.indoor else { return nil }
-        return indoor ? "Yes" : "No"
+        return AppLocalization.string( indoor ? "Yes" : "No", locale: locale)
     }
 
     private var detailsSwolf: String? {
@@ -167,19 +171,26 @@ struct WorkoutDetailView: View {
     }
 
     private var detailsMETs: String? {
-        workout.details?.avgMETs.map { String(format: "%.1f", $0) }
+        workout.details?.avgMETs.map(formattedNumber)
+    }
+
+    private func formattedNumber(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(1)).locale(locale))
     }
 
     private var summaryCard: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label(WorkoutFormatter.formattedDate(workout.startDate), systemImage: "calendar")
+            Label(WorkoutFormatter.formattedDate(workout.startDate, locale: locale), systemImage: "calendar")
                 .font(.subheadline)
                 .foregroundColor(AppColors.textSecondary)
 
             HStack {
-                stat(value: WorkoutFormatter.formattedDuration(workout.durationSeconds), label: "Duration")
+                stat(value: WorkoutFormatter.formattedDuration(workout.durationSeconds, locale: locale), label: "Duration")
                 if let meters = workout.distanceMeters {
-                    stat(value: String(format: "%.2f km", meters / 1000), label: "Distance")
+                    stat(
+                        value: "\((meters / 1000).formatted(.number.precision(.fractionLength(2)).locale(locale))) \(UnitConversion.localizedUnitLabel("km", locale: locale))",
+                        label: "Distance"
+                    )
                 }
                 if let kcal = workout.caloriesBurned, kcal > 0 {
                     stat(value: "\(Int(kcal))", label: "kcal")
@@ -191,7 +202,7 @@ struct WorkoutDetailView: View {
         .appCardSurface()
     }
 
-    private func stat(value: String, label: String) -> some View {
+    private func stat(value: String, label: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(value)
                 .font(.title3.bold())
@@ -199,7 +210,7 @@ struct WorkoutDetailView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .foregroundColor(AppColors.textPrimary)
-            Text(label.uppercased())
+            Text(label).textCase(.uppercase)
                 .font(.caption2.weight(.medium))
                 .foregroundColor(AppColors.textSecondary)
         }
@@ -265,7 +276,7 @@ struct WorkoutDetailView: View {
         }
     }
 
-    private func miniStat(value: String, label: String) -> some View {
+    private func miniStat(value: String, label: LocalizedStringResource) -> some View {
         VStack(spacing: 4) {
             Text(value)
                 .font(.title3.bold())
@@ -273,14 +284,14 @@ struct WorkoutDetailView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .foregroundColor(AppColors.textPrimary)
-            Text(label.uppercased())
+            Text(label).textCase(.uppercase)
                 .font(.caption2.weight(.medium))
                 .foregroundColor(AppColors.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func metricTile(value: String, label: String) -> some View {
+    private func metricTile(value: String, label: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(value)
                 .font(.headline)
@@ -288,7 +299,7 @@ struct WorkoutDetailView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .foregroundColor(AppColors.textPrimary)
-            Text(label.uppercased())
+            Text(label).textCase(.uppercase)
                 .font(.caption2.weight(.medium))
                 .foregroundColor(AppColors.textSecondary)
         }
@@ -330,7 +341,7 @@ struct WorkoutDetailView: View {
         }
     }
 
-    private func zoneChip(label: String, ok: Bool) -> some View {
+    private func zoneChip(label: LocalizedStringResource, ok: Bool) -> some View {
         Text(label)
             .font(.caption.bold())
             .foregroundColor(ok ? AppColors.accent : AppColors.textSecondary)
@@ -387,9 +398,9 @@ struct WorkoutDetailView: View {
 
     private func seriesTitle(_ kind: WorkoutSeriesKind) -> String {
         switch kind {
-        case .speed: return "Speed (km/h)"
-        case .cadence: return "Cadence (/min)"
-        case .power: return "Power (W)"
+        case .speed: return AppLocalization.string("Speed (km/h)", locale: locale)
+        case .cadence: return AppLocalization.string("Cadence (/min)", locale: locale)
+        case .power: return AppLocalization.string("Power (W)", locale: locale)
         }
     }
 

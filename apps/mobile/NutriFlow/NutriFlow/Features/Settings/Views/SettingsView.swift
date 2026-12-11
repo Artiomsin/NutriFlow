@@ -361,6 +361,36 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .tint(AppColors.accent)
+
+                Divider().opacity(0.3)
+
+                HStack(spacing: 12) {
+                    Image(systemName: "globe")
+                        .font(.system(size: AppSpacing.iconSize, weight: .medium))
+                        .foregroundStyle(AppColors.accent)
+                        .frame(width: 30)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Language")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(AppColors.textPrimary)
+                        Text(preferencesStore.appLanguage.title)
+                            .font(.caption)
+                            .foregroundStyle(AppColors.textSecondary)
+                    }
+                    Spacer()
+                }
+
+                Picker("Language", selection: Binding(
+                    get: { preferencesStore.appLanguage },
+                    set: { preferencesStore.appLanguage = $0 }
+                )) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.title).tag(language)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .tint(AppColors.accent)
             }
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 14)
@@ -384,7 +414,7 @@ struct SettingsView: View {
                     title: "Weight",
                     selection: $viewModel.preferredUnits.weight,
                     options: PreferredUnits.WeightUnit.allCases,
-                    label: { $0 == .metric ? "kg / g" : "lb / oz" }
+                    label: UnitConversion.weightPickerLabel
                 )
 
                 Divider()
@@ -396,7 +426,7 @@ struct SettingsView: View {
                     title: "Volume",
                     selection: $viewModel.preferredUnits.volume,
                     options: PreferredUnits.VolumeUnit.allCases,
-                    label: { $0 == .metric ? "L / ml" : "fl oz" }
+                    label: UnitConversion.volumePickerLabel
                 )
 
                 Divider()
@@ -408,7 +438,7 @@ struct SettingsView: View {
                     title: "Energy",
                     selection: $viewModel.preferredUnits.energy,
                     options: PreferredUnits.EnergyUnit.allCases,
-                    label: { $0 == .kcal ? "kcal" : "kJ" }
+                    label: UnitConversion.energyPickerLabel
                 )
             }
             .appCardSurface()
@@ -418,10 +448,10 @@ struct SettingsView: View {
     @ViewBuilder
     private func unitRow<T: Hashable>(
         icon: String,
-        title: String,
+        title: LocalizedStringKey,
         selection: Binding<T>,
         options: [T],
-        label: @escaping (T) -> String
+        label: @escaping (T) -> LocalizedStringResource
     ) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
@@ -517,11 +547,13 @@ struct SettingsView: View {
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(AppColors.textPrimary)
 
-                        Text(
-                            preferencesStore.autoUpdateTimeZone
-                            ? "Updates automatically when you travel."
-                            : "Keep your time zone fixed."
-                        )
+                        Group {
+                            if preferencesStore.autoUpdateTimeZone {
+                                Text("Updates automatically when you travel.")
+                            } else {
+                                Text("Keep your time zone fixed.")
+                            }
+                        }
                         .font(.caption)
                         .foregroundStyle(AppColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -564,7 +596,7 @@ struct SettingsView: View {
         }
     }
 
-    private func sectionHeader(_ title: String, icon: String) -> some View {
+    private func sectionHeader(_ title: LocalizedStringResource, icon: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .medium))

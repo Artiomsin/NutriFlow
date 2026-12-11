@@ -3,6 +3,7 @@ import SwiftUI
 import Charts
 
 struct CaloriesChartView: View {
+    @Environment(\.locale) private var locale
 
     let data: [ChartDataPoint]
     let total: Double
@@ -54,7 +55,7 @@ struct CaloriesChartView: View {
                     UnitConversion.formatEnergy(
                         kcal: total,
                         preferred: prefsStore.preferredUnits
-                    )
+                    , locale: locale)
                 )
                 .font(.subheadline)
                 .foregroundColor(AppColors.textSecondary)
@@ -182,7 +183,7 @@ struct CaloriesChartView: View {
                 UnitConversion.formatEnergy(
                     kcal: point.calories,
                     preferred: prefsStore.preferredUnits
-                ),
+                , locale: locale),
                 systemImage: "flame.fill"
             )
             .font(.subheadline.weight(.bold))

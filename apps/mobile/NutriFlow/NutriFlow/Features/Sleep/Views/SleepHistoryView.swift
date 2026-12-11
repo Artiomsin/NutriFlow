@@ -7,6 +7,8 @@ struct SleepHistoryView: View {
 
     @Bindable var vm: SleepViewModel
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             switch vm.state {
@@ -142,12 +144,12 @@ struct SleepHistoryView: View {
     private func nightRow(_ night: HealthKitSleep) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(AppDate.displayFormatter("EEE, MMM d").string(from: night.startDate))
+                Text(AppDate.displayFormatter("EEE, MMM d", locale: locale).string(from: night.startDate))
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(AppColors.textPrimary)
                 if let efficiency = night.efficiency {
                     Text(
-                        "\((efficiency / 100).formatted(.percent.precision(.fractionLength(0)))) efficiency"
+                        "\((efficiency / 100).formatted(.percent.precision(.fractionLength(0)).locale(locale))) efficiency"
                     )
                         .font(.caption)
                         .foregroundColor(AppColors.textSecondary)
@@ -156,11 +158,11 @@ struct SleepHistoryView: View {
             Spacer()
             HStack(spacing: 8) {
                 if let hr = night.heartRateAvg {
-                    Label(String(format: "%.0f bpm", hr), systemImage: "heart.fill")
+                    Label(AppLocalization.string( "\(Int(hr.rounded())) bpm", locale: locale), systemImage: "heart.fill")
                         .font(.caption)
                         .foregroundColor(AppColors.textSecondary)
                 }
-                Text(String(format: "%.1fh", night.asleepSeconds / 3600))
+                Text("\(formattedHours(night.asleepSeconds)) \(UnitConversion.localizedUnitLabel("h", locale: locale))")
                     .font(.headline)
                     .foregroundColor(AppColors.textPrimary)
                 Image(systemName: "chevron.right")
@@ -171,11 +173,21 @@ struct SleepHistoryView: View {
         .padding()
         .appCardSurface()
     }
+
+    private func formattedHours(_ seconds: Double) -> String {
+        (seconds / 3600).formatted(
+            .number
+                .precision(.fractionLength(1))
+                .locale(locale)
+        )
+    }
 }
 
 private struct NightDetailView: View {
     @Bindable var vm: SleepViewModel
     let night: HealthKitSleep
+
+    @Environment(\.locale) private var locale
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -198,26 +210,40 @@ private struct NightDetailView: View {
             .padding(.vertical)
         }
         .background(AppColors.background)
-        .navigationTitle(AppDate.displayFormatter("EEE, MMM d").string(from: night.startDate))
+        .navigationTitle(AppDate.displayFormatter("EEE, MMM d", locale: locale).string(from: night.startDate))
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { vm.clearSelection() }
     }
 
     private var metricsCard: some View {
         HStack(spacing: 12) {
-            metric("bed.double.fill", String(format: "%.1fh", night.asleepSeconds / 3600), "asleep")
-            metric("moon", String(format: "%.1fh", night.timeInBedSeconds / 3600), "in bed")
-            metric("heart.fill", night.heartRateAvg.map { String(format: "%.0f", $0) } ?? "–", "bpm")
+            metric("bed.double.fill", "\(formattedHours(night.asleepSeconds)) \(UnitConversion.localizedUnitLabel("h", locale: locale))", "Asleep")
+            metric("moon", "\(formattedHours(night.timeInBedSeconds)) \(UnitConversion.localizedUnitLabel("h", locale: locale))", "In bed")
+            metric(
+                "heart.fill",
+                night.heartRateAvg.map {
+                    $0.formatted(.number.precision(.fractionLength(0)).locale(locale))
+                } ?? "–",
+                "bpm"
+            )
             metric(
                 "gauge.with.dots.needle.50percent",
                 night.efficiency.map {
-                    ($0 / 100).formatted(.percent.precision(.fractionLength(0)))
+                    ($0 / 100).formatted(.percent.precision(.fractionLength(0)).locale(locale))
                 } ?? "–",
                 "efficiency"
             )
         }
         .padding()
         .appCardSurface()
+    }
+
+    private func formattedHours(_ seconds: Double) -> String {
+        (seconds / 3600).formatted(
+            .number
+                .precision(.fractionLength(1))
+                .locale(locale)
+        )
     }
 
     private var timelineChart: some View {
@@ -346,15 +372,20 @@ private struct NightDetailView: View {
             dict[key] = others.reduce(0.0) { $0 + Self.seconds(for: key, in: $1) } / Double(others.count)
         }
 
+        let asleepLabel = AppLocalization.string( "Asleep", locale: locale)
+        let deepLabel = AppLocalization.string( "Deep", locale: locale)
+        let remLabel = AppLocalization.string( "REM", locale: locale)
+        let awakeLabel = AppLocalization.string( "Awake", locale: locale)
+
         return [
-            ComparisonBar(label: "Asleep", series: "This night", hours: night.asleepSeconds / 3600),
-            ComparisonBar(label: "Asleep", series: avgSeries, hours: (avg["asleep"] ?? 0) / 3600),
-            ComparisonBar(label: "Deep", series: "This night", hours: night.deepSeconds / 3600),
-            ComparisonBar(label: "Deep", series: avgSeries, hours: (avg["deep"] ?? 0) / 3600),
-            ComparisonBar(label: "REM", series: "This night", hours: night.remSeconds / 3600),
-            ComparisonBar(label: "REM", series: avgSeries, hours: (avg["rem"] ?? 0) / 3600),
-            ComparisonBar(label: "Awake", series: "This night", hours: night.awakeSeconds / 3600),
-            ComparisonBar(label: "Awake", series: avgSeries, hours: (avg["awake"] ?? 0) / 3600)
+            ComparisonBar(label: asleepLabel, series: "This night", hours: night.asleepSeconds / 3600),
+            ComparisonBar(label: asleepLabel, series: avgSeries, hours: (avg["asleep"] ?? 0) / 3600),
+            ComparisonBar(label: deepLabel, series: "This night", hours: night.deepSeconds / 3600),
+            ComparisonBar(label: deepLabel, series: avgSeries, hours: (avg["deep"] ?? 0) / 3600),
+            ComparisonBar(label: remLabel, series: "This night", hours: night.remSeconds / 3600),
+            ComparisonBar(label: remLabel, series: avgSeries, hours: (avg["rem"] ?? 0) / 3600),
+            ComparisonBar(label: awakeLabel, series: "This night", hours: night.awakeSeconds / 3600),
+            ComparisonBar(label: awakeLabel, series: avgSeries, hours: (avg["awake"] ?? 0) / 3600)
         ]
     }
 
@@ -369,7 +400,7 @@ private struct NightDetailView: View {
     }
 
     private func chartCard(
-        _ title: String,
+        _ title: LocalizedStringKey,
         _ icon: String,
         showStagesLegend: Bool = true,
         @ViewBuilder content: () -> some View
@@ -393,7 +424,7 @@ private struct NightDetailView: View {
         .appCardSurface()
     }
 
-    private func legendItem(_ text: String, _ color: Color) -> some View {
+    private func legendItem(_ text: LocalizedStringKey, _ color: Color) -> some View {
         HStack(spacing: 3) {
             Circle().fill(color).frame(width: 6, height: 6)
             Text(text)
@@ -403,7 +434,7 @@ private struct NightDetailView: View {
     }
 }
 
-private func metric(_ icon: String, _ value: String, _ unit: String) -> some View {
+private func metric(_ icon: String, _ value: String, _ unit: LocalizedStringKey) -> some View {
     VStack(spacing: 6) {
         Image(systemName: icon).foregroundColor(AppColors.accent)
         Text(value).font(.subheadline.bold()).foregroundColor(AppColors.textPrimary)

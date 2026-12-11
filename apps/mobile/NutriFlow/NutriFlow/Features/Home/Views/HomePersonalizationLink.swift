@@ -7,7 +7,7 @@ struct HomePersonalizationLink: View {
     let state: PersonalizationState?
     let onTap: () -> Void
 
-    private var title: String? {
+    private var title: LocalizedStringKey? {
         if state?.pending != nil {
             return "New goal recommendation available"
         }
@@ -19,7 +19,7 @@ struct HomePersonalizationLink: View {
         guard let date = Self.parseDate(nextAvailableAt) else {
             return "Next goal review"
         }
-        let days = Calendar.current.dateComponents([.day], from: Date(), to: date).day ?? 0
+        let days = AppDate.calendar.dateComponents([.day], from: Date(), to: date).day ?? 0
         if days > 1 {
             return "Next goal review in \(days) days"
         }

@@ -11,8 +11,8 @@ struct AchievementService: Sendable {
         return [
             Achievement(
                 id: dailyID("water"),
-                title: "Daily water goal reached",
-                body: "You drank \(totalMl) ml of \(goalMl) ml. Great job!"
+                title: AppLocalization.string("Daily water goal reached"),
+                body: AppLocalization.string("You drank \(totalMl) ml of \(goalMl) ml. Great job!")
             )
         ]
     }
@@ -22,8 +22,8 @@ struct AchievementService: Sendable {
         return [
             Achievement(
                 id: dailyID("steps"),
-                title: "Daily step goal reached",
-                body: "\(steps) of \(goal) steps. Keep it up!"
+                title: AppLocalization.string("Daily step goal reached"),
+                body: AppLocalization.string("\(steps) of \(goal) steps. Keep it up!")
             )
         ]
     }
@@ -33,8 +33,8 @@ struct AchievementService: Sendable {
         return [
             Achievement(
                 id: dailyID("active_calories"),
-                title: "Active calorie goal reached",
-                body: "\(UnitConversion.formatNutritionValue(kcal)) of \(goal) kcal. Great activity!"
+                title: AppLocalization.string("Active calorie goal reached"),
+                body: AppLocalization.string("\(UnitConversion.formatNutritionValue(kcal)) of \(goal) kcal. Great activity!")
             )
         ]
     }
@@ -45,8 +45,8 @@ struct AchievementService: Sendable {
         return [
             Achievement(
                 id: dailyID("nutrition"),
-                title: "Nutrition goal reached",
-                body: "\(consumed) kcal with a daily goal of \(goal) kcal."
+                title: AppLocalization.string("Nutrition goal reached"),
+                body: AppLocalization.string("\(consumed) kcal with a daily goal of \(goal) kcal.")
             )
         ]
     }
@@ -62,8 +62,8 @@ struct AchievementService: Sendable {
         guard goal > 0, count >= goal else { return [] }
         return [Achievement(
             id: weeklyID("workouts"),
-            title: "Weekly workout goal reached",
-            body: "\(count) of \(goal) workouts. Awesome!"
+            title: AppLocalization.string("Weekly workout goal reached"),
+            body: AppLocalization.string("\(count) of \(goal) workouts. Awesome!")
         )]
     }
 
@@ -71,8 +71,8 @@ struct AchievementService: Sendable {
         guard goal > 0, minutes >= goal else { return [] }
         return [Achievement(
             id: weeklyID("workout_minutes"),
-            title: "Weekly workout minutes goal reached",
-            body: "\(minutes) of \(goal) min this week."
+            title: AppLocalization.string("Weekly workout minutes goal reached"),
+            body: AppLocalization.string("\(minutes) of \(goal) min this week.")
         )]
     }
 
@@ -80,8 +80,8 @@ struct AchievementService: Sendable {
         guard minGoal > 0, minutes >= minGoal else { return [] }
         return [Achievement(
             id: dailyID("sleep"),
-            title: "Sleep goal reached",
-            body: "\(minutes / 60) h \(minutes % 60) min of sleep."
+            title: AppLocalization.string("Sleep goal reached"),
+            body: AppLocalization.string("\(minutes / 60) h \(minutes % 60) min of sleep.")
         )]
         
     }

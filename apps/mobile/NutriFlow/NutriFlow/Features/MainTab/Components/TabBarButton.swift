@@ -3,7 +3,7 @@ import SwiftUI
 struct TabBarButton: View {
 
     let icon: String
-    let title: String
+    let title: LocalizedStringResource
     let isSelected: Bool
     let isHighlighted: Bool
 

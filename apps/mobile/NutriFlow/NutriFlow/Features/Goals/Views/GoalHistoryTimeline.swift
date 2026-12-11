@@ -29,6 +29,15 @@ struct GoalHistoryTimeline: View {
 
         var id: String { rawValue }
 
+        var title: LocalizedStringKey {
+            switch self {
+            case .all: "All"
+            case .automatic: "Automatic"
+            case .personalized: "Personalized"
+            case .manual: "Manual"
+            }
+        }
+
         func matches(_ event: GoalHistoryEvent) -> Bool {
             let source = event.source.lowercased()
             let reason = event.reason?.lowercased()
@@ -142,7 +151,7 @@ struct GoalHistoryTimeline: View {
                         // above (Sleep rows, etc.) visually shifted on tab switch.
                         selectedFilter = filter
                     } label: {
-                        Text(filter.rawValue)
+                        Text(filter.title)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(
                                 isSelected

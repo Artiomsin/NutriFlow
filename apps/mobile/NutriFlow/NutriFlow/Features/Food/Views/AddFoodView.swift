@@ -335,7 +335,7 @@ struct AddFoodView: View {
         }
     }
 
-    private func sectionLabel(_ text: String, icon: String) -> some View {
+    private func sectionLabel(_ text: LocalizedStringKey, icon: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.caption)
@@ -495,7 +495,7 @@ private struct PopularCard: View {
     }
 
     private func macroPill(color: Color, label: String, grams: Double?) -> some View {
-        let unit = preferred.weight == .imperial ? "oz" : "g"
+        let unit = preferred.weight == .imperial ? UnitConversion.localizedUnitLabel("oz", locale: AppLocale.current) : UnitConversion.localizedUnitLabel("g", locale: AppLocale.current)
         return HStack(spacing: 2) {
             Circle()
                 .fill(color)

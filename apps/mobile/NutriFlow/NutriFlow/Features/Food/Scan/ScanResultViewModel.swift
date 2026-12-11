@@ -296,7 +296,7 @@ final class ScanResultViewModel {
     
     var preferredUnits: PreferredUnits { prefsStore.preferredUnits }
 
-    func fieldError(for itemID: UUID, field: String) -> String? {
+    func fieldError(for itemID: UUID, field: String) -> LocalizedStringResource? {
         fieldErrors[itemID]?[field]
     }
 
