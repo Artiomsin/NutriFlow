@@ -1227,7 +1227,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Добавить порцию"
+            "value" : "Новая порция"
           }
         }
       }
@@ -3488,7 +3488,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Изменить порцию"
+            "value" : "Правка порции"
           }
         }
       }
@@ -11493,6 +11493,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вход отменён"
+          }
+        }
+      }
+    },
+    "New portions are attached to the food when you save." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новые порции привяжутся к еде при сохранении."
           }
         }
       }
