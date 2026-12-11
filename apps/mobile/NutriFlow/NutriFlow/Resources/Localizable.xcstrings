@@ -157,23 +157,6 @@
         }
       }
     },
-    "%@ %@ g" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@ g"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@ г"
-          }
-        }
-      }
-    },
     "%@ %@/week" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -241,28 +224,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ккал · 100 г"
-          }
-        }
-      }
-    },
-    "%@ kg" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ кг"
-          }
-        }
-      }
-    },
-    "%@ kg/week" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ кг в неделю"
           }
         }
       }
@@ -2393,17 +2354,6 @@
         }
       }
     },
-    "Choose a common pace or enter a custom value in kg per week." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выберите обычный темп или введите собственное значение в кг в неделю."
-          }
-        }
-      }
-    },
     "Choose a date after the start of this goal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2455,6 +2405,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выберите направление для новой цели."
+          }
+        }
+      }
+    },
+    "Choose a target above your current weight." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите цель выше вашего текущего веса."
+          }
+        }
+      }
+    },
+    "Choose a target below your current weight." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите цель ниже вашего текущего веса."
           }
         }
       }
@@ -2733,6 +2705,17 @@
         }
       }
     },
+    "Cooldown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заминка"
+          }
+        }
+      }
+    },
     "Core" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2988,7 +2971,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Свой"
+            "value" : "Диапазон"
           }
         }
       }
@@ -3022,17 +3005,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Свой темп (%@/неделю) · Необязательно"
-          }
-        }
-      }
-    },
-    "Custom pace (kg/week) · Optional" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Свой темп (кг/нед.) · Необязательно"
           }
         }
       }
@@ -4147,23 +4119,6 @@
         }
       }
     },
-    "error.partial_save.failed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not saved: %1$@."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не сохранено: %1$@."
-          }
-        }
-      }
-    },
     "error.partial_save.message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4177,23 +4132,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Некоторые элементы не удалось сохранить."
-          }
-        }
-      }
-    },
-    "error.partial_save.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saved %1$lld of %2$lld"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сохранено %1$lld из %2$lld"
           }
         }
       }
@@ -4596,6 +4534,17 @@
         }
       }
     },
+    "Failed to get Google ID token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось получить ID-токен Google"
+          }
+        }
+      }
+    },
     "Failed to load. Retry" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4712,6 +4661,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "жидк. унц."
+          }
+        }
+      }
+    },
+    "Flexibility" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Гибкость"
           }
         }
       }
@@ -5311,6 +5271,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Цели сохранены"
+          }
+        }
+      }
+    },
+    "Google sign-in did not return an ID token." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google не вернул ID-токен для входа."
           }
         }
       }
@@ -6722,6 +6693,17 @@
         }
       }
     },
+    "Mixed Cardio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Смешанное кардио"
+          }
+        }
+      }
+    },
     "ml" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6880,6 +6862,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Новый план"
+          }
+        }
+      }
+    },
+    "New portions are attached to the food when you save." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новые порции привяжутся к еде при сохранении."
           }
         }
       }
@@ -8909,6 +8902,17 @@
         }
       }
     },
+    "Set a comfortable range around your current weight." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Задайте комфортный диапазон вокруг вашего текущего веса."
+          }
+        }
+      }
+    },
     "Set a higher target weight and build gradually." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9008,17 +9012,6 @@
         }
       }
     },
-    "Show %@ period" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показать период %@"
-          }
-        }
-      }
-    },
     "Show details" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9069,6 +9062,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Войти"
+          }
+        }
+      }
+    },
+    "Sign in cancelled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вход отменён"
           }
         }
       }
@@ -11383,127 +11387,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ваши тренировки из Apple Health появятся здесь."
-          }
-        }
-      }
-    },
-    "Русский" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Русский"
-          }
-        }
-      }
-    },
-    "Choose a target below your current weight." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выберите цель ниже вашего текущего веса."
-          }
-        }
-      }
-    },
-    "Choose a target above your current weight." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выберите цель выше вашего текущего веса."
-          }
-        }
-      }
-    },
-    "Set a comfortable range around your current weight." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Задайте комфортный диапазон вокруг вашего текущего веса."
-          }
-        }
-      }
-    },
-    "Flexibility" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Гибкость"
-          }
-        }
-      }
-    },
-    "Mixed Cardio" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Смешанное кардио"
-          }
-        }
-      }
-    },
-    "Cooldown" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Заминка"
-          }
-        }
-      }
-    },
-    "Google sign-in did not return an ID token." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Google не вернул ID-токен для входа."
-          }
-        }
-      }
-    },
-    "Failed to get Google ID token" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось получить ID-токен Google"
-          }
-        }
-      }
-    },
-    "Sign in cancelled" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вход отменён"
-          }
-        }
-      }
-    },
-    "New portions are attached to the food when you save." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Новые порции привяжутся к еде при сохранении."
           }
         }
       }
