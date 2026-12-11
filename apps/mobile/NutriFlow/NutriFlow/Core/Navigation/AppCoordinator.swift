@@ -5,6 +5,17 @@ import Observation
 @MainActor
 final class AppCoordinator {
     var route: AppRoute = .splash
+    /// Navigation state lives here, not in MainTabView/SettingsView @State:
+    /// the root subtree is recreated on in-app language change so VM-resolved
+    /// strings re-render, and local @State would reset the user to Home.
+    var selectedMainTab: Int = 0
+    var settingsPath: [SettingsNavRoute] = []
+    var homePath: [HomeNavRoute] = []
+    /// Shared progress state: instances must survive language-change subtree
+    /// recreation, otherwise the selected period resets on every switch.
+    let periodState = PeriodState()
+    let progressRefreshState = ProgressRefreshState()
+    let tabBarState = TabBarState()
     var pendingNotificationType: AppNotificationType?
     var bootstrapError: AppError?
     private let container: AppDependency
@@ -141,6 +152,14 @@ final class AppCoordinator {
     }
 
     private func clearLocalSessionState() {
+        selectedMainTab = 0
+        settingsPath = []
+        homePath = []
+        tabBarState.isTabBarHidden = false
+        tabBarState.isTabBarMinimized = false
+        periodState.type = .today
+        periodState.fromDate = Date()
+        periodState.toDate = Date()
         container.weightReminderScheduler.cancel()
         container.waterReminderScheduler.cancel()
         container.achievementNotificationService.clearSessionState()

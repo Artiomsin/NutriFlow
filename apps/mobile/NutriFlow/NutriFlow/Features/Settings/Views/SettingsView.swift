@@ -20,7 +20,14 @@ struct SettingsView: View {
     let waterReminderScheduler: WaterReminderScheduling
     let achievementNotificationService: AchievementNotificationService
     @State private var isNotificationPermissionDenied = false
-    @State private var navPath: [SettingsNavRoute] = []
+    /// Backed by the coordinator so the stack survives the root subtree
+    /// recreation on in-app language change (see AppCoordinator).
+    private var navPath: Binding<[SettingsNavRoute]> {
+        Binding(
+            get: { coordinator?.settingsPath ?? [] },
+            set: { coordinator?.settingsPath = $0 }
+        )
+    }
     @State private var hasLoadedSettings = false
     @State private var showingTimeZoneList = false
     @State private var preferencesStore = PreferencesStore.shared
@@ -41,7 +48,7 @@ struct SettingsView: View {
 
     var body: some View {
         let _ = print("SettingsView body")
-        NavigationStack(path: $navPath) {
+        NavigationStack(path: navPath) {
             ScrollView {
                 VStack(spacing: 24) {
                     header
@@ -63,7 +70,7 @@ struct SettingsView: View {
             .scrollIndicators(.hidden)
             .minimizeTabBarOnScroll(
                 tabBarState: tabBarState,
-                isActive: { navPath.isEmpty }
+                isActive: { navPath.wrappedValue.isEmpty }
             )
             .background(AppColors.background)
             .refreshable {
@@ -79,13 +86,13 @@ struct SettingsView: View {
                 switch route {
                 case .profile:
                     ProfileDisplayView(viewModel: viewModel) {
-                        navPath.append(.editProfile)
+                        navPath.wrappedValue.append(.editProfile)
                     }
                 case .editProfile:
                     EditProfileView(viewModel: viewModel)
                 case .goals:
                     GoalsManagementView(goalsVM: goalsVM) {
-                        navPath.append(.goalPlan)
+                        navPath.wrappedValue.append(.goalPlan)
                     }
                 case .goalPlan:
                     GoalPlanView(profileVM: viewModel, goalsVM: goalsVM)
@@ -133,7 +140,7 @@ struct SettingsView: View {
                 }
             )
         }
-        .onChange(of: navPath) { _, newPath in
+        .onChange(of: navPath.wrappedValue) { _, newPath in
             tabBarState.isTabBarHidden = !newPath.isEmpty
         }
     }
@@ -157,12 +164,12 @@ struct SettingsView: View {
 
             SettingsRow(icon: "person", title: "Profile")
                 .onTapGesture {
-                    navPath.append(.profile)
+                    navPath.wrappedValue.append(.profile)
                 }
 
             SettingsRow(icon: "lock", title: "Change Password")
                 .onTapGesture {
-                    navPath.append(.changePassword)
+                    navPath.wrappedValue.append(.changePassword)
                 }
 
             SettingsRow(icon: "arrow.right.square", title: "Log Out", tint: .red)
@@ -185,7 +192,7 @@ struct SettingsView: View {
             .padding(.leading, 2)
 
             SettingsRow(icon: "target", title: "Manage Your Goals")
-                .onTapGesture { navPath.append(.goals) }
+                .onTapGesture { navPath.wrappedValue.append(.goals) }
         }
     }
 

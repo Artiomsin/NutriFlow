@@ -5,10 +5,15 @@ struct MainTabView: View {
     let container: AppDependency
     let coordinator: AppCoordinator
 
-    @State private var selectedTab = 0
-    @State private var periodState: PeriodState
-    @State private var tabBarState = TabBarState()
-    @State private var progressRefreshState: ProgressRefreshState
+    private var selectedTab: Binding<Int> {
+        Binding(
+            get: { coordinator.selectedMainTab },
+            set: { coordinator.selectedMainTab = $0 }
+        )
+    }
+    private var periodState: PeriodState { coordinator.periodState }
+    private var tabBarState: TabBarState { coordinator.tabBarState }
+    private var progressRefreshState: ProgressRefreshState { coordinator.progressRefreshState }
     @State private var handledFullReloadRevision: UInt = 0
     @State private var showManualGoalsRecalculationPrompt = false
 
@@ -27,10 +32,8 @@ struct MainTabView: View {
         self.container = container
         self.coordinator = coordinator
 
-        let period = PeriodState()
-        let refreshState = ProgressRefreshState()
-        self._periodState = State(initialValue: period)
-        self._progressRefreshState = State(initialValue: refreshState)
+        let period = coordinator.periodState
+        let refreshState = coordinator.progressRefreshState
 
         self._homeVM = State(initialValue: previewHomeVM ?? HomeFactory.make(
             coordinator: coordinator,
@@ -64,8 +67,8 @@ struct MainTabView: View {
 
             HomeView(homeViewModel: homeVM, foodService: container.foodService, coordinator: coordinator, tabBarState: tabBarState, analyticsTracker: container.analyticsTracker)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .opacity(selectedTab == 0 ? 1 : 0)
-                .allowsHitTesting(selectedTab == 0)
+                .opacity(coordinator.selectedMainTab == 0 ? 1 : 0)
+                .allowsHitTesting(coordinator.selectedMainTab == 0)
 
             ProgressDashboardView(
                 analyticsVM: analyticsVM,
@@ -75,11 +78,11 @@ struct MainTabView: View {
                 periodState: periodState,
                 tabBarState: tabBarState,
                 progressRefreshState: progressRefreshState,
-                isActive: selectedTab == 1
+                isActive: coordinator.selectedMainTab == 1
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .opacity(selectedTab == 1 ? 1 : 0)
-            .allowsHitTesting(selectedTab == 1)
+            .opacity(coordinator.selectedMainTab == 1 ? 1 : 0)
+            .allowsHitTesting(coordinator.selectedMainTab == 1)
 
             SettingsView(
                 viewModel: profileVM,
@@ -90,13 +93,13 @@ struct MainTabView: View {
                 waterReminderScheduler: container.waterReminderScheduler,
                 achievementNotificationService: container.achievementNotificationService,
                 tabBarState: tabBarState,
-                isActive: selectedTab == 2
+                isActive: coordinator.selectedMainTab == 2
             )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .opacity(selectedTab == 2 ? 1 : 0)
-                .allowsHitTesting(selectedTab == 2)
+                .opacity(coordinator.selectedMainTab == 2 ? 1 : 0)
+                .allowsHitTesting(coordinator.selectedMainTab == 2)
 
-            AnimatedTabBar(tabBarState: tabBarState, selectedTab: $selectedTab)
+            AnimatedTabBar(tabBarState: tabBarState, selectedTab: selectedTab)
         }
         
         .ignoresSafeArea(.keyboard)
@@ -138,7 +141,7 @@ struct MainTabView: View {
             Task { await homeVM.handleBecameActive() }
             Task { await container.waterReminderScheduler.syncTodayReminder() }
         }
-        .onChange(of: selectedTab) { _, newTab in
+        .onChange(of: coordinator.selectedMainTab) { _, newTab in
             tabBarState.isTabBarHidden = false
             tabBarState.isTabBarMinimized = false
             trackActiveTab(newTab)
@@ -170,7 +173,7 @@ struct MainTabView: View {
             openPendingNotificationDestination()
         }
         .onAppear {
-            trackActiveTab(selectedTab)
+            trackActiveTab(coordinator.selectedMainTab)
             openPendingNotificationDestination()
         }
     }
@@ -241,13 +244,13 @@ struct MainTabView: View {
     private func openPendingNotificationDestination() {
         switch coordinator.consumePendingNotification() {
         case .weightReminder:
-            selectedTab = 1
+            coordinator.selectedMainTab = 1
         case .waterReminder:
-            selectedTab = 0
+            coordinator.selectedMainTab = 0
         case .achievement:
             analyticsVM.setPeriod(.today)
             chartVM.setPeriod(.today)
-            selectedTab = 1
+            coordinator.selectedMainTab = 1
         default:
             break
         }
