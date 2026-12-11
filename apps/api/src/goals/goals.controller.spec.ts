@@ -167,6 +167,7 @@ describe('GoalsController', () => {
     expect(progressService.getWeeklyProgress).toHaveBeenCalledWith(
       'user-1',
       14,
+      'en',
     );
   });
 
@@ -197,6 +198,7 @@ describe('GoalsController', () => {
     expect(progressService.getWeeklyProgress).toHaveBeenCalledWith(
       'user-1',
       14,
+      'en',
     );
     expect((result as any).recommendation.suggestedAdjustment).toBeUndefined();
     expect((result as any).recommendation.kind).toBe('micro');
