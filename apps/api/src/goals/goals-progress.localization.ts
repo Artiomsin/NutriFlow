@@ -52,8 +52,7 @@ const RU_BY_EN: Readonly<Record<string, string>> = {
   'Target weight is not set.': 'Целевой вес не задан.',
   'Goal reached based on trend. You can switch to maintenance, set a new goal, or adjust your pace.':
     'Цель достигнута по тренду. Вы можете перейти к поддержанию, задать новую цель или скорректировать темп.',
-  'Goal not reached yet based on trend.':
-    'Цель по тренду пока не достигнута.',
+  'Goal not reached yet based on trend.': 'Цель по тренду пока не достигнута.',
   // Adjustment notes
   'Limited by safe calorie bounds.':
     'Ограничено безопасными границами калорий.',
@@ -101,9 +100,7 @@ export function buildMacroWarningText(
   locale: ProgressLocale,
 ): string | null {
   if (warnings.length === 0) return null;
-  const names = warnings
-    .map((w) => MACRO_NAMES[locale][w] ?? w)
-    .join(', ');
+  const names = warnings.map((w) => MACRO_NAMES[locale][w] ?? w).join(', ');
   return locale === 'ru'
     ? `Регулярность макросов низкая (${names}). Сосредоточьтесь на балансе макросов; корректировка калорий остаётся основным сигналом.`
     : `Macro consistency is low (${names}). Focus on macro balance; calorie adjustment remains the primary signal.`;

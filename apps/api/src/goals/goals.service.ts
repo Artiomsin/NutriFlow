@@ -487,7 +487,9 @@ export class GoalsService {
       // Global manual mode: keep the whole plan manual (no auto recalculation),
       // but still allow explicit user edits.
       if (isGlobalManual) {
-        const prevMetrics = existing ? rowToGoalMetrics(existing) : EMPTY_GOALS_METRICS;
+        const prevMetrics = existing
+          ? rowToGoalMetrics(existing)
+          : EMPTY_GOALS_METRICS;
         if (existing && goalMetricsEqual(prevMetrics, nextMetrics)) {
           return this.toGoalState(existing);
         }

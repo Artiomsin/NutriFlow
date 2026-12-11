@@ -502,7 +502,8 @@ export class GoalsProgressService {
       return {
         metrics: calc.metrics,
         diff,
-        note: localizeProgressText(note ?? safetyNote ?? '', locale) || undefined,
+        note:
+          localizeProgressText(note ?? safetyNote ?? '', locale) || undefined,
         basis: {
           previousWeeklyRateKg: profile.weeklyRateKg ?? null,
           newWeeklyRateKg: persistedRateKgPerWeek,

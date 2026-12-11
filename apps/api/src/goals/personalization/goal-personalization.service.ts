@@ -518,8 +518,10 @@ export class GoalPersonalizationService {
         (existing?.source === 'user' ? 'manual' : 'auto');
       const existingHasFixedFields =
         !!existing?.manualOverrides &&
-        Object.keys(existing.manualOverrides as Record<string, unknown>).length > 0;
-      const keepManualMode = existingMode === 'manual' && !existingHasFixedFields;
+        Object.keys(existing.manualOverrides as Record<string, unknown>)
+          .length > 0;
+      const keepManualMode =
+        existingMode === 'manual' && !existingHasFixedFields;
 
       const [created] = await tx
         .insert(userGoals)

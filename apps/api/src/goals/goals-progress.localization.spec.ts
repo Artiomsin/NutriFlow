@@ -27,10 +27,7 @@ describe('localizeProgressText', () => {
 
   test('translates known progress sentences for ru', () => {
     expect(
-      localizeProgressText(
-        'Everything is on track. No changes needed.',
-        'ru',
-      ),
+      localizeProgressText('Everything is on track. No changes needed.', 'ru'),
     ).toBe('Всё идёт по плану. Изменений не требуется.');
   });
 
