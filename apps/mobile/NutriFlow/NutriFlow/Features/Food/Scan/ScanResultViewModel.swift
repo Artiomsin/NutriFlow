@@ -666,7 +666,6 @@ final class ScanResultViewModel {
     }
 
     var portionTarget: PortionTarget?
-
     private(set) var personalTemplates: [PersonalServingTemplate] = []
     private(set) var servingsByFoodID: [String: [FoodServing]] = [:]
     private(set) var catalogFoodsByID: [String: CatalogFood] = [:]
@@ -819,7 +818,7 @@ final class ScanResultViewModel {
             return mapped == .cancelled ? nil : mapped
         }
     }
-    
+
     func toggle(id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         items[index].isSelected.toggle()
