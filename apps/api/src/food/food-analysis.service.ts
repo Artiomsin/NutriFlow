@@ -644,20 +644,36 @@ export class FoodAnalysisService {
     }
   }
 
+  /**
+   * Vision JSON often carries `null` or `""` for optional numbers. `Number()`
+   * would turn those into 0, which is a real value here: 0 ml gets clamped to
+   * 1 ml and `containers: 0` fails validation, dropping the whole water card.
+   */
+  private finiteOrNull(value: unknown): number | null {
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? value : null;
+    }
+    if (typeof value === 'string' && value.trim() !== '') {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
+  }
+
   private round(raw: Record<string, unknown>): Record<string, unknown> {
     const confidence = Number(raw.confidence);
     const roundedConfidence = Number.isFinite(confidence) ? confidence : null;
 
     if (raw.kind === 'water') {
-      const amountMl = Number(raw.amountMl);
-      const containers = Number(raw.containers);
+      const amountMl = this.finiteOrNull(raw.amountMl);
+      const containers = this.finiteOrNull(raw.containers);
 
       // The vision model occasionally reports a volume outside the supported
       // range (e.g. a 5 ml sip or a 5 l jug). Clamp recoverable values instead
       // of letting Zod silently drop the whole item: losing a water card was
       // invisible to the user. Only a missing/non-numeric volume is dropped.
       let normalizedAmount: number | null = null;
-      if (Number.isFinite(amountMl)) {
+      if (amountMl !== null) {
         const roundedAmount = Math.round(amountMl);
         normalizedAmount = Math.min(
           WATER_AMOUNT_MAX_ML,
@@ -679,8 +695,13 @@ export class FoodAnalysisService {
         amountMl: normalizedAmount,
         confidence: roundedConfidence,
       };
-      if (Number.isFinite(containers)) {
-        rounded.containers = Math.round(containers);
+      if (containers !== null) {
+        // A non-positive or oversized count would fail the schema and take the
+        // whole water card with it, so keep it inside the supported range.
+        rounded.containers = Math.min(
+          MAX_WATER_CONTAINERS,
+          Math.max(1, Math.round(containers)),
+        );
       }
       return rounded;
     }
