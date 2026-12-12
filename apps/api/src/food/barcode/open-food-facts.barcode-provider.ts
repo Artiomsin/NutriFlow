@@ -22,6 +22,12 @@ const PRODUCT_FIELDS = [
   'generic_name',
   'brands',
   'categories',
+  'categories_tags',
+  'quantity',
+  'product_quantity',
+  'product_quantity_unit',
+  'serving_quantity',
+  'serving_size',
   'image_front_url',
   'image_url',
   'nutriments',
@@ -33,6 +39,35 @@ const DEFAULT_COOLDOWN_MS = 60_000;
 
 /** OFF reports energy in kJ; nutrition labels use kcal. */
 const KILOJOULES_PER_KILOCALORIE = 4.184;
+
+/**
+ * Category tags that unambiguously describe plain drinking water.
+ *
+ * Classification uses only OFF's normalized `categories_tags` and never the
+ * product name: "Watermelon drink" or "Water crackers" must stay food.
+ * Flavoured/sweetened waters are deliberately excluded because they usually
+ * carry calories and belong in the food flow.
+ */
+const PLAIN_WATER_CATEGORY_TAGS = new Set([
+  'water',
+  'waters',
+  'drinking-water',
+  'drinking-waters',
+  'mineral-water',
+  'mineral-waters',
+  'natural-mineral-water',
+  'natural-mineral-waters',
+  'spring-water',
+  'spring-waters',
+  'still-water',
+  'still-waters',
+  'sparkling-water',
+  'sparkling-waters',
+  'bottled-water',
+  'bottled-waters',
+  'well-water',
+  'well-waters',
+]);
 
 export interface OpenFoodFactsProviderOptions {
   readonly baseUrl?: string;
@@ -247,9 +282,13 @@ function mapProduct(
   const nutriments = asRecord(product.nutriments) ?? {};
   const calories = caloriesPer100g(nutriments);
   if (calories === null) {
-    // Products with no usable energy value would create a 0 kcal entry.
+    // No energy value at all means we cannot build a nutrition entry. An
+    // explicit 0 kcal IS valid (water, zero drinks), so it only checks null.
     return null;
   }
+
+  const isWater = isPlainWaterProduct(product);
+  const quantityMl = isWater ? packageVolumeMl(product) : undefined;
 
   return {
     name,
@@ -261,14 +300,125 @@ function mapProduct(
     carbsPer100g: per100g(nutriments, 'carbohydrates_100g'),
     barcode: firstText(product.code) ?? gtin14,
     imageUrl: firstText(product.image_front_url, product.image_url),
+    kind: isWater ? 'water' : 'food',
+    ...(quantityMl !== undefined ? { quantityMl } : {}),
     source: 'off',
     createdBy: null,
   };
 }
 
+function isPlainWaterProduct(product: Record<string, unknown>): boolean {
+  const tags = product.categories_tags;
+  if (!Array.isArray(tags)) {
+    return false;
+  }
+
+  return tags.some((tag) => {
+    if (typeof tag !== 'string') {
+      return false;
+    }
+    const normalized = tag
+      .trim()
+      .toLowerCase()
+      .replace(/^[a-z]{2}:/, '')
+      .trim();
+    return PLAIN_WATER_CATEGORY_TAGS.has(normalized);
+  });
+}
+
+/**
+ * Package volume in millilitres, from `quantity` ("1.5 l", "6 x 500 ml"),
+ * `product_quantity` + `product_quantity_unit`, or the serving fields.
+ * Returns undefined when no volume can be inferred.
+ */
+function packageVolumeMl(
+  product: Record<string, unknown>,
+): number | undefined {
+  const fromText =
+    parseVolumeText(product.quantity) ?? parseVolumeText(product.serving_size);
+  if (fromText !== null) {
+    return fromText;
+  }
+
+  const fromProduct = parseVolumeNumber(
+    product.product_quantity,
+    product.product_quantity_unit,
+  );
+  if (fromProduct !== null) {
+    return fromProduct;
+  }
+
+  return (
+    parseVolumeNumber(product.serving_quantity, 'ml') ?? undefined
+  );
+}
+
+function parseVolumeText(value: unknown): number | null {
+  const text = asString(value);
+  if (!text) {
+    return null;
+  }
+
+  const normalized = text.toLowerCase().replace(/,/g, '.');
+
+  // Multipack: "6 x 500 ml" is 3000 ml in total.
+  const multipack = normalized.match(
+    /(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(ml|cl|l)\b/,
+  );
+  if (multipack) {
+    const count = Number(multipack[1]);
+    const size = toMl(Number(multipack[2]), multipack[3]!);
+    if (Number.isFinite(count) && size !== null) {
+      return Math.round(count * size);
+    }
+  }
+
+  const single = normalized.match(/(\d+(?:\.\d+)?)\s*(ml|cl|l)\b/);
+  if (single) {
+    const size = toMl(Number(single[1]), single[2]!);
+    return size === null ? null : Math.round(size);
+  }
+
+  return null;
+}
+
+function parseVolumeNumber(
+  quantity: unknown,
+  unit: unknown,
+): number | null {
+  const value = asFiniteNumber(quantity);
+  if (value === null || value < 0) {
+    return null;
+  }
+
+  const normalizedUnit = asString(unit)?.toLowerCase();
+  if (normalizedUnit !== 'ml' && normalizedUnit !== 'l') {
+    return null;
+  }
+
+  const size = toMl(value, normalizedUnit);
+  return size === null ? null : Math.round(size);
+}
+
+function toMl(value: number, unit: string): number | null {
+  if (!Number.isFinite(value) || value < 0) {
+    return null;
+  }
+  switch (unit) {
+    case 'ml':
+      return value;
+    case 'cl':
+      return value * 10;
+    case 'l':
+      return value * 1000;
+    default:
+      return null;
+  }
+}
+
 function caloriesPer100g(nutriments: Record<string, unknown>): number | null {
   const kcal = asFiniteNumber(nutriments['energy-kcal_100g']);
-  if (kcal !== null && kcal > 0) {
+  if (kcal !== null && kcal >= 0) {
     return roundTo1(kcal);
   }
 
@@ -277,7 +427,7 @@ function caloriesPer100g(nutriments: Record<string, unknown>): number | null {
     nutriments['energy-kj_100g'],
     nutriments['energy_100g'],
   );
-  if (kilojoules === null || kilojoules <= 0) {
+  if (kilojoules === null || kilojoules < 0) {
     return null;
   }
 
