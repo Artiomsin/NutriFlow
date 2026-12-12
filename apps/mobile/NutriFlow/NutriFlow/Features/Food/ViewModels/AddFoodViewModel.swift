@@ -150,7 +150,7 @@ final class AddFoodViewModel: Identifiable {
             )
             && (gramsValue ?? 0) > 0
             && UnitConversion.isValidNutritionInput(calories)
-            && (caloriesValue ?? 0) > 0
+            && (caloriesValue ?? -1) >= 0
     }
 
     var isBusy: Bool {
@@ -406,7 +406,12 @@ final class AddFoodViewModel: Identifiable {
         }
 
         let gramsValue = toGrams(grams)
-        let caloriesValue = validatedAmount(calories, field: "calories", required: true)
+        let caloriesValue = validatedAmount(
+            calories,
+            field: "calories",
+            required: true,
+            requiresPositiveValue: false
+        )
         let proteinValue = validatedAmount(
             protein,
             field: "protein",
@@ -557,7 +562,7 @@ final class AddFoodViewModel: Identifiable {
                     : (field == "calories"
                         ? UnitConversion.nutritionFractionDigits
                         : foodDisplayFractionDigits)
-            ) || (field == "grams" || field == "calories"
+            ) || (field == "grams"
                 ? (UnitConversion.parseDecimal(numericText) ?? 0) <= 0
                 : (UnitConversion.parseDecimal(numericText) ?? 0) < 0)) {
             fieldErrors.set("Enter a valid number with the supported precision.", for: field)

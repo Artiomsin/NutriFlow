@@ -342,7 +342,7 @@ final class EditFoodViewModel {
                     : (field == "calories"
                         ? UnitConversion.nutritionFractionDigits
                         : foodDisplayFractionDigits)
-           ) || (field == "grams" || field == "calories"
+           ) || (field == "grams"
                ? (UnitConversion.parseDecimal(numericText) ?? 0) <= 0
                : (UnitConversion.parseDecimal(numericText) ?? 0) < 0)) {
 
@@ -368,7 +368,12 @@ final class EditFoodViewModel {
         }
 
         let gramsInG = toGrams(grams)
-        let caloriesValue = validatedAmount(calories, field: "calories", required: true)
+        let caloriesValue = validatedAmount(
+            calories,
+            field: "calories",
+            required: true,
+            requiresPositiveValue: false
+        )
         let proteinValue = validatedAmount(
             protein,
             field: "protein",
