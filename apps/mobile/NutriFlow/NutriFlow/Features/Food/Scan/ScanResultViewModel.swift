@@ -656,8 +656,8 @@ final class ScanResultViewModel {
 
     // MARK: - Portions
 
-    /// The card whose portion sheet is open, plus the identifiers the sheet
-    /// needs to load the right portions without re-reading the item list.
+    /// The food card currently choosing a saved portion. Keeping this small
+    /// value instead of the full item lets the sheet survive unrelated edits.
     struct PortionTarget: Identifiable, Equatable {
         let id: UUID
         let foodID: String?
@@ -674,19 +674,19 @@ final class ScanResultViewModel {
     var portionsError: AppError?
     @ObservationIgnored private var hasLoadedPersonalTemplates = false
 
-    /// AI-only items offer the portion chip only when the person already has
-    /// reusable portions, so a card never opens a sheet with nothing inside.
+    /// Every food card can open the picker. Catalog matches show product and
+    /// personal portions; AI results show personal portions and an empty state
+    /// when none have been created yet. Water is deliberately excluded.
     func canOfferPortions(for item: EditableScanFood) -> Bool {
-        guard !item.isWaterTracking else { return false }
-        if item.source.foodId != nil { return true }
-        return !personalTemplates.isEmpty
+        !item.isWaterTracking
     }
 
     func openPortions(for itemID: UUID) {
         guard case .food(let item)? = items.first(where: { $0.id == itemID }),
-              !item.isWaterTracking else {
+              canOfferPortions(for: item) else {
             return
         }
+
         portionTarget = PortionTarget(
             id: itemID,
             foodID: item.source.foodId,
@@ -694,32 +694,27 @@ final class ScanResultViewModel {
             unit: item.baseUnit
         )
         portionsError = nil
-        // Avoid flashing an empty state before the lazy load starts.
         let needsProductLoad = item.source.foodId.map { servingsByFoodID[$0] == nil } ?? false
         isLoadingPortions = needsProductLoad || !hasLoadedPersonalTemplates
         Task { await loadPortions(for: itemID) }
     }
 
-    /// Loads the reusable portions once per screen so the chip visibility is
-    /// known before any sheet is opened.
+    /// Preload personal templates once per result screen so the sheet opens
+    /// quickly, while product-specific portions remain lazy and cached.
     func loadPersonalPortionsIfNeeded() async {
         guard !hasLoadedPersonalTemplates else { return }
         _ = await fetchPersonalPortions()
     }
 
-    /// Loads what the open sheet shows: personal templates once, then the
-    /// catalogue portions of the matched product, cached per food id.
     func loadPortions(for itemID: UUID) async {
         guard let target = portionTarget, target.id == itemID else { return }
+
         isLoadingPortions = true
         portionsError = nil
         defer { isLoadingPortions = false }
 
-        if !hasLoadedPersonalTemplates {
-            let personalError = await fetchPersonalPortions()
-            if let personalError, target.foodID == nil {
-                portionsError = personalError
-            }
+        if !hasLoadedPersonalTemplates, let error = await fetchPersonalPortions() {
+            portionsError = error
         }
 
         guard let foodID = target.foodID, servingsByFoodID[foodID] == nil else { return }
@@ -785,14 +780,8 @@ final class ScanResultViewModel {
         applyGrams(serving.grams, to: target.id)
     }
 
-    func apply(template: PersonalServingTemplate) {
-        guard let target = portionTarget else { return }
-        applyGrams(template.grams, to: target.id)
-    }
-
-    /// A portion is just a shortcut for the weight field: it fills the text and
-    /// commits it through the same path as a typed amount, so nutrition,
-    /// imperial units, and manual edits keep working unchanged.
+    /// Applies a canonical amount through the same commit path as a typed
+    /// weight, preserving unit conversion and macro recalculation.
     private func applyGrams(_ grams: Double, to itemID: UUID) {
         guard grams > 0,
               let index = items.firstIndex(where: { $0.id == itemID }),
