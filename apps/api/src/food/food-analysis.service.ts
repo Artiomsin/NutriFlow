@@ -25,14 +25,20 @@ import type { VisionProvider } from './vision/vision.types';
 import { env } from '../config/env';
 import { AnalysisQuotaService } from './analysis-quota.service';
 import { roundGrams, roundNutrition } from '../common/nutrition/precision';
+import {
+  WATER_AMOUNT_MAX_ML,
+  WATER_AMOUNT_MIN_ML,
+} from '../common/validation/waterAmount';
 
 const PROVIDER_TIMEOUT_MS = 30_000;
 const TIMEOUT_SENTINEL = 'vision-timeout';
 const CACHE_MAX_ENTRIES = 500;
 const REDIS_CACHE_PREFIX = 'nutriflow:food-analysis:';
 const MAX_ITEMS = 8;
-// Water items whose volumes differ by at most 30% describe the same container.
-const WATER_DUPLICATE_TOLERANCE = 0.3;
+// Water items whose volumes differ by at most 10% describe the same container.
+// A 30% window merged a 200 ml glass with a 250 ml glass, which are commonly
+// different containers; 10% still collapses a bottle reported twice.
+const WATER_DUPLICATE_TOLERANCE = 0.1;
 const MAX_WATER_CONTAINERS = 8;
 
 type CacheEntry = { result: FoodAnalysisResult; at: number };
@@ -175,6 +181,11 @@ export class FoodAnalysisService {
       const result = foodAnalysisItemSchema.safeParse(rounded);
       if (result.success) {
         parsed.push(result.data);
+      } else if (item.kind === 'water') {
+        this.logger.warn(
+          'Dropping water item that could not be validated: ' +
+            JSON.stringify(result.error.flatten()),
+        );
       } else {
         this.logger.warn(
           'Vision response item failed Zod validation: ' +
@@ -571,7 +582,7 @@ export class FoodAnalysisService {
       '  "calories": number, "protein": number, "fat": number, "carbs": number,',
       '  "unit": "g" | "ml", "confidence": number }',
       'For plain drinking water return:',
-      '{ "kind": "water", "amountMl": number, "containers": number,',
+      `{ "kind": "water", "amountMl": number between ${WATER_AMOUNT_MIN_ML} and ${WATER_AMOUNT_MAX_ML}, "containers": number,`,
       '  "confidence": number }',
       'Use kind "water" ONLY for plain still or sparkling water.',
       'Do NOT classify tea, coffee, juice, milk, alcohol, soup, smoothies,',
@@ -641,9 +652,31 @@ export class FoodAnalysisService {
       const amountMl = Number(raw.amountMl);
       const containers = Number(raw.containers);
 
+      // The vision model occasionally reports a volume outside the supported
+      // range (e.g. a 5 ml sip or a 5 l jug). Clamp recoverable values instead
+      // of letting Zod silently drop the whole item: losing a water card was
+      // invisible to the user. Only a missing/non-numeric volume is dropped.
+      let normalizedAmount: number | null = null;
+      if (Number.isFinite(amountMl)) {
+        const roundedAmount = Math.round(amountMl);
+        normalizedAmount = Math.min(
+          WATER_AMOUNT_MAX_ML,
+          Math.max(WATER_AMOUNT_MIN_ML, roundedAmount),
+        );
+        if (normalizedAmount !== roundedAmount) {
+          this.logger.warn(
+            `Clamped detected water amount ${roundedAmount} ml into the supported ${WATER_AMOUNT_MIN_ML}–${WATER_AMOUNT_MAX_ML} ml range`,
+          );
+        }
+      } else {
+        this.logger.warn(
+          'Dropping water item with a missing or non-numeric amount',
+        );
+      }
+
       const rounded: Record<string, unknown> = {
         kind: 'water',
-        amountMl: Number.isFinite(amountMl) ? Math.round(amountMl) : null,
+        amountMl: normalizedAmount,
         confidence: roundedConfidence,
       };
       if (Number.isFinite(containers)) {

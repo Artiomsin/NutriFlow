@@ -374,6 +374,24 @@ describe('FoodAnalysisService.analyzePhoto', () => {
     ]);
   });
 
+  it('keeps a 200 ml glass and a 250 ml glass apart', async () => {
+    const { service } = setup(undefined, [
+      makeProvider(async () =>
+        rawText([
+          { kind: 'water', amountMl: 200, confidence: 0.8 },
+          { kind: 'water', amountMl: 250, confidence: 0.8 },
+        ]),
+      ),
+    ]);
+
+    const result = await service.analyzePhoto(USER_ID, file);
+
+    expect(result).toEqual<FoodAnalysisResult>([
+      { kind: 'water', amountMl: 200, confidence: 0.8 },
+      { kind: 'water', amountMl: 250, confidence: 0.8 },
+    ]);
+  });
+
   it('does not collapse water with a food item sharing its volume', async () => {
     const { service } = setup(undefined, [
       makeProvider(async () =>
@@ -463,20 +481,53 @@ describe('FoodAnalysisService.analyzePhoto', () => {
     });
   });
 
-  it('drops items that fail schema validation', async () => {
+  it('drops food items that fail schema validation', async () => {
     const { service, matchItems } = setup(undefined, [
-      makeProvider(async () =>
-        rawText([
-          { kind: 'food' },
-          { kind: 'water', amountMl: 5, confidence: 1 },
-        ]),
-      ),
+      makeProvider(async () => rawText([{ kind: 'food' }])),
     ]);
 
     const result = await service.analyzePhoto(USER_ID, file);
 
     expect(result).toEqual<FoodAnalysisResult>([]);
     expect(matchItems).not.toHaveBeenCalled();
+  });
+
+  it('clamps water volumes above the supported maximum instead of dropping them', async () => {
+    const { service } = setup(undefined, [
+      makeProvider(async () =>
+        rawText([{ kind: 'water', amountMl: 5_000, confidence: 1 }]),
+      ),
+    ]);
+
+    const result = await service.analyzePhoto(USER_ID, file);
+
+    expect(result).toEqual<FoodAnalysisResult>([
+      { kind: 'water', amountMl: 3_000, confidence: 1 },
+    ]);
+  });
+
+  it('raises water volumes below the supported minimum to the minimum', async () => {
+    const { service } = setup(undefined, [
+      makeProvider(async () =>
+        rawText([{ kind: 'water', amountMl: 0, confidence: 1 }]),
+      ),
+    ]);
+
+    const result = await service.analyzePhoto(USER_ID, file);
+
+    expect(result).toEqual<FoodAnalysisResult>([
+      { kind: 'water', amountMl: 1, confidence: 1 },
+    ]);
+  });
+
+  it('drops a water item whose volume is missing or non-numeric', async () => {
+    const { service } = setup(undefined, [
+      makeProvider(async () => rawText([{ kind: 'water', confidence: 1 }])),
+    ]);
+
+    const result = await service.analyzePhoto(USER_ID, file);
+
+    expect(result).toEqual<FoodAnalysisResult>([]);
   });
 
   it('limits the result to 8 items', async () => {
@@ -585,6 +636,7 @@ describe('FoodAnalysisService.analyzePhoto', () => {
 
     const prompt = calls(provider)[0]?.[1] as string;
     expect(prompt).toContain('"containers": number');
+    expect(prompt).toContain('between 1 and 3000');
     expect(prompt).toContain('volume of ONE');
     expect(prompt).toContain('up to THREE decimal places');
     expect(prompt).toContain('ONE decimal place');
