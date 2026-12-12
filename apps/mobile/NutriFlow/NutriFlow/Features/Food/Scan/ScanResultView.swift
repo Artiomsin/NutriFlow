@@ -69,8 +69,8 @@ struct ScanResultView: View {
                         .overlay(AppColors.border)
                 }
         }
-        // Keep the action bar fixed to the screen; the keyboard intentionally
-        // covers it while a person edits a field instead of moving it upward.
+        // Keep the action bar fixed; the keyboard intentionally covers it
+        // while a person edits a field instead of moving it above the keyboard.
         .ignoresSafeArea(.keyboard, edges: .bottom)
         // Recalculate macros once when the weight field loses focus, instead of
         // on every keystroke.
@@ -89,14 +89,14 @@ struct ScanResultView: View {
         .task {
             await viewModel.loadPersonalPortionsIfNeeded()
         }
-        .onDisappear {
-            isActive = false
-            focusedField = nil
-        }
         .sheet(item: portionSheetBinding) { target in
             ScanPortionSheet(viewModel: viewModel, target: target)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+        .onDisappear {
+            isActive = false
+            focusedField = nil
         }
     }
 
@@ -285,7 +285,6 @@ struct ScanResultView: View {
                     )
 
                     sourceBadge(item)
-
                     categoryPicker(item)
                 }
 
@@ -303,7 +302,6 @@ struct ScanResultView: View {
                 }
 
                 Spacer(minLength: 8)
-
                 weightField(item)
             }
 
@@ -561,11 +559,11 @@ struct ScanResultView: View {
         }
 
         return Label(title, systemImage: systemImage)
-            .font(.caption2.weight(.semibold))
+            .font(.footnote.weight(.medium))
             .foregroundStyle(tint)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(tint.opacity(0.12), in: .capsule)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(tint.opacity(0.12), in: Capsule())
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(title)
     }
@@ -576,14 +574,13 @@ struct ScanResultView: View {
             viewModel.openPortions(for: item.id)
         } label: {
             Label("Portion", systemImage: "fork.knife")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(AppColors.accent)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .background(AppColors.accent.opacity(0.12), in: Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Portion")
     }
 
     private func weightField(_ item: EditableScanFood) -> some View {
@@ -627,7 +624,10 @@ struct ScanResultView: View {
         LazyVGrid(
             columns: Array(
                 repeating: GridItem(.flexible(), spacing: 8),
-                count: dynamicTypeSize >= .large ? 2 : 4
+                // Two columns keep the nutrition inputs readable in every
+                // supported app language. At accessibility sizes, one column
+                // avoids truncating localized labels and units.
+                count: dynamicTypeSize.isAccessibilitySize ? 1 : 2
             ),
             spacing: 10
         ) {
