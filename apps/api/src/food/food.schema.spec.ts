@@ -6,6 +6,7 @@ import {
   createFoodServingSchema,
   searchFoodQuerySchema,
   updateFoodEntrySchema,
+  updateFoodSchema,
   updateFoodServingSchema,
 } from './food.schema';
 
@@ -104,6 +105,68 @@ describe('createFoodSchema', () => {
       servings: [{ name: '', grams: 40 }],
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe('updateFoodSchema', () => {
+  it('accepts an empty patch', () => {
+    expect(updateFoodSchema.safeParse({}).success).toBe(true);
+  });
+
+  it('accepts a partial per-100g nutrition patch', () => {
+    const result = updateFoodSchema.safeParse({
+      name: 'Renamed oats',
+      caloriesPer100g: 389,
+      proteinPer100g: 17,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.caloriesPer100g).toBe(389);
+      expect(result.data.fatPer100g).toBeUndefined();
+    }
+  });
+
+  it('accepts explicit nulls to clear the category and photo', () => {
+    const result = updateFoodSchema.safeParse({
+      categoryId: null,
+      imageUrl: null,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.categoryId).toBeNull();
+      expect(result.data.imageUrl).toBeNull();
+    }
+  });
+
+  it('rejects out-of-range per-100g values', () => {
+    expect(updateFoodSchema.safeParse({ caloriesPer100g: 1001 }).success).toBe(
+      false,
+    );
+    expect(updateFoodSchema.safeParse({ proteinPer100g: 101 }).success).toBe(
+      false,
+    );
+    expect(updateFoodSchema.safeParse({ fatPer100g: -1 }).success).toBe(false);
+    expect(updateFoodSchema.safeParse({ carbsPer100g: -0.5 }).success).toBe(
+      false,
+    );
+  });
+
+  it('rejects an empty name and a non-uuid category', () => {
+    expect(updateFoodSchema.safeParse({ name: '' }).success).toBe(false);
+    expect(updateFoodSchema.safeParse({ categoryId: 'nope' }).success).toBe(
+      false,
+    );
+  });
+
+  it('ignores a barcode instead of accepting it as editable', () => {
+    const result = updateFoodSchema.safeParse({
+      barcode: '4006381333931',
+      caloriesPer100g: 100,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect('barcode' in result.data).toBe(false);
+    }
   });
 });
 
