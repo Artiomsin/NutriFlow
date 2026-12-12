@@ -331,9 +331,7 @@ function isPlainWaterProduct(product: Record<string, unknown>): boolean {
  * `product_quantity` + `product_quantity_unit`, or the serving fields.
  * Returns undefined when no volume can be inferred.
  */
-function packageVolumeMl(
-  product: Record<string, unknown>,
-): number | undefined {
+function packageVolumeMl(product: Record<string, unknown>): number | undefined {
   const fromText =
     parseVolumeText(product.quantity) ?? parseVolumeText(product.serving_size);
   if (fromText !== null) {
@@ -348,9 +346,7 @@ function packageVolumeMl(
     return fromProduct;
   }
 
-  return (
-    parseVolumeNumber(product.serving_quantity, 'ml') ?? undefined
-  );
+  return parseVolumeNumber(product.serving_quantity, 'ml') ?? undefined;
 }
 
 function parseVolumeText(value: unknown): number | null {
@@ -382,10 +378,7 @@ function parseVolumeText(value: unknown): number | null {
   return null;
 }
 
-function parseVolumeNumber(
-  quantity: unknown,
-  unit: unknown,
-): number | null {
+function parseVolumeNumber(quantity: unknown, unit: unknown): number | null {
   const value = asFiniteNumber(quantity);
   if (value === null || value < 0) {
     return null;
