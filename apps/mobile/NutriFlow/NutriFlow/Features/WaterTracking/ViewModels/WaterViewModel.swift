@@ -127,8 +127,9 @@ final class WaterViewModel {
 
     @discardableResult
     func createWater() async -> Bool {
-        guard let ml = Int(amountMl), ml > 0 else {
-            addError = .validation(message: "Quantity must be greater than zero.")
+        guard let ml = Int(amountMl),
+              (WaterLimits.minMl...WaterLimits.maxMl).contains(ml) else {
+            addError = .validation(message: "Enter an amount between 1 and 3000 ml.")
             return false
         }
 
@@ -138,7 +139,7 @@ final class WaterViewModel {
     /// Saves water recognized by the scanner without changing the add-water form.
     @discardableResult
     func createWater(amountMl: Int) async -> Bool {
-        guard amountMl > 0 else {
+        guard (WaterLimits.minMl...WaterLimits.maxMl).contains(amountMl) else {
             return false
         }
 
