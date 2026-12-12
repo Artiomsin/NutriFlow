@@ -232,6 +232,109 @@ describe('food catalog routes', () => {
   });
 });
 
+describe('personal food routes', () => {
+  async function createPersonalFood(token: string): Promise<string> {
+    const res = await http()
+      .post('/api/foods')
+      .set(auth(token))
+      .send({
+        name: `e2e-personal-${randomUUID()}`,
+        caloriesPer100g: 389,
+        proteinPer100g: 17,
+        fatPer100g: 7,
+        carbsPer100g: 66,
+      })
+      .expect(201);
+    return (res.body as { id: string }).id;
+  }
+
+  it('updates a personal food and removes it from My Foods', async () => {
+    const token = await register();
+    const foodId = await createPersonalFood(token);
+
+    const patched = await http()
+      .patch(`/api/foods/${foodId}`)
+      .set(auth(token))
+      .send({
+        name: 'Renamed oats',
+        caloriesPer100g: 400,
+        categoryId: null,
+        imageUrl: '/api/uploads/e2e-photo',
+      })
+      .expect(200);
+    expect(patched.body).toMatchObject({
+      id: foodId,
+      name: 'Renamed oats',
+      caloriesPer100g: 400,
+      proteinPer100g: 17,
+      categoryId: null,
+      imageUrl: '/api/uploads/e2e-photo',
+      source: 'user',
+    });
+    expect(Array.isArray(patched.body.servings)).toBe(true);
+
+    const removed = await http()
+      .delete(`/api/foods/${foodId}`)
+      .set(auth(token))
+      .expect(200);
+    expect(removed.body).toEqual({ id: foodId });
+
+    await http().get(`/api/foods/${foodId}`).set(auth(token)).expect(404);
+  });
+
+  it("rejects updating and deleting another user's food", async () => {
+    const ownerToken = await register();
+    const intruderToken = await register();
+    const foodId = await createPersonalFood(ownerToken);
+
+    await http()
+      .patch(`/api/foods/${foodId}`)
+      .set(auth(intruderToken))
+      .send({ caloriesPer100g: 1 })
+      .expect(404);
+
+    await http()
+      .delete(`/api/foods/${foodId}`)
+      .set(auth(intruderToken))
+      .expect(404);
+
+    const stillThere = await http()
+      .get(`/api/foods/${foodId}`)
+      .set(auth(ownerToken))
+      .expect(200);
+    expect(stillThere.body.caloriesPer100g).toBe(389);
+  });
+
+  it('validates the patch body, ids and auth', async () => {
+    const token = await register();
+    const foodId = await createPersonalFood(token);
+
+    const invalid = await http()
+      .patch(`/api/foods/${foodId}`)
+      .set(auth(token))
+      .send({ caloriesPer100g: 1001 })
+      .expect(400);
+    expect(invalid.body.fieldErrors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'caloriesPer100g' }),
+      ]),
+    );
+
+    await http()
+      .patch('/api/foods/not-a-uuid')
+      .set(auth(token))
+      .send({ caloriesPer100g: 100 })
+      .expect(400);
+
+    await http().delete('/api/foods/not-a-uuid').set(auth(token)).expect(400);
+
+    await http()
+      .patch(`/api/foods/${randomUUID()}`)
+      .send({ caloriesPer100g: 100 })
+      .expect(401);
+  });
+});
+
 describe('food upload route', () => {
   it('rejects a missing file', async () => {
     const token = await register();

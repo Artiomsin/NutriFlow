@@ -144,6 +144,8 @@ export async function createCatalogFood(
     createdBy?: string | null;
     barcode?: string | null;
     categoryId?: string | null;
+    imageUrl?: string | null;
+    forkedFromId?: string | null;
   },
 ) {
   const [food] = await tx
@@ -158,6 +160,8 @@ export async function createCatalogFood(
       createdBy: values.createdBy ?? null,
       barcode: values.barcode ?? null,
       categoryId: values.categoryId ?? null,
+      imageUrl: values.imageUrl ?? null,
+      forkedFromId: values.forkedFromId ?? null,
     })
     .returning();
   return food!;
