@@ -2277,6 +2277,9 @@
         }
       }
     },
+    "Change this water item to food" : {
+
+    },
     "Changes the period used to calculate your weight trend." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2810,7 +2813,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Создать %@"
+            "value" : "Создать «%@»"
           }
         }
       }
@@ -3726,6 +3729,9 @@
           }
         }
       }
+    },
+    "Enter a weight to save this item." : {
+
     },
     "Enter an age between 13 and 120." : {
       "extractionState" : "manual",
@@ -6153,6 +6159,9 @@
         }
       }
     },
+    "Low confidence — this may not be water." : {
+
+    },
     "lower" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7417,6 +7426,9 @@
         }
       }
     },
+    "Not water? Change type" : {
+
+    },
     "Notifications are disabled" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7504,6 +7516,9 @@
           }
         }
       }
+    },
+    "Only the first 8 items are shown. Log the rest separately." : {
+
     },
     "Only the values listed above will change. All other goals stay the same." : {
       "extractionState" : "manual",
@@ -8177,6 +8192,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Быстрая корректировка ещё недоступна. Пока следуйте текущему плану."
+          }
+        }
+      }
+    },
+    "Ready to add" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Готово к добавлению"
           }
         }
       }
@@ -9482,7 +9507,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Предложено продуктом: %@"
+            "value" : "Предложенная категория: %@"
           }
         }
       }
