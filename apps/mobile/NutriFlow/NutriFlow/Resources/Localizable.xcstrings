@@ -1002,6 +1002,17 @@
         }
       }
     },
+    "AI estimate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оценка ИИ"
+          }
+        }
+      }
+    },
     "Active" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3496,6 +3507,17 @@
         }
       }
     },
+    "Edited manually" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменено вручную"
+          }
+        }
+      }
+    },
     "efficiency" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5041,6 +5063,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "От"
+          }
+        }
+      }
+    },
+    "From catalog" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Из каталога"
           }
         }
       }
@@ -8034,6 +8067,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Порции"
+          }
+        }
+      }
+    },
+    "Product portions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порции продукта"
           }
         }
       }
