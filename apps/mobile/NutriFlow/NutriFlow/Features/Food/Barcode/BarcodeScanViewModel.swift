@@ -146,6 +146,7 @@ final class BarcodeScanViewModel {
 
                 case 404:
                     // Valid GTIN, product is not in our catalog or OFF.
+                    analyticsTracker?.track(.barcodeNotFound(barcode: barcode))
                     state = .notFound(barcode: barcode)
                     return
 
