@@ -132,6 +132,11 @@ struct CatalogFood: Codable, Identifiable, Hashable, Sendable {
     let createdAt: String
     let updatedAt: String
     let servings: [FoodServing]?
+    /// What the barcode product represents. `water` means the entry should be
+    /// logged as water, not as a 0 kcal food. Absent for older responses.
+    var kind: String? = nil
+    /// Volume of one package in millilitres, when the barcode source knows it.
+    var quantityMl: Int? = nil
 }
 
 extension CatalogFood {
@@ -149,17 +154,25 @@ extension CatalogFood {
 
     /// Barcode products reuse the editable scan-result screen.
     func analysisItem(grams: Double = 100) -> FoodAnalysisItem {
-        let ratio = grams / 100
+        let isWater = kind == "water"
+        // A bottle reports its package volume; fall back to a typical glass
+        // instead of the food default of 100 (a 0.5 l bottle used to become
+        // 100 ml because the amount was initialised from grams).
+        let waterMl = isWater
+            ? min(max(quantityMl ?? 250, WaterLimits.minMl), WaterLimits.maxMl)
+            : nil
+        let portion = waterMl.map(Double.init) ?? grams
+        let ratio = portion / 100
 
         return FoodAnalysisItem(
             name: name,
             category: categoryName,
-            grams: grams,
+            grams: portion,
             calories: caloriesPer100g * ratio,
             protein: proteinPer100g.map { $0 * ratio },
             fat: fatPer100g.map { $0 * ratio },
             carbs: carbsPer100g.map { $0 * ratio },
-            unit: "g",
+            unit: isWater ? "ml" : "g",
             imageUrl: imageUrl,
             confidence: nil,
             foodId: id.isEmpty ? nil : id,
@@ -170,7 +183,8 @@ extension CatalogFood {
             catalogCaloriesPer100g: caloriesPer100g,
             catalogProteinPer100g: proteinPer100g,
             catalogFatPer100g: fatPer100g,
-            catalogCarbsPer100g: carbsPer100g
+            catalogCarbsPer100g: carbsPer100g,
+            kind: isWater ? "water" : "food"
         )
     }
 }
@@ -193,6 +207,8 @@ extension CatalogFood {
         case createdAt
         case updatedAt
         case servings
+        case kind
+        case quantityMl
     }
 
     init(from decoder: Decoder) throws {
@@ -217,6 +233,8 @@ extension CatalogFood {
         createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
         updatedAt = try container.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
         servings = try container.decodeIfPresent([FoodServing].self, forKey: .servings)
+        kind = try container.decodeIfPresent(String.self, forKey: .kind)
+        quantityMl = try container.decodeIfPresent(Int.self, forKey: .quantityMl)
     }
 }
 
@@ -514,6 +532,8 @@ struct FoodAnalysisItem: Codable, Identifiable, Hashable, Sendable {
     let catalogProteinPer100g: Double?
     let catalogFatPer100g: Double?
     let catalogCarbsPer100g: Double?
+    /// `food` or `water`. Optional so older payloads keep decoding.
+    var kind: String? = nil
 
     var id: String {
         name ?? UUID().uuidString
