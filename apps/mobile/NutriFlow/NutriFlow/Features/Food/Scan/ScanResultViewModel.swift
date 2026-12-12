@@ -615,6 +615,183 @@ final class ScanResultViewModel {
             commitGrams(id: item.id)
         }
     }
+
+    // MARK: - Portions
+
+    /// The card whose portion sheet is open, plus the identifiers the sheet
+    /// needs to load the right portions without re-reading the item list.
+    struct PortionTarget: Identifiable, Equatable {
+        let id: UUID
+        let foodID: String?
+        let name: String
+        let unit: String
+    }
+
+    var portionTarget: PortionTarget?
+
+    private(set) var personalTemplates: [PersonalServingTemplate] = []
+    private(set) var servingsByFoodID: [String: [FoodServing]] = [:]
+    private(set) var catalogFoodsByID: [String: CatalogFood] = [:]
+    var isLoadingPortions = false
+    var portionsError: AppError?
+    @ObservationIgnored private var hasLoadedPersonalTemplates = false
+
+    /// AI-only items offer the portion chip only when the person already has
+    /// reusable portions, so a card never opens a sheet with nothing inside.
+    func canOfferPortions(for item: EditableScanFood) -> Bool {
+        guard !item.isWaterTracking else { return false }
+        if item.source.foodId != nil { return true }
+        return !personalTemplates.isEmpty
+    }
+
+    func openPortions(for itemID: UUID) {
+        guard case .food(let item)? = items.first(where: { $0.id == itemID }),
+              !item.isWaterTracking else {
+            return
+        }
+        portionTarget = PortionTarget(
+            id: itemID,
+            foodID: item.source.foodId,
+            name: item.name,
+            unit: item.baseUnit
+        )
+        portionsError = nil
+        // Avoid flashing an empty state before the lazy load starts.
+        let needsProductLoad = item.source.foodId.map { servingsByFoodID[$0] == nil } ?? false
+        isLoadingPortions = needsProductLoad || !hasLoadedPersonalTemplates
+        Task { await loadPortions(for: itemID) }
+    }
+
+    /// Loads the reusable portions once per screen so the chip visibility is
+    /// known before any sheet is opened.
+    func loadPersonalPortionsIfNeeded() async {
+        guard !hasLoadedPersonalTemplates else { return }
+        _ = await fetchPersonalPortions()
+    }
+
+    /// Loads what the open sheet shows: personal templates once, then the
+    /// catalogue portions of the matched product, cached per food id.
+    func loadPortions(for itemID: UUID) async {
+        guard let target = portionTarget, target.id == itemID else { return }
+        isLoadingPortions = true
+        portionsError = nil
+        defer { isLoadingPortions = false }
+
+        if !hasLoadedPersonalTemplates {
+            let personalError = await fetchPersonalPortions()
+            if let personalError, target.foodID == nil {
+                portionsError = personalError
+            }
+        }
+
+        guard let foodID = target.foodID, servingsByFoodID[foodID] == nil else { return }
+
+        do {
+            let food = try await service.getFoodById(foodID)
+            catalogFoodsByID[foodID] = food
+            servingsByFoodID[foodID] = food.servings ?? []
+        } catch {
+            let mapped = ErrorMapper.map(error)
+            if mapped == .unauthorized || mapped == .sessionExpired {
+                coordinator?.goToAuth()
+            }
+            portionsError = mapped == .cancelled ? nil : mapped
+        }
+    }
+
+    func retryPortions() {
+        guard let target = portionTarget else { return }
+        if let foodID = target.foodID {
+            servingsByFoodID[foodID] = nil
+        }
+        Task { await loadPortions(for: target.id) }
+    }
+
+    func servings(for target: PortionTarget) -> [FoodServing] {
+        guard let foodID = target.foodID else { return [] }
+        return servingsByFoodID[foodID] ?? []
+    }
+
+    func canConfigurePortions(for target: PortionTarget) -> Bool {
+        guard let foodID = target.foodID else { return false }
+        return catalogFoodsByID[foodID] != nil
+    }
+
+    func makeFoodServingsViewModel(foodID: String) -> FoodServingsViewModel? {
+        guard let food = catalogFoodsByID[foodID] else { return nil }
+        return FoodServingsViewModel(
+            food: food,
+            service: service,
+            coordinator: coordinator,
+            onServingsChanged: { [weak self] servings in
+                self?.servingsByFoodID[foodID] = servings
+            }
+        )
+    }
+
+    func makePersonalServingsViewModel() -> PersonalServingsViewModel {
+        PersonalServingsViewModel(
+            service: service,
+            coordinator: coordinator,
+            initialServings: personalTemplates
+        )
+    }
+
+    func reloadPersonalPortions() async {
+        hasLoadedPersonalTemplates = false
+        _ = await fetchPersonalPortions()
+    }
+
+    func apply(serving: FoodServing) {
+        guard let target = portionTarget else { return }
+        applyGrams(serving.grams, to: target.id)
+    }
+
+    func apply(template: PersonalServingTemplate) {
+        guard let target = portionTarget else { return }
+        applyGrams(template.grams, to: target.id)
+    }
+
+    /// A portion is just a shortcut for the weight field: it fills the text and
+    /// commits it through the same path as a typed amount, so nutrition,
+    /// imperial units, and manual edits keep working unchanged.
+    private func applyGrams(_ grams: Double, to itemID: UUID) {
+        guard grams > 0,
+              let index = items.firstIndex(where: { $0.id == itemID }),
+              case .food(let item) = items[index] else {
+            return
+        }
+
+        let displayValue = UnitConversion.displayValue(
+            fromGrams: grams,
+            baseUnit: item.baseUnit,
+            preferred: preferredUnits
+        )
+        let displayUnit = UnitConversion.displayUnit(
+            for: item.baseUnit,
+            preferred: preferredUnits
+        )
+        let text = UnitConversion.formatDisplayValue(displayValue, displayUnit: displayUnit)
+
+        updateGramsText(id: itemID, text)
+        commitGrams(id: itemID)
+        portionTarget = nil
+    }
+
+    @discardableResult
+    private func fetchPersonalPortions() async -> AppError? {
+        do {
+            personalTemplates = try await service.getPersonalServings()
+            hasLoadedPersonalTemplates = true
+            return nil
+        } catch {
+            let mapped = ErrorMapper.map(error)
+            if mapped == .unauthorized || mapped == .sessionExpired {
+                coordinator?.goToAuth()
+            }
+            return mapped == .cancelled ? nil : mapped
+        }
+    }
     
     func toggle(id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }

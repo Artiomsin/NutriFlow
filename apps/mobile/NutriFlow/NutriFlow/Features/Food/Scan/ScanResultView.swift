@@ -86,10 +86,25 @@ struct ScanResultView: View {
             isActive = true
             viewModel.trackScreenView()
         }
+        .task {
+            await viewModel.loadPersonalPortionsIfNeeded()
+        }
         .onDisappear {
             isActive = false
             focusedField = nil
         }
+        .sheet(item: portionSheetBinding) { target in
+            ScanPortionSheet(viewModel: viewModel, target: target)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    private var portionSheetBinding: Binding<ScanResultViewModel.PortionTarget?> {
+        Binding(
+            get: { viewModel.portionTarget },
+            set: { viewModel.portionTarget = $0 }
+        )
     }
 
     private var headerSection: some View {
@@ -280,8 +295,12 @@ struct ScanResultView: View {
 
             macroFields(item)
 
-            HStack {
-                Spacer()
+            HStack(alignment: .bottom, spacing: 10) {
+                if viewModel.canOfferPortions(for: item) {
+                    portionChip(item)
+                }
+
+                Spacer(minLength: 8)
 
                 weightField(item)
             }
@@ -517,6 +536,22 @@ struct ScanResultView: View {
             viewModel.toggle(id: item.id)
         }
         .accessibilityAddTraits(.isButton)
+    }
+
+    private func portionChip(_ item: EditableScanFood) -> some View {
+        Button {
+            focusedField = nil
+            viewModel.openPortions(for: item.id)
+        } label: {
+            Label("Portion", systemImage: "fork.knife")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(AppColors.accent)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(AppColors.accent.opacity(0.12), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Portion")
     }
 
     private func weightField(_ item: EditableScanFood) -> some View {

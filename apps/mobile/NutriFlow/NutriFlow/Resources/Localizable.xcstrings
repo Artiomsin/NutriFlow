@@ -8038,6 +8038,17 @@
         }
       }
     },
+    "Product portions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порции продукта"
+          }
+        }
+      }
+    },
     "Power (W)" : {
       "extractionState" : "manual",
       "localizations" : {
