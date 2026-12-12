@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { calendarDateSchema } from '../common/validation/date.schema';
+import { waterAmountSchema } from '../common/validation/waterAmount';
 import { roundGrams, roundNutrition } from '../common/nutrition/precision';
 import { normalizeGtin } from './barcode/gtin';
 
@@ -215,7 +216,7 @@ export const foodAnalysisFoodItemSchema = z.object({
 
 export const foodAnalysisWaterItemSchema = z.object({
   kind: z.literal('water'),
-  amountMl: z.number().int().min(50).max(2_000),
+  amountMl: waterAmountSchema,
   // How many identical containers this object stands for. The model reports
   // one object with containers: 2 instead of repeating the same volume, which
   // is the only reliable way to tell two bottles from one bottle seen twice.

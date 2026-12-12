@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { calendarDateSchema } from '../common/validation/date.schema';
+import { waterAmountSchema } from '../common/validation/waterAmount';
 
 export const dateString = calendarDateSchema;
 
 export const createWaterEntrySchema = z.object({
-  amountMl: z.number().int().min(1).max(3000),
+  amountMl: waterAmountSchema,
   date: dateString.optional(),
 });
 
