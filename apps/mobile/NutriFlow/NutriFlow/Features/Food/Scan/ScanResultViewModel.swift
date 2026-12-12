@@ -129,6 +129,24 @@ struct EditableScanFood: Identifiable, Sendable {
         source.barcode != nil
     }
 
+    /// Where the nutrition on this card comes from. Manual edits win because
+    /// the displayed values no longer match the catalogue or the vision model.
+    enum DataSourceBadge: Sendable {
+        case catalog
+        case ai
+        case edited
+    }
+
+    var dataSourceBadge: DataSourceBadge {
+        if hasManualProductEdit || hasManualNutritionEdit {
+            return .edited
+        }
+        if source.foodId != nil || source.source == "catalog" {
+            return .catalog
+        }
+        return .ai
+    }
+
     var isWaterTracking: Bool {
         trackingMode == .water
     }

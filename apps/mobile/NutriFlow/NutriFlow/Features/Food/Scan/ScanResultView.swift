@@ -284,6 +284,8 @@ struct ScanResultView: View {
                             )
                     )
 
+                    sourceBadge(item)
+
                     categoryPicker(item)
                 }
 
@@ -536,6 +538,36 @@ struct ScanResultView: View {
             viewModel.toggle(id: item.id)
         }
         .accessibilityAddTraits(.isButton)
+    }
+
+    private func sourceBadge(_ item: EditableScanFood) -> some View {
+        let title: LocalizedStringKey
+        let systemImage: String
+        let tint: Color
+
+        switch item.dataSourceBadge {
+        case .catalog:
+            title = "From catalog"
+            systemImage = "books.vertical.fill"
+            tint = AppColors.accent
+        case .ai:
+            title = "AI estimate"
+            systemImage = "sparkles"
+            tint = AppColors.textSecondary
+        case .edited:
+            title = "Edited manually"
+            systemImage = "pencil"
+            tint = AppColors.textSecondary
+        }
+
+        return Label(title, systemImage: systemImage)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(tint.opacity(0.12), in: .capsule)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(title)
     }
 
     private func portionChip(_ item: EditableScanFood) -> some View {
