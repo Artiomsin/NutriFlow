@@ -129,9 +129,9 @@ struct EditableScanFood: Identifiable, Sendable {
         source.barcode != nil
     }
 
-    /// Where the nutrition on this card comes from. Manual edits win because
-    /// the displayed values no longer match the catalogue or the vision model.
-    enum DataSourceBadge: Sendable {
+    /// The origin of the values shown on a food card. Manual changes always
+    /// take precedence because the card no longer exactly reflects its source.
+    enum DataSourceBadge: Equatable, Sendable {
         case catalog
         case ai
         case edited
@@ -141,7 +141,7 @@ struct EditableScanFood: Identifiable, Sendable {
         if hasManualProductEdit || hasManualNutritionEdit {
             return .edited
         }
-        if source.foodId != nil || source.source == "catalog" {
+        if source.source == "catalog", source.foodId != nil {
             return .catalog
         }
         return .ai
@@ -555,6 +555,10 @@ final class ScanResultViewModel {
     func updateName(id: UUID, _ text: String) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         guard case .food(var item) = items[index] else { return }
+        // TextField can write its current value while gaining focus. That is
+        // not an edit and must not change the provenance badge.
+        guard item.nameText != text else { return }
+
         item.nameText = text
         item.hasManualProductEdit = true
         clearFieldError(for: id, field: "name")
@@ -564,6 +568,9 @@ final class ScanResultViewModel {
     func updateCaloriesText(id: UUID, _ text: String) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         guard case .food(var item) = items[index] else { return }
+        // A no-op write from focus must preserve the original source.
+        guard item.caloriesText != text else { return }
+
         item.caloriesText = text
         item.hasManualProductEdit = true
         item.hasManualNutritionEdit = true
@@ -575,6 +582,19 @@ final class ScanResultViewModel {
     func updateMacroText(id: UUID, field: EditableScanFood.MacroField, _ text: String) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         guard case .food(var item) = items[index] else { return }
+        let currentText: String
+        switch field {
+        case .protein:
+            currentText = item.proteinText
+        case .fat:
+            currentText = item.fatText
+        case .carbs:
+            currentText = item.carbsText
+        }
+
+        // Do not turn a focus event into a manual nutrition change.
+        guard currentText != text else { return }
+
         switch field {
         case .protein:
             item.proteinText = text
