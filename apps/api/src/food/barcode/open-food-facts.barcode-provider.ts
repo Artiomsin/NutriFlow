@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { env } from '../../config/env';
+import { WATER_AMOUNT_MAX_ML } from '../../common/validation/waterAmount';
 import {
   BarcodeLookupProvider,
   BarcodeProviderUnavailableError,
@@ -335,7 +336,7 @@ function packageVolumeMl(product: Record<string, unknown>): number | undefined {
   const fromText =
     parseVolumeText(product.quantity) ?? parseVolumeText(product.serving_size);
   if (fromText !== null) {
-    return fromText;
+    return normalizeVolumeMl(fromText);
   }
 
   const fromProduct = parseVolumeNumber(
@@ -343,10 +344,23 @@ function packageVolumeMl(product: Record<string, unknown>): number | undefined {
     product.product_quantity_unit,
   );
   if (fromProduct !== null) {
-    return fromProduct;
+    return normalizeVolumeMl(fromProduct);
   }
 
-  return parseVolumeNumber(product.serving_quantity, 'ml') ?? undefined;
+  return normalizeVolumeMl(parseVolumeNumber(product.serving_quantity, 'ml'));
+}
+
+/**
+ * Package volumes feed the same 1...3000 ml rule as manual water entries, so a
+ * multipack total ("12 x 500 ml") is capped here instead of being rejected by
+ * the client or the database later. A zero/unknown volume returns undefined so
+ * the client falls back to its default glass.
+ */
+function normalizeVolumeMl(value: number | null): number | undefined {
+  if (value === null || value <= 0) {
+    return undefined;
+  }
+  return Math.min(Math.round(value), WATER_AMOUNT_MAX_ML);
 }
 
 function parseVolumeText(value: unknown): number | null {
@@ -380,12 +394,16 @@ function parseVolumeText(value: unknown): number | null {
 
 function parseVolumeNumber(quantity: unknown, unit: unknown): number | null {
   const value = asFiniteNumber(quantity);
-  if (value === null || value < 0) {
+  if (value === null || value <= 0) {
     return null;
   }
 
   const normalizedUnit = asString(unit)?.toLowerCase();
-  if (normalizedUnit !== 'ml' && normalizedUnit !== 'l') {
+  if (
+    normalizedUnit !== 'ml' &&
+    normalizedUnit !== 'cl' &&
+    normalizedUnit !== 'l'
+  ) {
     return null;
   }
 

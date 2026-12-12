@@ -218,6 +218,55 @@ describe('OpenFoodFactsBarcodeProvider', () => {
     expect((await provider.lookup(GTIN14))?.quantityMl).toBe(3000);
   });
 
+  it('caps an oversized multipack volume at the water range maximum', async () => {
+    const { provider } = createProvider(() =>
+      json({
+        status: 'success',
+        product: {
+          product_name: 'Water',
+          categories_tags: ['en:spring-waters'],
+          quantity: '12 x 500 ml',
+          nutriments: { 'energy-kcal_100g': 0 },
+        },
+      }),
+    );
+
+    expect((await provider.lookup(GTIN14))?.quantityMl).toBe(3000);
+  });
+
+  it('ignores a zero package volume instead of returning 0 ml', async () => {
+    const { provider } = createProvider(() =>
+      json({
+        status: 'success',
+        product: {
+          product_name: 'Water',
+          categories_tags: ['en:spring-waters'],
+          quantity: '0 l',
+          nutriments: { 'energy-kcal_100g': 0 },
+        },
+      }),
+    );
+
+    expect((await provider.lookup(GTIN14))?.quantityMl).toBeUndefined();
+  });
+
+  it('accepts centilitres in numeric product quantities', async () => {
+    const { provider } = createProvider(() =>
+      json({
+        status: 'success',
+        product: {
+          product_name: 'Water',
+          categories_tags: ['en:spring-waters'],
+          product_quantity: 50,
+          product_quantity_unit: 'cl',
+          nutriments: { 'energy-kcal_100g': 0 },
+        },
+      }),
+    );
+
+    expect((await provider.lookup(GTIN14))?.quantityMl).toBe(500);
+  });
+
   it('uses product_quantity and its unit when quantity text is missing', async () => {
     const { provider } = createProvider(() =>
       json({
