@@ -87,7 +87,7 @@ describe('OpenFoodFactsBarcodeProvider', () => {
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(
-      `https://off.test/api/v3/product/${GTIN14}.json?fields=code,product_name,product_name_en,generic_name,brands,categories,image_front_url,image_url,nutriments`,
+      `https://off.test/api/v3/product/${GTIN14}.json?fields=code,product_name,product_name_en,generic_name,brands,categories,categories_tags,quantity,product_quantity,product_quantity_unit,serving_quantity,serving_size,image_front_url,image_url,nutriments`,
     );
     const headers = calls[0]?.init?.headers as Record<string, string>;
     expect(headers['User-Agent']).toBe('NutriFlow/test (test@nutriflow.app)');
@@ -109,6 +109,7 @@ describe('OpenFoodFactsBarcodeProvider', () => {
       carbsPer100g: 57.5,
       barcode: '3017620422003',
       imageUrl: 'https://images.openfoodfacts.org/front.jpg',
+      kind: 'food',
       source: 'off',
       createdBy: null,
     });
@@ -143,18 +144,144 @@ describe('OpenFoodFactsBarcodeProvider', () => {
     expect(await provider.lookup(GTIN14)).toBeNull();
   });
 
-  it('ignores products without usable calories', async () => {
+  it('accepts zero-calorie water and classifies it by category tags', async () => {
     const { provider } = createProvider(() =>
       json({
         status: 'success',
         product: {
-          product_name: 'Water',
+          code: '5449000000996',
+          product_name: 'Mineral Water',
+          categories_tags: ['en:waters', 'en:mineral-waters'],
+          quantity: '1.5 l',
           nutriments: { 'energy-kcal_100g': 0 },
         },
       }),
     );
 
-    expect(await provider.lookup(GTIN14)).toBeNull();
+    const product = await provider.lookup(GTIN14);
+
+    expect(product).toMatchObject({
+      name: 'Mineral Water',
+      caloriesPer100g: 0,
+      kind: 'water',
+      quantityMl: 1500,
+    });
+  });
+
+  it('keeps a water-like name as food when it has no water tags', async () => {
+    const { provider } = createProvider(() =>
+      json({
+        status: 'success',
+        product: {
+          product_name: 'Watermelon juice',
+          categories_tags: ['en:beverages', 'en:fruit-juices'],
+          quantity: '330 ml',
+          nutriments: { 'energy-kcal_100g': 0 },
+        },
+      }),
+    );
+
+    const product = await provider.lookup(GTIN14);
+
+    expect(product).toMatchObject({ kind: 'food', caloriesPer100g: 0 });
+    expect(product?.quantityMl).toBeUndefined();
+  });
+
+  it('does not treat flavoured water as plain water', async () => {
+    const { provider } = createProvider(() =>
+      json({
+        status: 'success',
+        product: {
+          product_name: 'Lemon flavoured water',
+          categories_tags: ['en:flavoured-waters'],
+          nutriments: { 'energy-kcal_100g': 20 },
+        },
+      }),
+    );
+
+    expect((await provider.lookup(GTIN14))?.kind).toBe('food');
+  });
+
+  it('parses multipack volumes into total millilitres', async () => {
+    const { provider } = createProvider(() =>
+      json({
+        status: 'success',
+        product: {
+          product_name: 'Water',
+          categories_tags: ['en:spring-waters'],
+          quantity: '6 x 500 ml',
+          nutriments: { 'energy-kcal_100g': 0 },
+        },
+      }),
+    );
+
+    expect((await provider.lookup(GTIN14))?.quantityMl).toBe(3000);
+  });
+
+  it('caps an oversized multipack volume at the water range maximum', async () => {
+    const { provider } = createProvider(() =>
+      json({
+        status: 'success',
+        product: {
+          product_name: 'Water',
+          categories_tags: ['en:spring-waters'],
+          quantity: '12 x 500 ml',
+          nutriments: { 'energy-kcal_100g': 0 },
+        },
+      }),
+    );
+
+    expect((await provider.lookup(GTIN14))?.quantityMl).toBe(3000);
+  });
+
+  it('ignores a zero package volume instead of returning 0 ml', async () => {
+    const { provider } = createProvider(() =>
+      json({
+        status: 'success',
+        product: {
+          product_name: 'Water',
+          categories_tags: ['en:spring-waters'],
+          quantity: '0 l',
+          nutriments: { 'energy-kcal_100g': 0 },
+        },
+      }),
+    );
+
+    expect((await provider.lookup(GTIN14))?.quantityMl).toBeUndefined();
+  });
+
+  it('accepts centilitres in numeric product quantities', async () => {
+    const { provider } = createProvider(() =>
+      json({
+        status: 'success',
+        product: {
+          product_name: 'Water',
+          categories_tags: ['en:spring-waters'],
+          product_quantity: 50,
+          product_quantity_unit: 'cl',
+          nutriments: { 'energy-kcal_100g': 0 },
+        },
+      }),
+    );
+
+    expect((await provider.lookup(GTIN14))?.quantityMl).toBe(500);
+  });
+
+  it('uses product_quantity and its unit when quantity text is missing', async () => {
+    const { provider } = createProvider(() =>
+      json({
+        status: 'success',
+        product: {
+          product_name: 'Water',
+          categories_tags: ['en:still-waters'],
+          product_quantity: 0.5,
+          product_quantity_unit: 'l',
+          nutriments: { 'energy-kcal_100g': 0 },
+        },
+      }),
+    );
+
+    expect((await provider.lookup(GTIN14))?.quantityMl).toBe(500);
   });
 
   it('throws when OFF answers 429 or 5xx', async () => {

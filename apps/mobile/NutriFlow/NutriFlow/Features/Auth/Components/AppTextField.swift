@@ -3,7 +3,7 @@ import UIKit
 
 struct AppTextField<Field: Hashable>: View {
 
-    let title: String
+    let title: LocalizedStringResource
 
     @Binding var text: String
 
@@ -14,7 +14,7 @@ struct AppTextField<Field: Hashable>: View {
     var focus: FocusState<Field?>.Binding
     var focusValue: Field
 
-    var errorMessage: String? = nil
+    var errorMessage: LocalizedStringResource? = nil
 
     var onSubmit: (() -> Void)? = nil
     
@@ -22,7 +22,7 @@ struct AppTextField<Field: Hashable>: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.caption)
-                .foregroundColor(AppColors.textSecondary)
+                .foregroundStyle(AppColors.textSecondary)
                 .frame(height: 16, alignment: .leading)
 
             TextField("", text: $text)
@@ -35,7 +35,7 @@ struct AppTextField<Field: Hashable>: View {
                     focus,
                     equals: focusValue
                 )
-                .foregroundColor(AppColors.textPrimary)
+                .foregroundStyle(AppColors.textPrimary)
                 .padding(.horizontal, 16)
                 .frame(height: 52)
                 .background(fieldBackground)
@@ -46,7 +46,7 @@ struct AppTextField<Field: Hashable>: View {
             if let errorMessage {
                 Text(errorMessage)
                     .font(.caption)
-                    .foregroundColor(AppColors.error)
+                    .foregroundStyle(AppColors.error)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -54,20 +54,13 @@ struct AppTextField<Field: Hashable>: View {
     }
 
     private var fieldBackground: some View {
-        RoundedRectangle(
-            cornerRadius: AppRadius.medium
-        )
-        .fill(AppColors.surfaceSecondary)
-        .overlay(
-            RoundedRectangle(
-                cornerRadius: AppRadius.medium
-            )
+        RoundedRectangle(cornerRadius: AppRadius.medium)
+            .fill(AppColors.surfaceSecondary)
             .stroke(
                 errorMessage == nil
                     ? AppColors.border
                     : AppColors.error,
                 lineWidth: 1
             )
-        )
     }
 }

@@ -83,7 +83,7 @@ struct OnboardingView: View {
                 .offset(x: proxy.size.width * 0.38, y: -proxy.size.height * 0.22)
 
             Circle()
-                .fill(AppColors.glassHighlight.opacity(0.15))
+                .fill(Color.white.opacity(0.15))
                 .frame(width: proxy.size.width * 0.7)
                 .blur(radius: 48)
                 .offset(x: -proxy.size.width * 0.4, y: proxy.size.height * 0.7)
@@ -191,7 +191,7 @@ private struct OnboardingPageCard: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 14) {
-                ForEach(page.highlights, id: \.self) { highlight in
+                ForEach(Array(page.highlights.enumerated()), id: \.offset) { _, highlight in
                     Label(highlight, systemImage: "checkmark.circle.fill")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(AppColors.textPrimary)
@@ -236,10 +236,10 @@ private struct OnboardingPageIndicator: View {
 private struct OnboardingPageData: Identifiable {
     let id = UUID()
     let icon: String
-    let eyebrow: String
-    let title: String
-    let description: String
-    let highlights: [String]
+    let eyebrow: LocalizedStringKey
+    let title: LocalizedStringKey
+    let description: LocalizedStringKey
+    let highlights: [LocalizedStringKey]
     let accent: Color
 }
 

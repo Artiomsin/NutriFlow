@@ -29,7 +29,7 @@ struct DailySummarySkeletonView: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface(level: .prominent)
+        .appCardSurface(level: .prominent)
         .skeletonShimmer()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading daily summary")

@@ -8,6 +8,7 @@
 import SwiftUI
 import Charts
 struct NutritionChartView: View {
+    @Environment(\.locale) private var locale
     private struct MacroBarPoint: Identifiable {
         let dateLabel: String
         let macro: String
@@ -26,7 +27,7 @@ struct NutritionChartView: View {
     let protein: Double
     let fat: Double
     let carbs: Double
-    let title: String
+    let title: LocalizedStringKey
     @State private var prefsStore = PreferencesStore.shared
     @State private var selectedPointLabel: String?
 
@@ -35,7 +36,7 @@ struct NutritionChartView: View {
         protein: Double,
         fat: Double,
         carbs: Double,
-        title: String,
+        title: LocalizedStringKey,
         canTap: Bool = false,
         onBarTap: ((ChartDataPoint) -> Void)? = nil,
         initialScrollX: String = ""
@@ -136,7 +137,7 @@ struct NutritionChartView: View {
                 .clipped()
             }
         }
-        .padding().appGlassSurface()
+        .padding().appCardSurface()
     }
 
     private var selectedPoint: ChartDataPoint? {
@@ -180,6 +181,7 @@ struct NutritionChartView: View {
 }
 
 private struct MacroSelectionPopover: View {
+    @Environment(\.locale) private var locale
     let point: ChartDataPoint
     let preferredUnits: PreferredUnits
     let onShowDetails: () -> Void
@@ -225,6 +227,7 @@ private struct MacroSelectionPopover: View {
 }
 
 private struct MacroSelectionValue: View {
+    @Environment(\.locale) private var locale
     let title: LocalizedStringKey
     let value: Double
     let color: Color
@@ -239,7 +242,7 @@ private struct MacroSelectionValue: View {
             Text(title)
                 .foregroundStyle(AppColors.textSecondary)
 
-            Text(UnitConversion.formatMacro(grams: value, preferred: preferredUnits))
+            Text(UnitConversion.formatMacro(grams: value, preferred: preferredUnits, locale: locale))
                 .fontWeight(.semibold)
                 .foregroundStyle(AppColors.textPrimary)
         }
@@ -247,19 +250,21 @@ private struct MacroSelectionValue: View {
     }
 }
 struct MacroSummaryItem: View {
-    let title: String; let value: Double; let color: Color
+    @Environment(\.locale) private var locale
+    let title: LocalizedStringResource; let value: Double; let color: Color
     @State private var prefsStore = PreferencesStore.shared
     var body: some View {
         VStack(spacing: 4) {
             Circle().fill(color).frame(width: 12, height: 12)
-            Text(UnitConversion.formatMacro(grams: value, preferred: prefsStore.preferredUnits)).font(.subheadline.bold()).foregroundColor(AppColors.textPrimary)
+            Text(UnitConversion.formatMacro(grams: value, preferred: prefsStore.preferredUnits, locale: locale)).font(.subheadline.bold()).foregroundColor(AppColors.textPrimary)
             Text(title).font(.caption2).foregroundColor(AppColors.textSecondary)
         }
         .frame(maxWidth: .infinity)
     }
 }
 struct LegendItem: View {
-    let color: Color; let label: String
+    @Environment(\.locale) private var locale
+    let color: Color; let label: LocalizedStringResource
     var body: some View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 8, height: 8)

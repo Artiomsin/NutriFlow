@@ -25,8 +25,8 @@ struct UserGoals: Codable, Sendable, Equatable {
     var mode: GoalMode? = nil
     var manualOverrides: [GoalMetricKey: ManualGoalOverride]? = nil
     var fixedMetrics: [GoalMetricKey]? = nil
-    var suggestion: GoalSuggestion? = nil
-    var hasPendingSuggestion: Bool? = nil
+    
+    
 
     private enum CodingKeys: String, CodingKey {
         case id, userId
@@ -35,7 +35,7 @@ struct UserGoals: Codable, Sendable, Equatable {
         case weeklyWorkoutsGoal, weeklyWorkoutMinutesGoal
         case nightlySleepMinMinutes, nightlySleepMaxMinutes
         case source, createdAt, updatedAt
-        case mode, manualOverrides, fixedMetrics, suggestion, hasPendingSuggestion
+        case mode, manualOverrides, fixedMetrics
     }
 
     init(
@@ -54,7 +54,10 @@ struct UserGoals: Codable, Sendable, Equatable {
         nightlySleepMaxMinutes: Int?,
         source: String?,
         createdAt: String?,
-        updatedAt: String?
+        updatedAt: String?,
+        mode: GoalMode? = nil,
+        manualOverrides: [GoalMetricKey: ManualGoalOverride]? = nil,
+        fixedMetrics: [GoalMetricKey]? = nil
     ) {
         self.id = id
         self.userId = userId
@@ -72,6 +75,9 @@ struct UserGoals: Codable, Sendable, Equatable {
         self.source = source
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.mode = mode
+        self.manualOverrides = manualOverrides
+        self.fixedMetrics = fixedMetrics
     }
 
     init(from decoder: Decoder) throws {
@@ -95,8 +101,6 @@ struct UserGoals: Codable, Sendable, Equatable {
         mode = try container.decodeIfPresent(GoalMode.self, forKey: .mode)
         manualOverrides = try decodeManualOverrides(from: container, forKey: .manualOverrides)
         fixedMetrics = try container.decodeIfPresent([GoalMetricKey].self, forKey: .fixedMetrics)
-        suggestion = try container.decodeIfPresent(GoalSuggestion.self, forKey: .suggestion)
-        hasPendingSuggestion = try container.decodeIfPresent(Bool.self, forKey: .hasPendingSuggestion)
     }
 }
 
@@ -124,42 +128,6 @@ struct ManualGoalOverride: Codable, Sendable, Equatable {
     let setAt: String
 }
 
-struct GoalSuggestion: Codable, Sendable, Equatable {
-    let goals: GoalMetrics
-    let reason: String?
-    let suggestedAt: String?
-    let diff: [GoalMetricChange]
-    let clearedFields: [GoalMetricKey]
-
-    private struct BasisPayload: Codable {
-        let clearedFields: [GoalMetricKey]?
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case goals, reason, suggestedAt, diff, basis, clearedFields
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        goals = try container.decode(GoalMetrics.self, forKey: .goals)
-        reason = try container.decodeIfPresent(String.self, forKey: .reason)
-        suggestedAt = try container.decodeIfPresent(String.self, forKey: .suggestedAt)
-        diff = try container.decodeIfPresent([GoalMetricChange].self, forKey: .diff) ?? []
-        let basis = try container.decodeIfPresent(BasisPayload.self, forKey: .basis)
-        clearedFields = try basis?.clearedFields
-            ?? container.decodeIfPresent([GoalMetricKey].self, forKey: .clearedFields)
-            ?? []
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(goals, forKey: .goals)
-        try container.encodeIfPresent(reason, forKey: .reason)
-        try container.encodeIfPresent(suggestedAt, forKey: .suggestedAt)
-        try container.encode(diff, forKey: .diff)
-        try container.encode(clearedFields, forKey: .clearedFields)
-    }
-}
 
 struct UpdateGoalsRequest: Codable, Sendable {
     let dailyCaloriesGoal: Double?
@@ -359,19 +327,6 @@ struct GoalHistoryPage: Codable, Sendable {
     let nextCursor: String?
 }
 
-struct ApplySuggestionRequest: Encodable, Sendable {
-    let metrics: [GoalMetricKey]?
-
-    private enum CodingKeys: String, CodingKey {
-        case metrics
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encodeIfPresent(metrics, forKey: .metrics)
-    }
-}
-
 struct ClearManualOverrideRequest: Encodable, Sendable {
     let metric: GoalMetricKey
 }
@@ -455,10 +410,15 @@ struct GoalsPreview: Codable, Sendable {
     let calories: GoalCalculationDetails?
     let willApplyAutomatically: Bool?
     let estimatedCompletion: GoalEstimatedCompletion?
+    let preservedFixedFields: [GoalMetricKey]?
+    let recalculatedFields: [GoalMetricKey]?
 
     private enum CodingKeys: String, CodingKey {
-        case mode, recommended, suggested, applied, fixedMetrics, manualOverrides
-        case diff, autoDiff, basis, calories, willApplyAutomatically, estimatedCompletion
+        case mode, recommended, suggested, applied
+        case fixedMetrics, manualOverrides
+        case diff, autoDiff, basis, calories
+        case willApplyAutomatically, estimatedCompletion
+        case preservedFixedFields, recalculatedFields
     }
 
     init(
@@ -473,7 +433,9 @@ struct GoalsPreview: Codable, Sendable {
         basis: GoalCalculationBasis?,
         calories: GoalCalculationDetails?,
         willApplyAutomatically: Bool?,
-        estimatedCompletion: GoalEstimatedCompletion?
+        estimatedCompletion: GoalEstimatedCompletion?,
+        preservedFixedFields: [GoalMetricKey]? = nil,
+        recalculatedFields: [GoalMetricKey]? = nil
     ) {
         self.mode = mode
         self.recommended = recommended
@@ -487,6 +449,8 @@ struct GoalsPreview: Codable, Sendable {
         self.calories = calories
         self.willApplyAutomatically = willApplyAutomatically
         self.estimatedCompletion = estimatedCompletion
+        self.preservedFixedFields = preservedFixedFields
+        self.recalculatedFields = recalculatedFields
     }
 
     init(from decoder: Decoder) throws {
@@ -503,6 +467,15 @@ struct GoalsPreview: Codable, Sendable {
         calories = try container.decodeIfPresent(GoalCalculationDetails.self, forKey: .calories)
         willApplyAutomatically = try container.decodeIfPresent(Bool.self, forKey: .willApplyAutomatically)
         estimatedCompletion = try container.decodeIfPresent(GoalEstimatedCompletion.self, forKey: .estimatedCompletion)
+        preservedFixedFields = try container.decodeIfPresent(
+            [GoalMetricKey].self,
+            forKey: .preservedFixedFields
+        )
+
+        recalculatedFields = try container.decodeIfPresent(
+            [GoalMetricKey].self,
+            forKey: .recalculatedFields
+        )
     }
 }
 
@@ -811,7 +784,10 @@ extension UserGoals {
             nightlySleepMaxMinutes: metrics.nightlySleepMaxMinutes ?? nightlySleepMaxMinutes,
             source: source ?? self.source,
             createdAt: createdAt,
-            updatedAt: updatedAt
+            updatedAt: updatedAt,
+            mode: mode,
+            manualOverrides: manualOverrides,
+            fixedMetrics: fixedMetrics
         )
     }
 }

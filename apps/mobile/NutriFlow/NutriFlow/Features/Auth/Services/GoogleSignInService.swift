@@ -11,14 +11,14 @@ enum GoogleSignInError: LocalizedError, AppErrorConvertible {
         case .cancelled:
             return .cancelled
         case .noIdToken:
-            return .validation(message: "Google sign-in did not return an ID token.")
+            return .validation(message: AppLocalization.string("Google sign-in did not return an ID token."))
         }
     }
 
     var errorDescription: String? {
         switch self {
-        case .noIdToken: return "Failed to get Google ID token"
-        case .cancelled: return "Sign in cancelled"
+        case .noIdToken: return AppLocalization.string("Failed to get Google ID token")
+        case .cancelled: return AppLocalization.string("Sign in cancelled")
         }
     }
 }

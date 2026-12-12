@@ -14,6 +14,14 @@ export interface BarcodeProduct {
   /** Barcode exactly as stored in the source, for display/debugging. */
   readonly barcode: string;
   readonly imageUrl?: string | null;
+  /**
+   * What the barcode represents. Defaults to `food` when absent so existing
+   * providers keep working; `water` lets the client log a bottle as water
+   * instead of a 0 kcal food entry.
+   */
+  readonly kind?: 'food' | 'water';
+  /** Volume of one package in millilitres, when known (e.g. a 500 ml bottle). */
+  readonly quantityMl?: number;
   /** 'user' | 'system' | 'usda' | 'off' | 'fatsecret' ... */
   readonly source: string;
   readonly createdBy?: string | null;

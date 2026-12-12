@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct GoalHistoryCard: View {
+    @Environment(\.locale) private var locale
     let event: GoalHistoryEvent
     let dayStart: Date?
     let isLatest: Bool
@@ -97,17 +98,18 @@ struct GoalHistoryCard: View {
                 .buttonStyle(.plain)
             }
         }
+        .animation(.easeInOut(duration: 0.25), value: isExpanded)
         .padding(.horizontal, AppSpacing.paddingHorizontal)
         .padding(.vertical, 12)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private func timeText(_ event: GoalHistoryEvent) -> String {
         if let dayStart, event.rangeStart < dayStart {
-            return "Since start of day"
+            return AppLocalization.string("Since start of day", locale: locale)
         }
 
-        let formatter = AppDate.displayFormatter("HH:mm")
+        let formatter = AppDate.displayFormatter("HH:mm", locale: locale)
 
         if event.automaticCount > 1 {
             return "\(formatter.string(from: event.rangeStart))–\(formatter.string(from: event.startedAt))"

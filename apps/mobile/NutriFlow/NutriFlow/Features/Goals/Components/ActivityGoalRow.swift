@@ -1,28 +1,8 @@
 import SwiftUI
 
-enum ActivityGlassPalette {
-    static func cardBase(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .light
-            ? Color(red: 0.933, green: 0.945, blue: 0.961)
-            : Color(red: 0.102, green: 0.118, blue: 0.149)
-    }
-
-    static func goalBase(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .light
-            ? Color(red: 0.898, green: 0.914, blue: 0.937)
-            : Color(red: 0.137, green: 0.157, blue: 0.200)
-    }
-
-    static func border(for colorScheme: ColorScheme, isInset: Bool) -> Color {
-        colorScheme == .light
-            ? Color.black.opacity(isInset ? 0.08 : 0.10)
-            : Color.white.opacity(isInset ? 0.12 : 0.14)
-    }
-}
-
 struct ActivityGoalRow: View {
     let icon: String
-    let label: String
+    let label: LocalizedStringKey
     let current: Int
     let goal: Int
     let color: Color
@@ -33,8 +13,8 @@ struct ActivityGoalRow: View {
     var completionColor: Color? = nil
     var isEmbedded: Bool = false
 
-    @Environment(\.glassEffectsMode) private var glassEffectsMode
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.locale) private var locale
 
     private var isLight: Bool {
         colorScheme == .light
@@ -46,19 +26,15 @@ struct ActivityGoalRow: View {
     }
 
     private var currentText: String {
-        displayCurrent
-            ?? NumberFormatter.groupingFormatter.string(
-                from: NSNumber(value: current)
-            )
-            ?? "\(current)"
+        displayCurrent ?? grouped(current)
     }
 
     private var goalText: String {
-        displayGoal
-            ?? NumberFormatter.groupingFormatter.string(
-                from: NSNumber(value: goal)
-            )
-            ?? "\(goal)"
+        displayGoal ?? grouped(goal)
+    }
+
+    private func grouped(_ value: Int) -> String {
+        value.formatted(.number.grouping(.automatic).locale(locale))
     }
 
     private var progressColor: Color {
@@ -123,26 +99,19 @@ struct ActivityGoalRow: View {
                     style: .continuous
                 )
                 .fill(
-                    glassEffectsMode == .subtle
-                        ? AnyShapeStyle(
-                            ActivityGlassPalette.goalBase(for: colorScheme)
-                                .opacity(colorScheme == .light ? 0.74 : 0.78)
-                        )
-                        : AnyShapeStyle(
-                            LinearGradient(
-                                colors: isLight
-                                    ? [
-                                        AppColors.surfaceSecondary,
-                                        Color.black.opacity(0.025)
-                                    ]
-                                    : [
-                                        Color.white.opacity(0.07),
-                                        Color.white.opacity(0.035)
-                                    ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
+                    LinearGradient(
+                        colors: isLight
+                            ? [
+                                AppColors.surfaceSecondary,
+                                Color.black.opacity(0.025)
+                            ]
+                            : [
+                                Color.white.opacity(0.07),
+                                Color.white.opacity(0.035)
+                            ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
                 )
 
             }
@@ -153,41 +122,11 @@ struct ActivityGoalRow: View {
                 )
             )
         }
-        .overlay {
-            RoundedRectangle(
-                cornerRadius: 17,
-                style: .continuous
-            )
-            .stroke(
-                glassEffectsMode == .subtle
-                    ? ActivityGlassPalette.border(
-                        for: colorScheme,
-                        isInset: true
-                    )
-                    : .clear,
-                lineWidth: 0.8
-            )
-        }
-
         .shadow(
-            color: glassEffectsMode == .subtle
-                ? Color.black.opacity(
-                    isLight
-                        ? (isEmbedded ? 0.025 : 0.045)
-                        : (isEmbedded ? 0.10 : 0.16)
-                )
-                : Color.black.opacity(isLight ? 0.025 : 0.07),
-            radius: glassEffectsMode == .subtle
-                ? (
-                    isLight
-                        ? (isEmbedded ? 6 : 10)
-                        : (isEmbedded ? 8 : 14)
-                )
-                : 8,
+            color: Color.black.opacity(isLight ? 0.025 : 0.07),
+            radius: 8,
             x: 0,
-            y: glassEffectsMode == .subtle
-                ? (isEmbedded ? 2 : (isLight ? 3 : 5))
-                : 3
+            y: 3
         )
     }
 
@@ -363,17 +302,7 @@ struct ActivityGoalRow: View {
     }
 }
 
-private extension NumberFormatter {
-    static let groupingFormatter: NumberFormatter = {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.groupingSeparator = ","
-        formatter.maximumFractionDigits = 0
-        return formatter
-    }()
-}
-
-#Preview("Activity Goal Row — Glass") {
+#Preview("Activity Goal Row") {
     VStack(spacing: 24) {
         ActivityGoalRow(
             icon: "figure.walk",
@@ -405,5 +334,4 @@ private extension NumberFormatter {
     .padding(.horizontal, AppSpacing.paddingHorizontal)
     .padding(.vertical, 20)
     .background(AppColors.background)
-    .environment(\.glassEffectsMode, .off)
 }

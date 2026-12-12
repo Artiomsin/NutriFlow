@@ -13,8 +13,12 @@ struct TodayWeightCardView: View {
 
     @State private var preferencesStore = PreferencesStore.shared
 
+    @Environment(\.locale) private var locale
+
     private var unit: String {
-        UnitConversion.bodyWeightUnitLabel(preferred: preferencesStore.preferredUnits)
+        preferencesStore.preferredUnits.weight == .imperial
+            ? AppLocalization.string("lb", locale: locale)
+            : AppLocalization.string( "kg", locale: locale)
     }
 
     private var weightText: String {
@@ -40,7 +44,7 @@ struct TodayWeightCardView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: WeightCardLayout.stableMinimumHeight, alignment: .topLeading)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var header: some View {

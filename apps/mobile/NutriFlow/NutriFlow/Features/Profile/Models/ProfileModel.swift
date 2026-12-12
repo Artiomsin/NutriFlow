@@ -42,7 +42,7 @@ enum Gender: String, Codable, CaseIterable, Sendable {
     case male
     case female
 
-    var displayName: String {
+    var displayName: LocalizedStringResource {
         switch self {
         case .male: "Male"
         case .female: "Female"
@@ -79,7 +79,7 @@ enum Goal: String, Codable, CaseIterable, Sendable {
     case gain
     case maintain
 
-    var displayName: String {
+    var displayName: LocalizedStringResource {
         switch self {
         case .lose: "Lose"
         case .gain: "Gain"
@@ -93,7 +93,7 @@ enum ActivityLevel: String, Codable, CaseIterable, Sendable {
     case medium
     case high
 
-    var displayName: String {
+    var displayName: LocalizedStringResource {
         switch self {
         case .low: "Low"
         case .medium: "Medium"

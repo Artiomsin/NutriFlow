@@ -12,6 +12,7 @@ struct GoalsProgressCard: View {
     @State private var isSnoozingAdjustment = false
     @State private var actionError: String?
     @State private var preferencesStore = PreferencesStore.shared
+    @Environment(\.locale) private var locale
 
     init(
         viewModel: GoalsProgressViewModel,
@@ -38,7 +39,7 @@ struct GoalsProgressCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface()
+        .appCardSurface()
         .task {
             guard viewModel.progress == nil else { return }
             await viewModel.load()
@@ -68,8 +69,13 @@ struct GoalsProgressCard: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("Goal progress")
-                    .font(.headline)
-                    .foregroundStyle(AppColors.textPrimary)
+                .font(.headline)
+                .foregroundStyle(AppColors.textPrimary)
+                if let goals = viewModel.progress?.goal {
+                    Text(goals.mode == .manual ? "Manual mode" : "Automatic mode")
+                        .font(.caption2)
+                        .foregroundStyle(goals.mode == .manual ? AppColors.error : AppColors.success)
+                }
                 Text("Your weight trend and plan")
                     .font(.caption)
                     .foregroundStyle(AppColors.textSecondary)
@@ -160,11 +166,12 @@ struct GoalsProgressCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func paceMetric(title: String, value: String) -> some View {
+    private func paceMetric(title: LocalizedStringKey, value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title.uppercased())
+            Text(title)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(AppColors.textTertiary)
+                .textCase(.uppercase)
             Text(value)
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
@@ -196,33 +203,38 @@ struct GoalsProgressCard: View {
     @ViewBuilder
     private func adherence(_ metrics: GoalsProgressMetrics?) -> some View {
         if let metrics {
-            let items: [(String, Double?)] = [
+            let items: [(LocalizedStringResource, Double?)] = [
                 ("Calories", metrics.calorieAdherence),
                 ("Protein", metrics.proteinAdherence),
                 ("Fat", metrics.fatAdherence),
                 ("Carbs", metrics.carbsAdherence),
             ]
-            let visible = items.compactMap { title, value -> (String, Double)? in
+            let visible = items.compactMap { title, value -> (LocalizedStringResource, Double)? in
                 guard let value else { return nil }
                 return (title, value)
             }
             if !visible.isEmpty {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(visible, id: \.0) { title, value in
-                        adherenceMetric(title: title, value: value)
+                    ForEach(Array(visible.enumerated()), id: \.offset) { _, item in
+                        adherenceMetric(title: item.0, value: item.1)
                     }
                 }
             }
         }
     }
 
-    private func adherenceMetric(title: String, value: Double) -> some View {
+    private func adherenceMetric(title: LocalizedStringResource, value: Double) -> some View {
         let percent = Int((value * 100).rounded())
+        let formattedPercent = (Double(percent) / 100).formatted(
+            .percent
+                .precision(.fractionLength(0))
+                .locale(locale)
+        )
         return VStack(alignment: .leading, spacing: 3) {
-            Text(title.uppercased())
+            Text(title).textCase(.uppercase)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(AppColors.textTertiary)
-            Text("\(percent)% on target")
+            Text("\(formattedPercent) on target")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(AppColors.textPrimary)
         }
@@ -240,7 +252,7 @@ struct GoalsProgressCard: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(achievement.achieved ? AppColors.success : AppColors.textPrimary)
 
-                Text(achievement.message)
+                Text(AppLocalization.serverText(achievement.message, locale: locale))
                     .font(.footnote)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -267,14 +279,14 @@ struct GoalsProgressCard: View {
         if let recommendation = progress.recommendation {
             VStack(alignment: .leading, spacing: 10) {
                 if let text = recommendation.text, !text.isEmpty {
-                    Text(text)
+                    Text(AppLocalization.serverText(text, locale: locale))
                         .font(.footnote)
                         .foregroundStyle(AppColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if let macroWarning = recommendation.macroWarningText, !macroWarning.isEmpty {
-                    Label(macroWarning, systemImage: "chart.bar.doc.horizontal")
+                if let macroWarningText = macroWarningDisplayText(recommendation), !macroWarningText.isEmpty {
+                    Label(macroWarningText, systemImage: "chart.bar.doc.horizontal")
                         .font(.footnote)
                         .foregroundStyle(AppColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -292,14 +304,14 @@ struct GoalsProgressCard: View {
                     }
                 } else if recommendation.personalizationPending != true,
                           let blocked = blockedReasonText(recommendation) {
-                    Label(blocked, systemImage: "clock.badge.exclamationmark")
+                    Label { Text(LocalizedStringKey(blocked)) } icon: { Image(systemName: "clock.badge.exclamationmark") }
                         .font(.footnote)
                         .foregroundStyle(AppColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let actionError {
-                    Text(actionError)
+                    Text(LocalizedStringKey(actionError))
                         .font(.footnote)
                         .foregroundStyle(AppColors.error)
                         .fixedSize(horizontal: false, vertical: true)
@@ -359,7 +371,7 @@ struct GoalsProgressCard: View {
     private func blockedAdjustmentNotice(_ recommendation: GoalsProgressRecommendation) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let reason = blockedReasonText(recommendation) {
-                Label(reason, systemImage: "clock.badge.exclamationmark")
+                Label { Text(LocalizedStringKey(reason)) } icon: { Image(systemName: "clock.badge.exclamationmark") }
                     .font(.footnote)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -408,7 +420,9 @@ struct GoalsProgressCard: View {
         let plain = ISO8601DateFormatter()
         plain.formatOptions = [.withInternetDateTime]
         guard let date = withFraction.date(from: iso) ?? plain.date(from: iso) else { return nil }
-        return date.formatted(date: .abbreviated, time: .omitted)
+        return date.formatted(
+            Date.FormatStyle(date: .abbreviated, time: .omitted).locale(locale)
+        )
     }
 
     private func adjustmentDetails(
@@ -417,7 +431,7 @@ struct GoalsProgressCard: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let note = adjustment.note, !note.isEmpty {
-                Label(note, systemImage: "info.circle")
+                Label(AppLocalization.serverText(note, locale: locale), systemImage: "info.circle")
                     .font(.footnote)
                     .foregroundStyle(AppColors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -465,7 +479,7 @@ struct GoalsProgressCard: View {
         .clipShape(RoundedRectangle(cornerRadius: AppRadius.small, style: .continuous))
     }
 
-    private func detailRow(title: String, value: String) -> some View {
+    private func detailRow(title: LocalizedStringKey, value: String) -> some View {
         HStack {
             Text(title)
                 .font(.footnote)
@@ -495,10 +509,31 @@ struct GoalsProgressCard: View {
 
     private func rateText(_ kgPerWeek: Double?) -> String {
         guard let kgPerWeek else { return "—" }
-        let converted = UnitConversion.bodyWeightToDisplay(kg: kgPerWeek, preferred: preferencesStore.preferredUnits)
-        let sign = converted > 0 ? "+" : converted < 0 ? "−" : ""
-        let value = abs(converted).formatted(.number.precision(.fractionLength(0...2)))
-        return "\(sign)\(value) \(UnitConversion.bodyWeightUnitLabel(preferred: preferencesStore.preferredUnits))/week"
+        return UnitConversion.formatWeeklyRate(
+            kgPerWeek: kgPerWeek,
+            preferred: preferencesStore.preferredUnits,
+            locale: locale,
+            signed: true
+        )
+    }
+
+    /// Composes the macro warning from server codes so it localizes even
+    /// when the API predates localized progress text.
+    private func macroWarningDisplayText(_ recommendation: GoalsProgressRecommendation) -> String? {
+        if let warnings = recommendation.macroWarnings, !warnings.isEmpty {
+            let names = warnings.map { warning in
+                AppLocalization.serverText(
+                    warning == "protein_low" ? "Protein" : warning == "fat_low" ? "Fat" : "Carbs",
+                    locale: locale
+                )
+            }
+            return AppLocalization.string(
+                "Macro consistency is low (\(names.joined(separator: ", "))). Focus on macro balance; calorie adjustment remains the primary signal.",
+                locale: locale
+            )
+        }
+        guard let text = recommendation.macroWarningText, !text.isEmpty else { return nil }
+        return AppLocalization.serverText(text, locale: locale)
     }
 
     private func bodyWeightText(_ kilograms: Double) -> String {
@@ -513,7 +548,8 @@ struct GoalsProgressCard: View {
         GoalHistoryFormat.value(
             metric,
             value,
-            preferredUnits: preferencesStore.preferredUnits
+            preferredUnits: preferencesStore.preferredUnits,
+            locale: locale
         )
     }
 
@@ -522,7 +558,7 @@ struct GoalsProgressCard: View {
               let date = AppDate.dateOnlyFormatter().date(from: String(value.prefix(10))) else {
             return nil
         }
-        return AppDate.displayFormatter("MMM d, yyyy").string(from: date)
+        return AppDate.displayFormatter("MMM d, yyyy", locale: locale).string(from: date)
     }
 
     private func targetDateChangeText(from current: String?, to suggested: String?) -> String {
@@ -533,19 +569,19 @@ struct GoalsProgressCard: View {
 
     private func statusTitle(_ status: String?) -> String {
         switch status {
-        case "on_track": "On track"
-        case "slightly_off": "A little off pace"
-        case "off_track": "Your plan needs attention"
-        default: "More data needed"
+        case "on_track": AppLocalization.string( "On track", locale: locale)
+        case "slightly_off": AppLocalization.string( "A little off pace", locale: locale)
+        case "off_track": AppLocalization.string( "Your plan needs attention", locale: locale)
+        default: AppLocalization.string( "More data needed", locale: locale)
         }
     }
 
     private func statusDescription(_ progress: GoalsProgress) -> String {
         switch progress.status {
-        case "on_track": "Your recent weight trend is close to the plan."
-        case "slightly_off": "Your weight is moving, but not quite at the planned pace."
-        case "off_track": "Your recent trend differs enough from the plan to review it."
-        default: "We need more weight and nutrition records before estimating your trend."
+        case "on_track": AppLocalization.string( "Your recent weight trend is close to the plan.", locale: locale)
+        case "slightly_off": AppLocalization.string( "Your weight is moving, but not quite at the planned pace.", locale: locale)
+        case "off_track": AppLocalization.string( "Your recent trend differs enough from the plan to review it.", locale: locale)
+        default: AppLocalization.string( "We need more weight and nutrition records before estimating your trend.", locale: locale)
         }
     }
 

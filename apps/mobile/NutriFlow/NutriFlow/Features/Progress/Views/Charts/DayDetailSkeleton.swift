@@ -26,7 +26,7 @@ struct DayDetailSkeleton: View {
                 }
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .appGlassSurface()
+                .appCardSurface()
             }
         }
         .padding(.top, 8)

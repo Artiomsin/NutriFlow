@@ -13,6 +13,6 @@ struct AppCard<Content: View>: View {
         content
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .appGlassSurface(cornerRadius: AppRadius.large)
+            .appCardSurface(cornerRadius: AppRadius.large)
     }
 }

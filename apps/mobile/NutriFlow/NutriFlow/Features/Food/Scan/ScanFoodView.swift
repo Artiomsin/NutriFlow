@@ -156,7 +156,7 @@ struct ScanFoodView: View {
         .accessibilityLabel("Choose food photo from gallery")
     }
     
-    private func loadingView(title: String) -> some View {
+    private func loadingView(title: LocalizedStringKey) -> some View {
         ZStack {
             AppColors.background
                 .ignoresSafeArea()
@@ -229,10 +229,10 @@ struct ScanFoodView: View {
                 .foregroundColor(AppColors.accent)
 
             VStack(spacing: 4) {
-                Text(presentation.title)
+                presentation.title
                     .font(.headline)
                     .foregroundColor(AppColors.textPrimary)
-                Text(presentation.message)
+                presentation.message
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .foregroundColor(AppColors.textSecondary)

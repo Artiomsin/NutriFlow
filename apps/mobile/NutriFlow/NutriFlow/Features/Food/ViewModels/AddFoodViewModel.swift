@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import UIKit
 import SwiftUI
 import PhotosUI
@@ -9,6 +10,21 @@ enum AddFoodState {
     case saving
     case uploading
     case error(AppError)
+}
+
+/// Local portion collected in the add-food form; attached to the created
+/// personal food after the diary entry is saved.
+struct DraftServing: Identifiable, Equatable {
+    let id = UUID()
+    let name: String
+    let grams: Double
+}
+
+enum DraftServingAddResult {
+    case added
+    case invalidName
+    case invalidAmount
+    case duplicateName
 }
 
 @Observable
@@ -27,7 +43,7 @@ final class AddFoodViewModel: Identifiable {
     var categories: [FoodCategory] = []
     var categoriesError: AppError?
     var categoryMutationError: AppError?
-    var categoryNameError: String?
+    var categoryNameError: LocalizedStringResource?
     var isLoadingCategories = false
     var selectedCategory: FoodCategory?
     var photosItem: PhotosPickerItem?
@@ -37,6 +53,9 @@ final class AddFoodViewModel: Identifiable {
     var isLoadingPopular = false
     var popularError: AppError?
 
+    var draftServings: [DraftServing] = []
+
+    @ObservationIgnored private var createdFoodId: String?
     @ObservationIgnored private let service: FoodServiceProtocol
     @ObservationIgnored private weak var coordinator: AppCoordinator?
     @ObservationIgnored private let analyticsTracker: AnalyticsTracking?
@@ -44,25 +63,25 @@ final class AddFoodViewModel: Identifiable {
     @ObservationIgnored private var uploadedImageUrl: String?
     @ObservationIgnored private let todayFoodVM: TodayFoodViewModel
 
-    var gramsLabel: String {
+    var gramsLabel: LocalizedStringResource {
         prefsStore.preferredUnits.weight == .imperial ? "Ounces" : "Grams"
     }
 
-    var caloriesLabel: String {
+    var caloriesLabel: LocalizedStringResource {
         "Calories (\(UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits)))"
     }
 
     var macroUnit: String {
-        prefsStore.preferredUnits.weight == .imperial ? "oz" : "g"
+        prefsStore.preferredUnits.weight == .imperial ? UnitConversion.localizedUnitLabel("oz", locale: AppLocale.current) : UnitConversion.localizedUnitLabel("g", locale: AppLocale.current)
     }
 
     func makePersonalServingsViewModel() -> PersonalServingsViewModel {
         PersonalServingsViewModel(service: service, coordinator: coordinator)
     }
 
-    var proteinLabel: String { "Protein (\(macroUnit))" }
-    var fatLabel: String { "Fat (\(macroUnit))" }
-    var carbsLabel: String { "Carbs (\(macroUnit))" }
+    var proteinLabel: LocalizedStringResource { "Protein (\(macroUnit))" }
+    var fatLabel: LocalizedStringResource { "Fat (\(macroUnit))" }
+    var carbsLabel: LocalizedStringResource { "Carbs (\(macroUnit))" }
 
     private var foodDisplayFractionDigits: Int {
         prefsStore.preferredUnits.weight == .imperial ? 3 : UnitConversion.nutritionFractionDigits
@@ -131,7 +150,7 @@ final class AddFoodViewModel: Identifiable {
             )
             && (gramsValue ?? 0) > 0
             && UnitConversion.isValidNutritionInput(calories)
-            && (caloriesValue ?? 0) > 0
+            && (caloriesValue ?? -1) >= 0
     }
 
     var isBusy: Bool {
@@ -348,6 +367,31 @@ final class AddFoodViewModel: Identifiable {
         carbs = UnitConversion.convertWeightText(carbs, from: old, to: new)
     }
 
+    /// Amounts are entered in the preferred unit; drafts store canonical
+    /// grams so a unit switch mid-form cannot reinterpret them.
+    func addDraftServing(name: String, amountText: String) -> DraftServingAddResult {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .invalidName }
+        guard let grams = toGrams(amountText), grams <= 10_000 else { return .invalidAmount }
+        guard !draftServings.contains(where: {
+            $0.name.caseInsensitiveCompare(trimmed) == .orderedSame
+        }) else { return .duplicateName }
+        draftServings.append(DraftServing(name: trimmed, grams: grams))
+        return .added
+    }
+
+    func removeDraftServing(id: UUID) {
+        draftServings.removeAll { $0.id == id }
+    }
+
+    func formattedDraftServing(_ serving: DraftServing) -> String {
+        UnitConversion.formatPortionAmount(
+            grams: serving.grams,
+            unit: "g",
+            preferred: prefsStore.preferredUnits
+        )
+    }
+
     @discardableResult
     func createEntry() async -> Bool {
         guard !isBusy else { return false }
@@ -362,7 +406,12 @@ final class AddFoodViewModel: Identifiable {
         }
 
         let gramsValue = toGrams(grams)
-        let caloriesValue = validatedAmount(calories, field: "calories", required: true)
+        let caloriesValue = validatedAmount(
+            calories,
+            field: "calories",
+            required: true,
+            requiresPositiveValue: false
+        )
         let proteinValue = validatedAmount(
             protein,
             field: "protein",
@@ -400,61 +449,98 @@ final class AddFoodViewModel: Identifiable {
             UnitConversion.energyToKcal(caloriesValue, preferred: prefsStore.preferredUnits)
         )
 
-        state = .uploading
+        // The first successful save creates the personal food row; portions
+        // attach to that food id, so a retry after a serving failure must
+        // neither create a second diary entry nor resend attached drafts.
+        if createdFoodId == nil {
+            state = .uploading
 
-        var imageUrl: String? = uploadedImageUrl
-        if imageUrl == nil, let data = selectedImageData {
+            var imageUrl: String? = uploadedImageUrl
+            if imageUrl == nil, let data = selectedImageData {
+                do {
+                    imageUrl = try await service.uploadImage(data)
+                    uploadedImageUrl = imageUrl
+                } catch {
+                    handle(error)
+                    return false
+                }
+            }
+
+            state = .saving
+
             do {
-                imageUrl = try await service.uploadImage(data)
-                uploadedImageUrl = imageUrl
+                let created = try await service.createFoodEntry(
+                    name: name,
+                    calories: caloriesInKcal,
+                    protein: proteinValue.flatMap { _ in
+                        UnitConversion.macroGrams(fromDisplay: protein, preferred: prefsStore.preferredUnits)
+                            .map(UnitConversion.roundedForNutritionStorage)
+                    },
+                    fat: fatValue.flatMap { _ in
+                        UnitConversion.macroGrams(fromDisplay: fat, preferred: prefsStore.preferredUnits)
+                            .map(UnitConversion.roundedForNutritionStorage)
+                    },
+                    carbs: carbsValue.flatMap { _ in
+                        UnitConversion.macroGrams(fromDisplay: carbs, preferred: prefsStore.preferredUnits)
+                            .map(UnitConversion.roundedForNutritionStorage)
+                    },
+                    foodId: nil,
+                    grams: gramsValue,
+                    unit: "g",
+                    categoryName: selectedCategory?.name,
+                    categoryId: selectedCategory?.id,
+                    createPersonalFood: true,
+                    updatePersonalFood: false,
+                    imageUrl: imageUrl,
+                    barcode: nil,
+                    date: nil
+                )
+                guard let foodId = created.foodId else {
+                    state = .error(.unknown)
+                    return false
+                }
+                createdFoodId = foodId
             } catch {
                 handle(error)
                 return false
             }
         }
 
-        state = .saving
-
-        do {
-            print("[Network] AddFoodVM createEntry")
-            try await service.createFoodEntry(
-                name: name,
-                calories: caloriesInKcal,
-                protein: proteinValue.flatMap { _ in
-                    UnitConversion.macroGrams(fromDisplay: protein, preferred: prefsStore.preferredUnits)
-                        .map(UnitConversion.roundedForNutritionStorage)
-                },
-                fat: fatValue.flatMap { _ in
-                    UnitConversion.macroGrams(fromDisplay: fat, preferred: prefsStore.preferredUnits)
-                        .map(UnitConversion.roundedForNutritionStorage)
-                },
-                carbs: carbsValue.flatMap { _ in
-                    UnitConversion.macroGrams(fromDisplay: carbs, preferred: prefsStore.preferredUnits)
-                        .map(UnitConversion.roundedForNutritionStorage)
-                },
-                foodId: nil,
-                grams: gramsValue,
-                unit: "g",
-                categoryName: selectedCategory?.name,
-                categoryId: selectedCategory?.id,
-                createPersonalFood: false,
-                updatePersonalFood: false,
-                imageUrl: imageUrl,
-                barcode: nil,
-                date: nil
-            )
-
-            await todayFoodVM.reloadAfterMutation()
-            todayFoodVM.notifyDataMutated()
-            await refreshAfterCategoryChange()
-            
-            clearForm()
-            state = .idle
-            return true
-        } catch {
-            handle(error)
+        guard let createdFoodId else {
+            state = .error(.unknown)
             return false
         }
+
+        // A same-name personal food may already carry portions (reuse/fork on
+        // create). Drop matching drafts instead of failing the save on a
+        // name conflict — the desired end state already exists on the food.
+        if !draftServings.isEmpty,
+           let existing = try? await service.getFoodById(createdFoodId) {
+            let existingNames = Set((existing.servings ?? []).map { $0.name.lowercased() })
+            draftServings.removeAll { existingNames.contains($0.name.lowercased()) }
+        }
+
+        for draft in draftServings {
+            do {
+                _ = try await service.createServing(
+                    foodID: createdFoodId,
+                    name: draft.name,
+                    grams: draft.grams
+                )
+                draftServings.removeAll { $0.id == draft.id }
+            } catch {
+                handle(error)
+                return false
+            }
+        }
+
+        await todayFoodVM.reloadAfterMutation()
+        todayFoodVM.notifyDataMutated()
+        await refreshAfterCategoryChange()
+
+        clearForm()
+        state = .idle
+        return true
     }
 
     func clearFieldError(_ field: String) {
@@ -476,7 +562,7 @@ final class AddFoodViewModel: Identifiable {
                     : (field == "calories"
                         ? UnitConversion.nutritionFractionDigits
                         : foodDisplayFractionDigits)
-            ) || (field == "grams" || field == "calories"
+            ) || (field == "grams"
                 ? (UnitConversion.parseDecimal(numericText) ?? 0) <= 0
                 : (UnitConversion.parseDecimal(numericText) ?? 0) < 0)) {
             fieldErrors.set("Enter a valid number with the supported precision.", for: field)
@@ -520,6 +606,8 @@ final class AddFoodViewModel: Identifiable {
         uploadedImageUrl = nil
         photosItem = nil
         selectedImageData = nil
+        draftServings = []
+        createdFoodId = nil
     }
     
     private func handle(_ error: Error) {

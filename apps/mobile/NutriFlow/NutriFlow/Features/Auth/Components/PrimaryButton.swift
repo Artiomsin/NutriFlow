@@ -1,12 +1,12 @@
 import SwiftUI
 
 struct PrimaryButton: View {
-    let title: String
+    let title: LocalizedStringResource
     let isLoading: Bool
     let action: () -> Void
 
     init(
-        title: String,
+        title: LocalizedStringResource,
         isLoading: Bool = false,
         action: @escaping () -> Void
     ) {
@@ -19,11 +19,11 @@ struct PrimaryButton: View {
         Button(action: action) {
             Text(title)
                 .font(.headline)
-                .foregroundColor(AppColors.accentOnPrimary)
+                .foregroundStyle(AppColors.accentOnPrimary)
                 .frame(maxWidth: .infinity)
                 .frame(height: AppSpacing.buttonHeight)
                 .background(AppColors.accent)
-                .cornerRadius(AppRadius.medium)
+                .clipShape(.rect(cornerRadius: AppRadius.medium))
         }
         .disabled(isLoading)
     }

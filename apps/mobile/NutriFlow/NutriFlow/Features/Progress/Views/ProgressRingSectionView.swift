@@ -1,10 +1,10 @@
 import SwiftUI
 
 struct ProgressRingSectionView: View {
-    let title: String
-    let firstGroupTitle: String
+    let title: LocalizedStringResource
+    let firstGroupTitle: LocalizedStringResource
     let firstGroupItems: [ProgressRingItem]
-    let secondGroupTitle: String
+    let secondGroupTitle: LocalizedStringResource
     let secondGroupItems: [ProgressRingItem]
 
     var body: some View {

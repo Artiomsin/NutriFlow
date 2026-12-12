@@ -8,6 +8,10 @@ import {
   check,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import {
+  WATER_AMOUNT_MAX_ML,
+  WATER_AMOUNT_MIN_ML,
+} from '../../common/validation/waterAmount';
 import { users } from './users';
 
 const app = pgSchema('app');
@@ -36,7 +40,7 @@ export const waterEntries = app.table(
     ),
     amountRange: check(
       'water_entries_amount_range',
-      sql`${table.amountMl} >= 1 AND ${table.amountMl} <= 3000`,
+      sql`${table.amountMl} >= ${WATER_AMOUNT_MIN_ML} AND ${table.amountMl} <= ${WATER_AMOUNT_MAX_ML}`,
     ),
   }),
 );

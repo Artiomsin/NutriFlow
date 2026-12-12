@@ -8,6 +8,9 @@
 import SwiftUI
 
 struct LastWorkoutCard: View {
+    @Environment(\.locale) private var locale
+    @State private var prefsStore = PreferencesStore.shared
+
     let workout: HealthKitWorkout?
     let state: LastWorkoutState
     let healthAccessDenied: Bool
@@ -25,7 +28,7 @@ struct LastWorkoutCard: View {
             WorkoutLatestErrorNotice(error: error, onRetry: onRetry)
         } else if state == .loading, workout == nil {
             workoutSkeleton
-                .appGlassSurface(level: .prominent)
+                .appCardSurface(level: .prominent)
                 .skeletonShimmer()
         } else {
             workoutContent
@@ -44,11 +47,11 @@ struct LastWorkoutCard: View {
                         .cornerRadius(AppRadius.medium)
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(workout?.workoutType ?? "Workouts")
+                        Text(WorkoutFormatter.localizedType(workout?.workoutType ?? "Workouts", locale: locale))
                             .font(.headline)
                             .foregroundColor(AppColors.textPrimary)
                         if let workout {
-                            Text(WorkoutFormatter.formattedDate(workout.startDate))
+                            Text(WorkoutFormatter.formattedDate(workout.startDate, locale: locale))
                                 .font(.caption)
                                 .foregroundColor(AppColors.textSecondary)
                         }
@@ -58,16 +61,16 @@ struct LastWorkoutCard: View {
 
                     if let workout {
                         VStack(alignment: .trailing, spacing: 4) {
-                            Text(WorkoutFormatter.formattedDuration(workout.durationSeconds))
+                            Text(WorkoutFormatter.formattedDuration(workout.durationSeconds, locale: locale))
                                 .font(.footnote)
                                 .foregroundColor(AppColors.textPrimary)
                             HStack(spacing: 10) {
                                 if let kcal = workout.caloriesBurned {
-                                    Text("\(Int(kcal)) kcal")
+                                    Text(UnitConversion.formatEnergy(kcal: kcal, preferred: prefsStore.preferredUnits, locale: locale))
                                         .foregroundColor(AppColors.textSecondary)
                                 }
                                 if let distance = workout.distanceMeters, distance > 0 {
-                                    Text(String(format: "%.1f km", distance / 1000))
+                                    Text("\(UnitConversion.formatDistanceValueText(meters: distance, preferred: prefsStore.preferredUnits, locale: locale)) \(UnitConversion.formatDistanceUnit(preferred: prefsStore.preferredUnits, locale: locale))")
                                         .foregroundColor(AppColors.textSecondary)
                                 }
                             }
@@ -98,7 +101,7 @@ struct LastWorkoutCard: View {
                         current: weekWorkoutMinutes,
                         goal: goal,
                         color: .teal,
-                        unit: "min",
+                        unit: UnitConversion.localizedUnitLabel("min", locale: locale),
         
                     )
                 }
@@ -120,7 +123,7 @@ struct LastWorkoutCard: View {
         .accessibilityHint("Opens workout history")
         .padding()
         .frame(maxWidth: .infinity)
-        .appGlassSurface(level: .prominent)
+        .appCardSurface(level: .prominent)
     }
 
     
@@ -252,7 +255,7 @@ struct LastWorkoutCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 }
 
@@ -273,7 +276,7 @@ private struct WorkoutLatestErrorNotice: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .appGlassSurface()
+            .appCardSurface()
         } else {
             ErrorView(error: error, onRetry: onRetry)
         }

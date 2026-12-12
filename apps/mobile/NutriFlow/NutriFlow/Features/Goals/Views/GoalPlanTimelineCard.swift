@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Presents the API's safe, applied plan rather than echoing the form values.
 struct GoalPlanTimelineCard: View {
+    @Environment(\.locale) private var locale
     let preview: GoalsPreview
     let completion: GoalEstimatedCompletion
 
@@ -29,20 +30,20 @@ struct GoalPlanTimelineCard: View {
 
             timelineRow(
                 title: "Estimated completion",
-                value: displayDate(completion.plannedDate ?? completion.byTrendDate) ?? "Calculated from your pace",
+                value: displayDate(completion.plannedDate ?? completion.byTrendDate) ?? AppLocalization.string("Calculated from your pace", locale: locale),
                 systemImage: "calendar.badge.clock"
             )
 
-            Label(explanation, systemImage: messageIcon)
+            Label { Text(LocalizedStringKey(explanation)) } icon: { Image(systemName: messageIcon) }
                 .font(.footnote)
                 .foregroundStyle(messageColor)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .appGlassSurface(level: .inset)
+                .appCardSurface(level: .inset)
         }
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var appliedRate: Double? {
@@ -63,23 +64,23 @@ struct GoalPlanTimelineCard: View {
     }
 
     private var explanation: String {
-        let pace = appliedRate.map(weeklyPaceText) ?? "the recommended rate"
+        let pace = appliedRate.map(weeklyPaceText) ?? AppLocalization.string("the recommended rate", locale: locale)
 
         if warnings.contains("target_rate_limited_to_safe_maximum")
             || warnings.contains("derived_rate_limited_to_safe_maximum") {
-            return "Your selected date would require a faster pace than is considered safe. The plan uses a safer pace of \(pace)."
+            return AppLocalization.string("Your selected date would require a faster pace than is considered safe. The plan uses a safer pace of \(pace).", locale: locale)
         }
         if warnings.contains("target_rate_increased_to_safe_minimum")
             || warnings.contains("derived_rate_increased_to_safe_minimum") {
-            return "Your selected date would require a pace below the safe minimum. The plan uses \(pace) instead."
+            return AppLocalization.string("Your selected date would require a pace below the safe minimum. The plan uses \(pace) instead.", locale: locale)
         }
         switch preview.calories?.paceSource {
         case "explicit_rate":
-            return "Your selected weekly pace takes priority over the target date, so the estimate follows that pace."
+            return AppLocalization.string("Your selected weekly pace takes priority over the target date, so the estimate follows that pace.", locale: locale)
         case "target_date":
-            return "The weekly pace was calculated from your target date. This is still an estimate."
+            return AppLocalization.string("The weekly pace was calculated from your target date. This is still an estimate.", locale: locale)
         default:
-            return "This estimate is based on your current weight, target, and selected pace."
+            return AppLocalization.string("This estimate is based on your current weight, target, and selected pace.", locale: locale)
         }
     }
 
@@ -91,7 +92,7 @@ struct GoalPlanTimelineCard: View {
         isSafetyAdjustment ? AppColors.warning : AppColors.textSecondary
     }
 
-    private func timelineRow(title: String, value: String, systemImage: String) -> some View {
+    private func timelineRow(title: LocalizedStringResource, value: String, systemImage: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: systemImage)
                 .foregroundStyle(AppColors.accent)
@@ -108,14 +109,17 @@ struct GoalPlanTimelineCard: View {
     }
 
     private func weeklyPaceText(_ rate: Double) -> String {
-        let value = abs(rate).formatted(.number.precision(.fractionLength(0...2)))
-        return "\(value) kg/week"
+        UnitConversion.formatWeeklyRate(
+            kgPerWeek: rate,
+            preferred: PreferencesStore.shared.preferredUnits,
+            locale: locale
+        )
     }
 
     private func displayDate(_ value: String?) -> String? {
         guard let value else { return nil }
         let date = AppDate.dateOnlyFormatter().date(from: value) ?? AppDate.parseISO(value)
         guard let date else { return value }
-        return AppDate.displayFormatter("d MMMM yyyy").string(from: date)
+        return AppDate.displayFormatter("d MMMM yyyy", locale: locale).string(from: date)
     }
 }

@@ -535,14 +535,6 @@ final class MockGoalsService: GoalsServiceProtocol {
         )
     }
 
-    func applySuggestion(metrics: [GoalMetricKey]?) async throws -> UserGoals {
-        try await getGoals()
-    }
-
-    func dismissSuggestion() async throws -> UserGoals {
-        try await getGoals()
-    }
-
     func clearManualOverrides() async throws -> UserGoals {
         try await getGoals()
     }
@@ -755,6 +747,10 @@ final class MockGoalsService: GoalsServiceProtocol {
         try await getGoals()
     }
     func resetGoalsToAutomatic() async throws -> UserGoals {
+        try await getGoals()
+    }
+
+    func setManualMode() async throws -> UserGoals {
         try await getGoals()
     }
 }

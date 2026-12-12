@@ -8,7 +8,7 @@ import SwiftUI
 
 struct SettingsRow: View {
     let icon: String
-    let title: String
+    let title: LocalizedStringResource
     var tint: Color = AppColors.accent
     
     var body: some View {
@@ -29,6 +29,6 @@ struct SettingsRow: View {
                 .foregroundColor(AppColors.textSecondary)
         }
         .padding()
-        .appGlassSurface(level: .interactive)
+        .appCardSurface(level: .interactive)
     }
 }

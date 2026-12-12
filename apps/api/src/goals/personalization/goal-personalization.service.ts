@@ -513,18 +513,25 @@ export class GoalPersonalizationService {
           );
       }
 
+      const existingMode =
+        (existing?.mode as 'auto' | 'manual' | null) ??
+        (existing?.source === 'user' ? 'manual' : 'auto');
+      const existingHasFixedFields =
+        !!existing?.manualOverrides &&
+        Object.keys(existing.manualOverrides as Record<string, unknown>)
+          .length > 0;
+      const keepManualMode =
+        existingMode === 'manual' && !existingHasFixedFields;
+
       const [created] = await tx
         .insert(userGoals)
         .values({
           userId,
           ...this.toGoalFields(next),
-          mode: 'auto',
-          source: 'personalized',
+          mode: keepManualMode ? 'manual' : 'auto',
+          source: keepManualMode ? 'user' : 'personalized',
           changeReason: 'recommendation_accepted',
-          suggestedGoals: null,
-          suggestionReason: null,
-          suggestedAt: null,
-          suggestionBasis: null,
+          manualOverrides: null,
           appliedBasis: {
             fromRecommendation: recRow.id,
             analysisPeriodStart: recRow.analysisPeriodStart,

@@ -29,6 +29,7 @@ struct AddFoodView: View {
 
     @State private var isActive = true
     @State private var isManagingFood = false
+    @State private var isAddingPortion = false
 
     init(onSave: @escaping () -> Void, viewModel: AddFoodViewModel, onSearchCatalog: (() -> Void)? = nil, onSelectPopular: ((CatalogFood) -> Void)? = nil, onScanBarcode: (() -> Void)? = nil, onScan: (() -> Void)? = nil) {
         self.onSave = onSave
@@ -63,6 +64,7 @@ struct AddFoodView: View {
                     ErrorView(error: categoriesError) { viewModel.retryCategories() }
                 }
                 categorySection()
+                portionsSection
                 saveSection
             }
             .dismissKeyboardOnTap(focus: $focusedField)
@@ -81,6 +83,10 @@ struct AddFoodView: View {
         .onChange(of: prefsStore.preferredUnits) { old, new in viewModel.convertUnits(from: old, to: new) }
         .sheet(isPresented: $isManagingFood) {
             FoodManagementView(viewModel: viewModel)
+        }
+        .sheet(isPresented: $isAddingPortion) {
+            DraftPortionEditorView(viewModel: viewModel)
+                .presentationDetents([.large])
         }
         .onAppear { isActive = true }
         .onDisappear { isActive = false; focusedField = nil }
@@ -117,7 +123,7 @@ struct AddFoodView: View {
                     .font(.caption)
             }
             .padding(14)
-            .appGlassSurface()
+            .appCardSurface()
         }
         .buttonStyle(.plain)
     }
@@ -140,7 +146,7 @@ struct AddFoodView: View {
                     .foregroundStyle(AppColors.textSecondary)
             }
             .padding(14)
-            .appGlassSurface()
+            .appCardSurface()
         }
         .buttonStyle(.plain)
     }
@@ -157,7 +163,7 @@ struct AddFoodView: View {
                     .font(.caption)
             }
             .padding(14)
-            .appGlassSurface()
+            .appCardSurface()
         }
         .buttonStyle(.plain)
     }
@@ -335,7 +341,7 @@ struct AddFoodView: View {
         }
     }
 
-    private func sectionLabel(_ text: String, icon: String) -> some View {
+    private func sectionLabel(_ text: LocalizedStringKey, icon: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.caption)
@@ -343,6 +349,68 @@ struct AddFoodView: View {
             Text(text)
                 .font(.subheadline.weight(.semibold))
                 .foregroundColor(AppColors.textPrimary)
+        }
+    }
+
+    private var portionsSection: some View {
+        AppCard {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    sectionLabel("Preset Portions", icon: "list.bullet.rectangle")
+
+                    Spacer()
+
+                    Button {
+                        isAddingPortion = true
+                    } label: {
+                        Label("Add portion", systemImage: "plus")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(AppColors.accent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(AppColors.accent.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Text("New portions are attached to the food when you save.")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if viewModel.draftServings.isEmpty {
+                    Text("No preset portions yet. Add familiar portions so you can fill the weight faster next time.")
+                        .font(.caption)
+                        .foregroundColor(AppColors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ForEach(viewModel.draftServings) { draft in
+                        HStack(spacing: 10) {
+                            Text(draft.name)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(AppColors.textPrimary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+
+                            Spacer(minLength: 8)
+
+                            Text(viewModel.formattedDraftServing(draft))
+                                .font(.footnote)
+                                .foregroundStyle(AppColors.textSecondary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+
+                            Button(role: .destructive) {
+                                viewModel.removeDraftServing(id: draft.id)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.footnote)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -386,6 +454,98 @@ struct AddFoodView: View {
         }
     }
 
+}
+
+/// Collects one draft portion for the add-food form. Drafts live only in
+/// the view model until the food is saved and attach to the created food.
+private struct DraftPortionEditorView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var viewModel: AddFoodViewModel
+
+    @State private var name = ""
+    @State private var amountText = ""
+    @State private var errorText: LocalizedStringResource?
+
+    @FocusState private var focusedField: Field?
+
+    private enum Field: Hashable {
+        case name
+        case amount
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                // Centered heading in content instead of the navigation title:
+                // the bar title centers between the unequal Cancel/Save
+                // capsules and looks off-center (worse in Russian).
+                Text("Add Portion")
+                    .font(.headline)
+                    .foregroundStyle(AppColors.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, 20)
+
+                AppCard {
+                    VStack(alignment: .leading, spacing: 14) {
+                        AppTextField(
+                            title: "Name",
+                            text: $name,
+                            submitLabel: .next,
+                            focus: $focusedField,
+                            focusValue: .name
+                        ) {
+                            focusedField = .amount
+                        }
+
+                        AppTextField(
+                            title: viewModel.gramsLabel,
+                            text: $amountText,
+                            keyboardType: .decimalPad,
+                            submitLabel: .done,
+                            focus: $focusedField,
+                            focusValue: .amount
+                        ) {
+                            focusedField = nil
+                        }
+
+                        if let errorText {
+                            Text(errorText)
+                                .font(.caption)
+                                .foregroundStyle(AppColors.error)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(AppColors.background.ignoresSafeArea())
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                }
+            }
+            // No autofocus on appear: the keyboard over the sheet animation
+            // makes the content jump (same fix as PersonalServingEditorView).
+        }
+    }
+
+    private func save() {
+        switch viewModel.addDraftServing(name: name, amountText: amountText) {
+        case .added:
+            dismiss()
+        case .invalidName:
+            errorText = FormErrorMapper.message(for: FieldErrorCode.required.rawValue)
+        case .invalidAmount:
+            errorText = FormErrorMapper.message(for: FieldErrorCode.invalidValue.rawValue)
+        case .duplicateName:
+            errorText = "A portion with this name already exists."
+        }
+    }
 }
 
 private struct PopularCard: View {
@@ -495,7 +655,7 @@ private struct PopularCard: View {
     }
 
     private func macroPill(color: Color, label: String, grams: Double?) -> some View {
-        let unit = preferred.weight == .imperial ? "oz" : "g"
+        let unit = preferred.weight == .imperial ? UnitConversion.localizedUnitLabel("oz", locale: AppLocale.current) : UnitConversion.localizedUnitLabel("g", locale: AppLocale.current)
         return HStack(spacing: 2) {
             Circle()
                 .fill(color)

@@ -6,6 +6,7 @@ struct ScanResultView: View {
 
     @State private var viewModel: ScanResultViewModel
     @State private var isActive = true
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private enum Field: Hashable {
         case name(UUID)
         case barcodeWater(UUID)
@@ -51,7 +52,6 @@ struct ScanResultView: View {
                     ErrorView(error: error)
                 }
 
-                addToDiaryButton
             }
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.top, 12)
@@ -59,6 +59,26 @@ struct ScanResultView: View {
             .dismissKeyboardOnTap(focus: $focusedField)
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            addToDiaryButton
+                .padding(.horizontal, AppSpacing.paddingHorizontal)
+                .padding(.vertical, 10)
+                .background(AppColors.background)
+                .overlay(alignment: .top) {
+                    Divider()
+                        .overlay(AppColors.border)
+                }
+        }
+        // Keep the action bar fixed to the screen; the keyboard intentionally
+        // covers it while a person edits a field instead of moving it upward.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        // Recalculate macros once when the weight field loses focus, instead of
+        // on every keystroke.
+        .onChange(of: focusedField) { oldValue, newValue in
+            guard oldValue != newValue,
+                  case .grams(let id)? = oldValue else { return }
+            viewModel.commitGrams(id: id)
+        }
         .background(AppColors.background)
         .navigationTitle("Scan Result")
         .navigationBarTitleDisplayMode(.inline)
@@ -73,29 +93,73 @@ struct ScanResultView: View {
     }
 
     private var headerSection: some View {
-        VStack(spacing: 6) {
-            resultImage
-
-            Text("Found \(viewModel.selectedItems.count) item(s)")
-                .font(.headline)
-                .foregroundColor(AppColors.textPrimary)
-
-            HStack(spacing: 16) {
-                Label(viewModel.totalCaloriesText, systemImage: "flame")
-                Label(viewModel.totalGramsText, systemImage: "scalemass")
-                if viewModel.totalWaterMl > 0 {
-                    Label("\(viewModel.totalWaterMl) ml", systemImage: "drop.fill")
+        VStack(alignment: .leading, spacing: 16) {
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 12) {
+                        resultImage
+                        ScanResultHeaderText()
+                    }
+                } else {
+                    HStack(alignment: .center, spacing: 14) {
+                        resultImage
+                        ScanResultHeaderText()
+                            .layoutPriority(1)
+                    }
                 }
             }
-            .font(.subheadline.weight(.semibold))
-            .foregroundColor(AppColors.accent)
+
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2),
+                spacing: 10
+            ) {
+                ScanSummaryStat(
+                    title: "Cal",
+                    value: viewModel.totalCaloriesText,
+                    systemImage: "flame.fill",
+                    tint: .orange
+                )
+
+                if viewModel.totalFoodGrams > 0 {
+                    ScanSummaryStat(
+                        title: "Weight",
+                        value: viewModel.totalGramsText,
+                        systemImage: "scalemass.fill",
+                        tint: AppColors.accent
+                    )
+                }
+
+                if let foodMl = viewModel.totalFoodMlText {
+                    ScanSummaryStat(
+                        title: "Amount",
+                        value: foodMl,
+                        systemImage: "cup.and.saucer.fill",
+                        tint: AppColors.accent
+                    )
+                }
+
+                if viewModel.totalWaterMl > 0 {
+                    ScanSummaryStat(
+                        title: "Water",
+                        value: "\(viewModel.totalWaterMl) ml",
+                        systemImage: "drop.fill",
+                        tint: .blue
+                    )
+                }
+            }
+
+            if viewModel.showsItemLimitNotice {
+                Label(
+                    "Only the first 8 items are shown. Log the rest separately.",
+                    systemImage: "info.circle"
+                )
+                .font(.footnote)
+                .foregroundStyle(AppColors.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(AppColors.surface)
-        )
+        .padding(18)
+        .modifier(ScanCardSurface(showsSelection: false))
     }
 
     @ViewBuilder
@@ -104,14 +168,21 @@ struct ScanResultView: View {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFill()
-                .frame(width: 90, height: 90)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-                .padding(.bottom, 8)
+                .frame(width: 88, height: 88)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20)
+                        .stroke(AppColors.border, lineWidth: 1)
+                }
+                .accessibilityHidden(true)
         } else if let imageURL = viewModel.selectedFoodItems.first?.imageURL {
             NutriflowImage(url: imageURL)
-                .frame(width: 90, height: 90)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-                .padding(.bottom, 8)
+                .frame(width: 88, height: 88)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20)
+                        .stroke(AppColors.border, lineWidth: 1)
+                }
                 .accessibilityLabel("Product photo")
         }
     }
@@ -166,15 +237,6 @@ struct ScanResultView: View {
     private func foodItemRow(_ item: EditableScanFood) -> some View {
         VStack(spacing: 14) {
             HStack(spacing: 14) {
-                Button {
-                    viewModel.toggle(id: item.id)
-                } label: {
-                    Image(systemName: item.isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.title2)
-                        .foregroundColor(item.isSelected ? AppColors.accent : AppColors.textTertiary)
-                }
-                .buttonStyle(.plain)
-
                 itemThumbnail(item)
 
                 VStack(alignment: .leading, spacing: 5) {
@@ -224,35 +286,32 @@ struct ScanResultView: View {
                 weightField(item)
             }
 
-            if item.isBarcodeProduct {
-                trackingModePicker(item)
+            if viewModel.hasInvalidWeight(item) {
+                Text("Enter a weight to save this item.")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.error)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
+
+            trackingModePicker(item)
 
             fieldErrors(
                 for: item.id,
                 fields: ["name", "grams", "calories", "protein", "fat", "carbs"]
             )
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 18)
-                .fill(AppColors.surface)
-        )
-        .opacity(item.isSelected ? 1 : 0.55)
+        .padding(18)
+        .modifier(ScanCardSurface(isSelected: item.isSelected))
+        .contentShape(RoundedRectangle(cornerRadius: 22))
+        .onTapGesture {
+            viewModel.toggle(id: item.id)
+        }
+        .accessibilityAddTraits(.isButton)
     }
 
     private func barcodeWaterRow(_ item: EditableScanFood) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
-                Button {
-                    viewModel.toggle(id: item.id)
-                } label: {
-                    Image(systemName: item.isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.title2)
-                        .foregroundStyle(item.isSelected ? AppColors.accent : AppColors.textTertiary)
-                }
-                .buttonStyle(.plain)
-
                 itemThumbnail(item)
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -301,9 +360,13 @@ struct ScanResultView: View {
             trackingModePicker(item)
             fieldErrors(for: item.id, fields: ["waterAmountMl"])
         }
-        .padding(16)
-        .background(AppColors.surface, in: RoundedRectangle(cornerRadius: 18))
-        .opacity(item.isSelected ? 1 : 0.55)
+        .padding(18)
+        .modifier(ScanCardSurface(isSelected: item.isSelected))
+        .contentShape(RoundedRectangle(cornerRadius: 22))
+        .onTapGesture {
+            viewModel.toggle(id: item.id)
+        }
+        .accessibilityAddTraits(.isButton)
     }
 
     private func trackingModePicker(_ item: EditableScanFood) -> some View {
@@ -390,20 +453,12 @@ struct ScanResultView: View {
     private func waterRow(_ item: EditableScanWater) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 14) {
-            Button {
-                viewModel.toggle(id: item.id)
-            } label: {
-                Image(systemName: item.isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundColor(item.isSelected ? AppColors.accent : AppColors.textTertiary)
-            }
-            .buttonStyle(.plain)
-
             Image(systemName: "drop.fill")
-                .font(.title2)
-                .foregroundColor(.blue)
-                .frame(width: 50, height: 50)
-                .background(AppColors.surfaceSecondary, in: RoundedRectangle(cornerRadius: 12))
+                .font(.title)
+                .foregroundStyle(.blue)
+                .frame(width: 64, height: 64)
+                .background(.blue.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Water")
@@ -439,10 +494,29 @@ struct ScanResultView: View {
             }
             }
             fieldErrors(for: item.id, fields: ["amountMl"])
+
+            if let confidence = item.confidence, confidence < 0.6 {
+                Text("Low confidence — this may not be water.")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textSecondary)
+            }
+
+            Button {
+                viewModel.convertWaterToFood(id: item.id)
+            } label: {
+                Label("Not water? Change type", systemImage: "arrow.triangle.swap")
+                    .font(.footnote.weight(.semibold))
+            }
+            .foregroundStyle(AppColors.accent)
+            .accessibilityLabel("Change this water item to food")
         }
-        .padding(16)
-        .background(AppColors.surface, in: RoundedRectangle(cornerRadius: 18))
-        .opacity(item.isSelected ? 1 : 0.55)
+        .padding(18)
+        .modifier(ScanCardSurface(isSelected: item.isSelected))
+        .contentShape(RoundedRectangle(cornerRadius: 22))
+        .onTapGesture {
+            viewModel.toggle(id: item.id)
+        }
+        .accessibilityAddTraits(.isButton)
     }
 
     private func weightField(_ item: EditableScanFood) -> some View {
@@ -483,11 +557,17 @@ struct ScanResultView: View {
     }
 
     private func macroFields(_ item: EditableScanFood) -> some View {
-        HStack(spacing: 8) {
+        LazyVGrid(
+            columns: Array(
+                repeating: GridItem(.flexible(), spacing: 8),
+                count: dynamicTypeSize >= .large ? 2 : 4
+            ),
+            spacing: 10
+        ) {
             macroField(
                 field: .calories(item.id),
                 label: "Cal",
-                unit: viewModel.preferredUnits.energy == .kj ? "kJ" : "kcal",
+                unit: UnitConversion.localizedUnitLabel(viewModel.preferredUnits.energy == .kj ? "kJ" : "kcal", locale: AppLocale.current),
                 color: .orange,
                 text: Binding(
                     get: { item.caloriesText },
@@ -498,7 +578,7 @@ struct ScanResultView: View {
             macroField(
                 field: .protein(item.id),
                 label: "Protein",
-                unit: viewModel.preferredUnits.weight == .imperial ? "oz" : "g",
+                unit: UnitConversion.localizedUnitLabel(viewModel.preferredUnits.weight == .imperial ? "oz" : "g", locale: AppLocale.current),
                 color: Color(red: 0.9, green: 0.3, blue: 0.3),
                 text: Binding(
                     get: { item.proteinText },
@@ -509,7 +589,7 @@ struct ScanResultView: View {
             macroField(
                 field: .fat(item.id),
                 label: "Fat",
-                unit: viewModel.preferredUnits.weight == .imperial ? "oz" : "g",
+                unit: UnitConversion.localizedUnitLabel(viewModel.preferredUnits.weight == .imperial ? "oz" : "g", locale: AppLocale.current),
                 color: Color(red: 0.2, green: 0.5, blue: 0.9),
                 text: Binding(
                     get: { item.fatText },
@@ -520,7 +600,7 @@ struct ScanResultView: View {
             macroField(
                 field: .carbs(item.id),
                 label: "Carbs",
-                unit: viewModel.preferredUnits.weight == .imperial ? "oz" : "g",
+                unit: UnitConversion.localizedUnitLabel(viewModel.preferredUnits.weight == .imperial ? "oz" : "g", locale: AppLocale.current),
                 color: Color(red: 0.2, green: 0.7, blue: 0.3),
                 text: Binding(
                     get: { item.carbsText },
@@ -533,31 +613,35 @@ struct ScanResultView: View {
 
     private func macroField(
         field: Field,
-        label: String,
+        label: LocalizedStringKey,
         unit: String,
         color: Color,
         text: Binding<String>
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(color)
+                .font(.footnote.bold())
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
 
             HStack(spacing: 4) {
                 TextField("0", text: text)
                     .keyboardType(.decimalPad)
                     .focused($focusedField, equals: field)
                     .multilineTextAlignment(.center)
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(AppColors.textPrimary)
+                    .font(.body.bold())
+                    .foregroundStyle(AppColors.textPrimary)
                     .tint(AppColors.accent)
 
                 Text(unit)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(color.opacity(0.85))
+                    .font(.footnote.bold())
+                    .foregroundStyle(color.opacity(0.85))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
-            .padding(.horizontal, 6)
-            .frame(height: 36)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 44)
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: AppRadius.small)
@@ -573,14 +657,14 @@ struct ScanResultView: View {
 
     private func itemThumbnail(_ item: EditableScanFood) -> some View {
         ZStack {
-            FoodImagePlaceholder(cornerRadius: 12, iconSize: 18)
+            FoodImagePlaceholder(cornerRadius: 16, iconSize: 24)
 
             if let url = item.imageURL {
                 NutriflowImage(url: url)
             }
         }
-        .frame(width: 50, height: 50)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .frame(width: 64, height: 64)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
     private var addToDiaryButton: some View {
@@ -617,6 +701,85 @@ struct ScanResultView: View {
         }
         .disabled(viewModel.isLoading || viewModel.selectedItems.isEmpty)
         .opacity((viewModel.isLoading || viewModel.selectedItems.isEmpty) ? 0.6 : 1)
+    }
+}
+
+private struct ScanResultHeaderText: View {
+    var body: some View {
+        Label("Ready to add", systemImage: "checkmark.circle.fill")
+            .font(.title3.bold())
+            .foregroundStyle(AppColors.accent)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct ScanSummaryStat: View {
+    let title: LocalizedStringKey
+    let value: String
+    let systemImage: String
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: systemImage)
+                .font(.subheadline)
+                .foregroundStyle(tint)
+                .frame(width: 28, height: 28)
+                .background(tint.opacity(0.12), in: Circle())
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textSecondary)
+                    .lineLimit(1)
+
+                Text(value)
+                    .font(.subheadline.bold())
+                    .foregroundStyle(AppColors.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(10)
+        .background(AppColors.surfaceSecondary, in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ScanCardSurface: ViewModifier {
+    let isSelected: Bool
+    let showsSelection: Bool
+
+    init(isSelected: Bool = true, showsSelection: Bool = true) {
+        self.isSelected = isSelected
+        self.showsSelection = showsSelection
+    }
+
+    func body(content: Content) -> some View {
+        let isHighlighted = showsSelection && isSelected
+
+        content
+            .background(
+                isHighlighted ? AppColors.accent.opacity(0.04) : AppColors.surface,
+                in: RoundedRectangle(cornerRadius: 22)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 22)
+                    .stroke(
+                        isHighlighted ? AppColors.accent : AppColors.border,
+                        lineWidth: 1
+                    )
+            }
+            .shadow(
+                color: (isHighlighted ? AppColors.accent : AppColors.textPrimary)
+                    .opacity(isHighlighted ? 0.08 : 0.04),
+                radius: 10,
+                y: 5
+            )
+            .opacity(showsSelection && !isSelected ? 0.78 : 1)
     }
 }
 

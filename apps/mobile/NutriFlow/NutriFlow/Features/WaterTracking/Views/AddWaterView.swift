@@ -70,14 +70,14 @@ struct AddWaterView: View {
     private var glassPreview: some View {
         ZStack {
             GlassShape()
-                .stroke(AppColors.glassBorder, lineWidth: 2)
+                .stroke(AppColors.border, lineWidth: 2)
                 .background(
                     GlassShape()
                         .fill(
                             LinearGradient(
                                 colors: [
-                                    AppColors.glassSurface.opacity(0.75),
-                                    AppColors.glassSurface.opacity(0.35)
+                                    AppColors.surfaceSecondary.opacity(0.75),
+                                    AppColors.surfaceSecondary.opacity(0.35)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -87,7 +87,7 @@ struct AddWaterView: View {
                 .overlay(
                     GlassShape()
                         .stroke(
-                            AppColors.glassHighlight.opacity(0.7),
+                            Color.white.opacity(0.7),
                             lineWidth: 1
                         )
                 )

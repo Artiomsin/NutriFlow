@@ -18,7 +18,7 @@ struct WorkoutHistorySkeleton: View {
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .appGlassSurface()
+                    .appCardSurface()
                 }
             }
             .padding(.horizontal, AppSpacing.paddingHorizontal)

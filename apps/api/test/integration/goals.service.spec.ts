@@ -189,10 +189,13 @@ describe('GoalsService.calculate', () => {
     expect(history.length).toBeGreaterThan(0);
   });
 
-  it('preserves manually-set goals on profile recalculation', async () => {
+  it('preserves manually fixed metrics and recalculates the remaining goals', async () => {
     const user = await createUser(tx);
     await createProfile(tx, user.id);
-    await service.update(user.id, { dailyCaloriesGoal: 3000 });
+
+    await service.update(user.id, {
+      dailyCaloriesGoal: 3000,
+    });
 
     await tx
       .update(userProfiles)
@@ -200,8 +203,12 @@ describe('GoalsService.calculate', () => {
       .where(eq(userProfiles.userId, user.id));
 
     const goals = (await service.calculate(user.id))!;
+
+    expect(goals.mode).toBe('auto');
     expect(goals.dailyCaloriesGoal).toBe(3000);
-    expect(goals.source).toBe('user');
+    expect(goals.fixedMetrics).toContain('dailyCaloriesGoal');
+    expect(goals.manualOverrides?.dailyCaloriesGoal?.value).toBe(3000);
+    expect(goals.source).toBe('initial');
   });
 });
 
@@ -511,7 +518,7 @@ describe('GoalsService.getHistory', () => {
   });
 });
 
-describe('GoalsService preview and manual suggestion flow', () => {
+describe('GoalsService preview and manual mode behavior', () => {
   it('preview returns recommended metrics, basis and planned ETA for measurable goal', async () => {
     const user = await createUser(tx);
     await createProfile(tx, user.id, {
@@ -537,7 +544,7 @@ describe('GoalsService preview and manual suggestion flow', () => {
     expect(typeof preview.estimatedCompletion?.plannedDate).toBe('string');
   });
 
-  it('builds a coherent nutrition suggestion immediately after a single macro edit', async () => {
+  it('manual nutrition edit fixes only the selected field', async () => {
     const user = await createUser(tx);
     await createProfile(tx, user.id, {
       weight: 80,
@@ -548,39 +555,24 @@ describe('GoalsService preview and manual suggestion flow', () => {
       activityLevel: 'medium',
       targetWeightKg: 72,
     });
+
     await service.calculate(user.id);
-    const initial = (await service.findByUserId(user.id))!;
 
     const updated = (await service.update(user.id, {
       dailyProteinGoal: 180,
     }))!;
 
-    expect(updated.mode).toBe('manual');
+    expect(updated.mode).toBe('auto');
     expect(updated.dailyProteinGoal).toBe(180);
-    expect(updated.dailyCaloriesGoal).toBe(initial.dailyCaloriesGoal);
-    expect(updated.dailyFatGoal).toBe(initial.dailyFatGoal);
-    expect(updated.dailyCarbsGoal).toBe(initial.dailyCarbsGoal);
+    expect(updated.fixedMetrics).toContain('dailyProteinGoal');
+    expect(updated.manualOverrides?.dailyProteinGoal?.value).toBe(180);
 
-    const suggestion = updated.suggestion;
-    expect(suggestion).toBeTruthy();
-    expect(suggestion!.goals.dailyProteinGoal).toBe(180);
-    expect(suggestion!.goals.dailyCarbsGoal).not.toBe(initial.dailyCarbsGoal);
-
-    const macroCalories =
-      (suggestion!.goals.dailyProteinGoal ?? 0) * 4 +
-      (suggestion!.goals.dailyFatGoal ?? 0) * 9 +
-      (suggestion!.goals.dailyCarbsGoal ?? 0) * 4;
-    expect(
-      Math.abs(macroCalories - (suggestion!.goals.dailyCaloriesGoal ?? 0)),
-    ).toBeLessThan(2);
-
-    expect(suggestion!.basis?.preservedFixedFields).toContain(
-      'dailyProteinGoal',
-    );
-    expect(suggestion!.basis?.recalculatedFields).toContain('dailyCarbsGoal');
+    expect(updated.fixedMetrics).not.toContain('dailyCaloriesGoal');
+    expect((updated as any).suggestion).toBeUndefined();
+    expect((updated as any).suggestedGoals).toBeUndefined();
   });
 
-  it('does not build a suggestion for a non-nutrition manual edit', async () => {
+  it('non-nutrition manual edit fixes only the selected metric', async () => {
     const user = await createUser(tx);
     await createProfile(tx, user.id, {
       weight: 80,
@@ -590,18 +582,21 @@ describe('GoalsService preview and manual suggestion flow', () => {
       goal: 'lose',
       activityLevel: 'medium',
     });
+
     await service.calculate(user.id);
 
     const updated = (await service.update(user.id, {
       dailyWaterGoal: 4000,
     }))!;
 
-    expect(updated.mode).toBe('manual');
+    expect(updated.mode).toBe('auto');
     expect(updated.dailyWaterGoal).toBe(4000);
-    expect(updated.suggestion).toBeNull();
+    expect(updated.fixedMetrics).toContain('dailyWaterGoal');
+    expect(updated.manualOverrides?.dailyWaterGoal?.value).toBe(4000);
+    expect((updated as any).suggestion).toBeUndefined();
   });
 
-  it('stores manual suggestion on calculate and supports partial suggestion apply', async () => {
+  it('recalculates automatic metrics while preserving manually fixed calories', async () => {
     const user = await createUser(tx);
     await createProfile(tx, user.id, {
       weight: 80,
@@ -612,34 +607,31 @@ describe('GoalsService preview and manual suggestion flow', () => {
       activityLevel: 'medium',
     });
 
-    await service.update(user.id, { dailyCaloriesGoal: 2300 });
+    await service.update(user.id, {
+      dailyCaloriesGoal: 2300,
+    });
+
+    await tx
+      .update(userProfiles)
+      .set({ weight: 95, updatedAt: new Date() })
+      .where(eq(userProfiles.userId, user.id));
+
     const recalculated = (await service.calculate(user.id))!;
+    const preview = await service.preview(user.id);
 
-    expect(recalculated.mode).toBe('manual');
-    expect(recalculated.suggestedGoals).toBeTruthy();
+    expect(recalculated.mode).toBe('auto');
+    expect(recalculated.dailyCaloriesGoal).toBe(2300);
+    expect(recalculated.fixedMetrics).toContain('dailyCaloriesGoal');
 
-    const applied = (await service.applySuggestion(user.id, [
-      'dailyWaterGoal',
-    ]))!;
-
-    expect(applied.mode).toBe('manual');
-    expect(applied.dailyCaloriesGoal).toBe(2300);
-    // Partial apply may keep remaining suggested fields that still differ.
-    if (applied.suggestedGoals != null) {
-      expect(typeof applied.suggestedGoals).toBe('object');
-    }
-
-    // Applying a suggestion is an explicit user action, so history must show
-    // it as manual even though the values came from the recalculation.
-    const appliedHistory = await loadHistory(
-      user.id,
-      'suggestion_partially_applied',
+    expect(recalculated.dailyProteinGoal).toBe(
+      preview.suggested.dailyProteinGoal,
     );
-    expect(appliedHistory.length).toBeGreaterThan(0);
-    expect(appliedHistory.every((row) => row.source === 'user')).toBe(true);
+
+    expect((recalculated as any).suggestedGoals).toBeUndefined();
+    expect((recalculated as any).suggestion).toBeUndefined();
   });
 
-  it('records the cleared manual field in the suggestion basis', async () => {
+  it('clearing a manual override removes only the selected fixed metric', async () => {
     const user = await createUser(tx);
     await createProfile(tx, user.id, {
       weight: 80,
@@ -654,22 +646,45 @@ describe('GoalsService preview and manual suggestion flow', () => {
       dailyCaloriesGoal: 2300,
       dailyProteinGoal: 150,
     });
+
     const cleared = (await service.clearManualOverride(
       user.id,
       'dailyCaloriesGoal',
     ))!;
 
-    expect(cleared.mode).toBe('manual');
+    expect(cleared.mode).toBe('auto');
+
     expect(cleared.fixedMetrics).not.toContain('dailyCaloriesGoal');
     expect(cleared.fixedMetrics).toContain('dailyProteinGoal');
-    expect(cleared.suggestion?.basis?.clearedFields).toEqual([
-      'dailyCaloriesGoal',
-    ]);
 
-    const recalculated = (await service.calculate(user.id))!;
-    expect(recalculated.suggestion?.basis?.clearedFields).toEqual([
-      'dailyCaloriesGoal',
-    ]);
+    expect(cleared.manualOverrides?.dailyCaloriesGoal).toBeUndefined();
+    expect(cleared.manualOverrides?.dailyProteinGoal?.value).toBe(150);
+  });
+
+  it('clears all manual overrides when resetting to automatic', async () => {
+    const user = await createUser(tx);
+    await createProfile(tx, user.id, {
+      weight: 80,
+      height: 170,
+      age: 30,
+      gender: 'female',
+      goal: 'lose',
+      activityLevel: 'medium',
+    });
+
+    await service.update(user.id, {
+      dailyCaloriesGoal: 2300,
+      dailyWaterGoal: 4000,
+    });
+
+    const preview = await service.preview(user.id);
+    const reset = (await service.resetToAutomatic(user.id))!;
+
+    expect(reset.mode).toBe('auto');
+    expect(reset.fixedMetrics).toEqual([]);
+    expect(reset.manualOverrides).toBeNull();
+
+    expect(reset.dailyCaloriesGoal).toBe(preview.recommended.dailyCaloriesGoal);
   });
 
   it('keeps goals unchanged when clearing overrides that are already empty', async () => {
@@ -687,7 +702,7 @@ describe('GoalsService preview and manual suggestion flow', () => {
     const cleared = (await service.clearManualOverrides(user.id))!;
 
     expect(cleared.fixedMetrics).toEqual([]);
-    expect(cleared.suggestion).toBeNull();
+    expect((cleared as any).suggestion).toBeUndefined();
     expect(cleared.dailyCaloriesGoal).toBe(initial.dailyCaloriesGoal);
   });
 });
@@ -720,6 +735,7 @@ describe('GoalsService.startNewCycle', () => {
       .select()
       .from(userProfiles)
       .where(eq(userProfiles.userId, user.id));
+
     expect(profile).toBeTruthy();
     expect(profile!.goal).toBe('maintain');
     expect(Number(profile!.targetWeightMinKg)).toBe(79);

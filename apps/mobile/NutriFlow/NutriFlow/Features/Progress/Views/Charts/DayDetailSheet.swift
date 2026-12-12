@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DayDetailSheet: View {
+    @Environment(\.locale) private var locale
     let dateStr: String
     let food: [FoodEntry]
     let water: [WaterEntry]
@@ -66,15 +67,15 @@ struct DayDetailSheet: View {
     private var formattedHeaderDate: String {
         let fmt = AppDate.dateOnlyFormatter()
         guard let d = fmt.date(from: dateStr) else { return dateStr }
-        return AppDate.displayFormatter("d MMM yyyy").string(from: d)
+        return AppDate.displayFormatter("d MMM yyyy", locale: locale).string(from: d)
     }
 
     private var header: some View {
         let totals = foodTotals
         let totalWater = water.reduce(0) { $0 + $1.amountMl }
         return HStack(spacing: 24) {
-            DetailStatCard(icon: "flame.fill", color: .orange, value: UnitConversion.formatEnergyValueText(kcal: totals.cal, preferred: prefsStore.preferredUnits), unit: UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits))
-            DetailStatCard(icon: "drop.fill", color: .cyan, value: UnitConversion.formatAmount(grams: totalWater, unit: "ml", preferred: prefsStore.preferredUnits), unit: "")
+            DetailStatCard(icon: "flame.fill", color: .orange, value: UnitConversion.formatEnergyValueText(kcal: totals.cal, preferred: prefsStore.preferredUnits), unit: UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits, locale: locale))
+            DetailStatCard(icon: "drop.fill", color: .cyan, value: UnitConversion.formatAmount(grams: totalWater, unit: "ml", preferred: prefsStore.preferredUnits, locale: locale), unit: "")
             DetailStatCard(icon: "fork.knife", color: .green, value: "\(food.count)", unit: "meals")
         }
         .padding(.top, 8)
@@ -86,25 +87,25 @@ struct DayDetailSheet: View {
             sectionLabel("Daily Goals", icon: "target")
 
             VStack(spacing: 14) {
-                GoalBar(title: "Calories", current: foodTotals.cal, goal: goals.dailyCaloriesGoal ?? 0, unit: UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits), color: .orange, icon: "flame.fill") { value in
+                GoalBar(title: "Calories", current: foodTotals.cal, goal: goals.dailyCaloriesGoal ?? 0, unit: UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits, locale: locale), color: .orange, icon: "flame.fill") { value in
                     UnitConversion.formatEnergyValueText(kcal: value, preferred: prefsStore.preferredUnits)
                 }
                 GoalBar(title: "Protein", current: foodTotals.protein, goal: goals.dailyProteinGoal ?? 0, unit: "", color: .indigo, icon: "bolt.fill") { value in
-                    UnitConversion.formatMacro(grams: value, preferred: prefsStore.preferredUnits)
+                    UnitConversion.formatMacro(grams: value, preferred: prefsStore.preferredUnits, locale: locale)
                 }
                 GoalBar(title: "Fat", current: foodTotals.fat, goal: goals.dailyFatGoal ?? 0, unit: "", color: .green, icon: "drop.degreesign.fill") { value in
-                    UnitConversion.formatMacro(grams: value, preferred: prefsStore.preferredUnits)
+                    UnitConversion.formatMacro(grams: value, preferred: prefsStore.preferredUnits, locale: locale)
                 }
                 GoalBar(title: "Carbs", current: foodTotals.carbs, goal: goals.dailyCarbsGoal ?? 0, unit: "", color: .purple, icon: "leaf.arrow.circlepath") { value in
-                    UnitConversion.formatMacro(grams: value, preferred: prefsStore.preferredUnits)
+                    UnitConversion.formatMacro(grams: value, preferred: prefsStore.preferredUnits, locale: locale)
                 }
                 GoalBar(title: "Water", current: Double(water.reduce(0) { $0 + $1.amountMl }), goal: Double(goals.dailyWaterGoal ?? 0), unit: "", color: .cyan, icon: "drop.fill") { value in
-                    UnitConversion.formatAmount(grams: value, unit: "ml", preferred: prefsStore.preferredUnits)
+                    UnitConversion.formatAmount(grams: value, unit: "ml", preferred: prefsStore.preferredUnits, locale: locale)
                 }
             }
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var goalChangesSection: some View {
@@ -143,7 +144,7 @@ struct DayDetailSheet: View {
                         unit: "",
                         color: .blue,
                         icon: "figure.walk"
-                    ) { $0.formatted(.number) }
+                    ) { $0.formatted(.number.locale(locale)) }
                     GoalBar(
                         title: "Active kcal",
                         current: Double(activity.activeCalories),
@@ -151,14 +152,14 @@ struct DayDetailSheet: View {
                         unit: "",
                         color: .pink,
                         icon: "flame.fill"
-                    ) { $0.formatted(.number) }
+                    ) { $0.formatted(.number.locale(locale)) }
                 }
             } else {
                 emptyRow("No activity data synced")
             }
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var workoutSection: some View {
@@ -177,7 +178,7 @@ struct DayDetailSheet: View {
             }
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var foodSection: some View {
@@ -196,7 +197,7 @@ struct DayDetailSheet: View {
             }
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var waterSection: some View {
@@ -215,10 +216,10 @@ struct DayDetailSheet: View {
             }
         }
         .padding()
-        .appGlassSurface()
+        .appCardSurface()
     }
 
-    private func sectionLabel(_ text: String, icon: String) -> some View {
+    private func sectionLabel(_ text: LocalizedStringKey, icon: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.caption)
@@ -258,6 +259,7 @@ struct DayDetailSheet: View {
 }
 
 struct DetailStatCard: View {
+    @Environment(\.locale) private var locale
     let icon: String
     let color: Color
     let value: String
@@ -277,12 +279,13 @@ struct DetailStatCard: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .appGlassSurface(cornerRadius: AppRadius.small, level: .inset)
+        .appCardSurface(cornerRadius: AppRadius.small, level: .inset)
     }
 }
 
 struct GoalBar: View {
-    let title: String
+    @Environment(\.locale) private var locale
+    let title: LocalizedStringResource
     let current: Double
     let goal: Double
     let unit: String
@@ -327,6 +330,7 @@ struct GoalBar: View {
 }
 
 struct FoodRow: View {
+    @Environment(\.locale) private var locale
     let entry: FoodEntry
     @State private var prefsStore = PreferencesStore.shared
 
@@ -353,7 +357,7 @@ struct FoodRow: View {
                     .lineLimit(1)
                 }
 
-                Text("Added \(formatTime(entry.createdAt))")
+                Text("Added \(formatTime(entry.createdAt, locale: locale))")
                     .font(.caption)
                     .foregroundColor(AppColors.textTertiary)
             }
@@ -364,7 +368,7 @@ struct FoodRow: View {
                 Text(UnitConversion.formatEnergyValueText(kcal: entry.calories, preferred: prefsStore.preferredUnits))
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(.orange)
-                Text(UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits))
+                Text(UnitConversion.formatEnergyUnit(preferred: prefsStore.preferredUnits, locale: locale))
                     .font(.caption2)
                     .foregroundColor(AppColors.textTertiary )
             }
@@ -374,6 +378,7 @@ struct FoodRow: View {
 }
 
 struct WaterRow: View {
+    @Environment(\.locale) private var locale
     let entry: WaterEntry
     @State private var prefsStore = PreferencesStore.shared
 
@@ -384,13 +389,13 @@ struct WaterRow: View {
                 .frame(width: 36, height: 36)
                 .overlay(Image(systemName: "drop.fill").font(.caption2).foregroundColor(.cyan))
 
-            Text("Added \(formatTime(entry.createdAt))")
+            Text("Added \(formatTime(entry.createdAt, locale: locale))")
                 .font(.subheadline)
                 .foregroundColor(AppColors.textPrimary)
 
             Spacer()
 
-            Text(UnitConversion.formatAmount(grams: entry.amountMl, unit: "ml", preferred: prefsStore.preferredUnits))
+            Text(UnitConversion.formatAmount(grams: entry.amountMl, unit: "ml", preferred: prefsStore.preferredUnits, locale: locale))
                 .font(.subheadline.weight(.semibold))
                 .foregroundColor(.cyan)
         }
@@ -399,6 +404,7 @@ struct WaterRow: View {
 }
 
 struct WorkoutDayRow: View {
+    @Environment(\.locale) private var locale
     let workout: HealthKitWorkout
 
     var body: some View {
@@ -409,14 +415,14 @@ struct WorkoutDayRow: View {
                 .overlay(Image(systemName: WorkoutFormatter.icon(for: workout.workoutType)).font(.caption2).foregroundColor(.green))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(workout.workoutType)
+                Text(WorkoutFormatter.localizedType(workout.workoutType, locale: locale))
                     .font(.body.weight(.medium))
                     .foregroundColor(AppColors.textPrimary)
                 HStack(spacing: 6) {
-                    Text(formatTime(WorkoutMapper.isoString(from: workout.startDate)))
+                    Text(formatTime(WorkoutMapper.isoString(from: workout.startDate), locale: locale))
                         .font(.caption)
                         .foregroundColor(AppColors.textTertiary )
-                    Text("· \(WorkoutFormatter.formattedDuration(workout.durationSeconds))")
+                    Text("· \(WorkoutFormatter.formattedDuration(workout.durationSeconds, locale: locale))")
                         .font(.caption)
                         .foregroundColor(AppColors.textTertiary )
                 }
@@ -429,7 +435,7 @@ struct WorkoutDayRow: View {
                     Text("\(UnitConversion.formatEnergyValue(kcal: Int(kcal), preferred: PreferencesStore.shared.preferredUnits))")
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.green)
-                    Text(UnitConversion.formatEnergyUnit(preferred: PreferencesStore.shared.preferredUnits))
+                    Text(UnitConversion.formatEnergyUnit(preferred: PreferencesStore.shared.preferredUnits, locale: locale))
                         .font(.caption2)
                         .foregroundColor(AppColors.textTertiary )
                 }
@@ -449,15 +455,15 @@ private func previewDate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ m
     return AppDate.calendar.date(from: comps) ?? Date()
 }
 
-func formatTime(_ iso: String) -> String {
+func formatTime(_ iso: String, locale: Locale = AppLocale.current) -> String {
     let fmt = ISO8601DateFormatter()
     fmt.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     if let d = fmt.date(from: iso) {
-        return AppDate.displayFormatter("HH:mm").string(from: d)
+        return AppDate.displayFormatter("HH:mm", locale: locale).string(from: d)
     }
     fmt.formatOptions = [.withInternetDateTime]
     if let d = fmt.date(from: iso) {
-        return AppDate.displayFormatter("HH:mm").string(from: d)
+        return AppDate.displayFormatter("HH:mm", locale: locale).string(from: d)
     }
     return String(iso.suffix(8).prefix(5))
 }

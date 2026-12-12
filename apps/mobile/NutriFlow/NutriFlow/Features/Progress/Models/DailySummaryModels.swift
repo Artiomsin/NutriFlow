@@ -30,7 +30,7 @@ enum PeriodType: String, CaseIterable, Sendable {
     case month
     case custom
     
-    var displayName: String {
+    var displayName: LocalizedStringResource {
         switch self {
         case .today: return "Today"
         case .week: return "Week"

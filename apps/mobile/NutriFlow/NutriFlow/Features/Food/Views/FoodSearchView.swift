@@ -96,7 +96,7 @@ struct FoodSearchView: View {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.title2)
                     .foregroundColor(.red.opacity(0.7))
-                Text(ErrorPresentation(error: error).message)
+                ErrorPresentation(error: error).message
                     .font(.subheadline)
                     .foregroundColor(.red)
                     .multilineTextAlignment(.center)
@@ -202,7 +202,7 @@ private var skeletonCard: some View {
         .padding(12)
     }
     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    .appGlassSurface(cornerRadius: 18, level: .interactive)
+    .appCardSurface(cornerRadius: 18, level: .interactive)
 }
 
 
@@ -219,7 +219,7 @@ struct FoodCardSearch: View {
                 infoSection
             }
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .appGlassSurface(cornerRadius: 18, level: .interactive)
+            .appCardSurface(cornerRadius: 18, level: .interactive)
         }
         .buttonStyle(.plain)
     }
@@ -349,8 +349,8 @@ struct SourceBadge: View {
         case "usda_sr": return "USDA SR"
         case "usda": return "USDA"
         case "openfoodfacts": return "OFF"
-        case "user": return "My Food"
-        case "local": return "System"
+        case "user": return AppLocalization.string("My Food")
+        case "local": return AppLocalization.string("System")
         default: return source
         }
     }

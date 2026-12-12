@@ -21,7 +21,14 @@ struct HomeView: View {
     let tabBarState: TabBarState
     let analyticsTracker: AnalyticsTracking?
 
-    @State private var navPath: [HomeNavRoute] = []
+    /// Backed by the coordinator so the stack survives the root subtree
+    /// recreation on in-app language change (see AppCoordinator).
+    private var navPath: Binding<[HomeNavRoute]> {
+        Binding(
+            get: { coordinator?.homePath ?? [] },
+            set: { coordinator?.homePath = $0 }
+        )
+    }
     @State private var editingFood: FoodEntry?
     @State private var foodSearchVM: FoodSearchViewModel?
     @State private var hasLoaded = false
@@ -37,7 +44,7 @@ struct HomeView: View {
     }
     
     var body: some View {
-        NavigationStack(path: $navPath) {
+        NavigationStack(path: navPath) {
             content
                 .sheet(item: $categoryManagerVM) { viewModel in
                     FoodManagementView(viewModel: viewModel)
@@ -48,13 +55,13 @@ struct HomeView: View {
                     case .addFood:
                         let addFoodVM = AddFoodViewModel(service: foodService, coordinator: coordinator, analyticsTracker: analyticsTracker, todayFoodVM: homeViewModel.todayFoodVM)
                         AddFoodView(onSave: popToRoot, viewModel: addFoodVM, onSearchCatalog: {
-                            navPath.append(HomeNavRoute.foodSearch)
+                            navPath.wrappedValue.append(HomeNavRoute.foodSearch)
                         }, onSelectPopular: { food in
-                            navPath.append(HomeNavRoute.servingPicker(food, nil, nil))
+                            navPath.wrappedValue.append(HomeNavRoute.servingPicker(food, nil, nil))
                         },onScanBarcode: {
-                            navPath.append(HomeNavRoute.scanBarcode)
+                            navPath.wrappedValue.append(HomeNavRoute.scanBarcode)
                         }, onScan: {
-                            navPath.append(.scanFood)
+                            navPath.wrappedValue.append(.scanFood)
                         })
                     case .foodSearch:
                         searchView
@@ -74,7 +81,7 @@ struct HomeView: View {
                         )
                     case .scanFood:
                         ScanFoodView(service: foodService, analyticsTracker: analyticsTracker) { items, imageData in
-                            navPath.append(HomeNavRoute.scanResult(items, imageData))
+                            navPath.wrappedValue.append(HomeNavRoute.scanResult(items, imageData))
                         }
 
                     case .scanBarcode:
@@ -87,12 +94,12 @@ struct HomeView: View {
                                     nil
                                 )
 
-                                if navPath.last == .scanBarcode {
+                                if navPath.wrappedValue.last == .scanBarcode {
                                     // Replace the scanner so "Back" from the
                                     // result returns to Add Food.
-                                    navPath[navPath.count - 1] = route
+                                    navPath.wrappedValue[navPath.wrappedValue.count - 1] = route
                                 } else {
-                                    navPath.append(route)
+                                    navPath.wrappedValue.append(route)
                                 }
                             }
                         )
@@ -124,7 +131,7 @@ struct HomeView: View {
                 }
         }
         .tint(AppColors.accent)
-        .onChange(of: navPath) { _, newPath in
+        .onChange(of: navPath.wrappedValue) { _, newPath in
             tabBarState.isTabBarHidden = !newPath.isEmpty
         }
         .background(AppColors.background)
@@ -149,7 +156,7 @@ struct HomeView: View {
                     state: homeViewModel.goalsVM.personalizationState
                 ) {
                     tabBarState.isTabBarHidden = true
-                    navPath.append(HomeNavRoute.goals)
+                    navPath.wrappedValue.append(HomeNavRoute.goals)
                 }
                 .padding(.horizontal, AppSpacing.paddingHorizontal)
 
@@ -168,8 +175,8 @@ struct HomeView: View {
                     onTap: {
                         print("[Nav] tapping workout card, lastWorkout=\(homeViewModel.workoutVM.lastWorkout?.workoutType ?? "nil")")
                         tabBarState.isTabBarHidden = true
-                        navPath.append(HomeNavRoute.workoutHistory)
-                        print("[Nav] appended workoutHistory, path=\(navPath)")
+                        navPath.wrappedValue.append(HomeNavRoute.workoutHistory)
+                        print("[Nav] appended workoutHistory, path=\(navPath.wrappedValue)")
                     },
                     onRetry: {
                         Task { await homeViewModel.workoutVM.loadLatest() }
@@ -182,14 +189,14 @@ struct HomeView: View {
                 .padding(.horizontal, AppSpacing.paddingHorizontal)
                 SleepCard(vm: homeViewModel.sleepVM, onTap:  {
                     tabBarState.isTabBarHidden = true
-                    navPath.append(HomeNavRoute.sleepHistory)
+                    navPath.wrappedValue.append(HomeNavRoute.sleepHistory)
                 }, goals: homeViewModel.userGoals)
                 .padding(.horizontal, AppSpacing.paddingHorizontal)
                 FoodSectionView(
                     todayFoodVM: homeViewModel.todayFoodVM,
                     onAddFood: {
                         tabBarState.isTabBarHidden = true
-                        navPath.append(HomeNavRoute.addFood)
+                        navPath.wrappedValue.append(HomeNavRoute.addFood)
                     },
                     onEditFood: { entry in
                         editingFood = entry
@@ -210,7 +217,7 @@ struct HomeView: View {
                     waterVM: homeViewModel.waterVM,
                     onAddWater: {
                         tabBarState.isTabBarHidden = true
-                        navPath.append(HomeNavRoute.addWater)
+                        navPath.wrappedValue.append(HomeNavRoute.addWater)
                     },
                     onDeleteWater: { id in
                         Task { await homeViewModel.deleteWater(id: id) }
@@ -222,7 +229,7 @@ struct HomeView: View {
         .background(AppColors.background)
         .minimizeTabBarOnScroll(
             tabBarState: tabBarState,
-            isActive: { navPath.isEmpty }
+            isActive: { navPath.wrappedValue.isEmpty }
         )
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -246,7 +253,7 @@ struct HomeView: View {
     private var searchView: some View {
         if let vm = foodSearchVM {
             FoodSearchView(viewModel: vm) { food, sg, su in
-                navPath.append(.servingPicker(food, sg, su))
+                navPath.wrappedValue.append(.servingPicker(food, sg, su))
             }
         } else {
             ProgressView()
@@ -265,7 +272,7 @@ struct HomeView: View {
     }
     
     private func popToRoot() {
-        navPath.removeAll()
+        navPath.wrappedValue.removeAll()
         tabBarState.isTabBarHidden = false
         tabBarState.isTabBarMinimized = false
         Task { await homeViewModel.loadDashboardSummary(forceRefresh: true) }

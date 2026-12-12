@@ -7,6 +7,7 @@ struct NutriflowApp: App {
     private let container = AppDependencyContainer()
     private let coordinator: AppCoordinator
     @Environment(\.scenePhase) private var scenePhase
+    @State private var preferences = PreferencesStore.shared
     @State private var hasRecordedActive = false
 
     init() {
@@ -23,13 +24,17 @@ struct NutriflowApp: App {
 
                 coordinator.startView()
                     .id(coordinator.route)
+                    // Some chart labels and values are resolved outside SwiftUI's
+                    // localizable-text initializers. Recreate the route subtree so
+                    // they are recalculated when the in-app language changes.
+                    .id(preferences.appLanguage)
                     .transition(.opacity)
                     .animation(.easeInOut(duration: 0.35), value: coordinator.route)
             }
            
             .environment(container.themeStore)
             .environment(\.imageCacheService, container.imageCacheService)
-            .glassEffectsMode(container.themeStore.glassEffectsMode)
+            .environment(\.locale, preferences.appLanguage.locale)
             .preferredColorScheme(
                             container.themeStore.mode.colorScheme
                         )

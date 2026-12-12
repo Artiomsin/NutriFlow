@@ -120,10 +120,7 @@ final class ChangePasswordViewModel {
             newPassword != confirmPassword {
 
             fieldErrors.set(
-                String(
-                    localized: "form.error.password_mismatch",
-                    defaultValue: "Passwords do not match."
-                ),
+                "form.error.password_mismatch",
                 for: "confirmPassword"
             )
         }
@@ -133,10 +130,7 @@ final class ChangePasswordViewModel {
             currentPassword == newPassword {
 
             fieldErrors.set(
-                String(
-                    localized: "form.error.password_same",
-                    defaultValue: "New password must differ from current password."
-                ),
+                "form.error.password_same",
                 for: "newPassword"
             )
         }

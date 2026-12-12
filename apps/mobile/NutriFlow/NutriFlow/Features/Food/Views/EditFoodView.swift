@@ -291,13 +291,8 @@ struct EditFoodView: View {
                 }
 
                 if viewModel.isLoadingServings && viewModel.servings.isEmpty {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                            .tint(AppColors.accent)
-                        Spacer()
-                    }
-                    .padding(.vertical, 8)
+                    ServingPresetRowsSkeleton()
+                        .padding(.vertical, 8)
                 } else if let error = viewModel.servingsError {
                     ErrorView(error: error) { viewModel.retryLoadServings() }
                 } else if viewModel.servings.isEmpty {
@@ -411,7 +406,7 @@ struct EditFoodView: View {
         viewModel.categories.first { $0.name == viewModel.entry.categoryName }?.icon ?? "tag.fill"
     }
 
-    private func sectionLabel(_ text: String, icon: String) -> some View {
+    private func sectionLabel(_ text: LocalizedStringKey, icon: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.caption)

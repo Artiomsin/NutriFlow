@@ -13,8 +13,19 @@
 		AC8A5D172FCF94E300D92697 /* AmplitudeUnified in Frameworks */ = {isa = PBXBuildFile; productRef = AC8A5D162FCF94E300D92697 /* AmplitudeUnified */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		ACA1A9DB30CC1DA200560DCC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AC4861872FAB3A5C00BB4495 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AC48618E2FAB3A5C00BB4495;
+			remoteInfo = Nutriflow;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		AC48618F2FAB3A5C00BB4495 /* Nutriflow.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Nutriflow.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		ACA1A9D730CC1DA200560DCC /* NutriflowUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NutriflowUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -37,6 +48,11 @@
 			path = Nutriflow;
 			sourceTree = "<group>";
 		};
+		ACA1A9D830CC1DA200560DCC /* NutriflowUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = NutriflowUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,6 +67,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		ACA1A9D430CC1DA200560DCC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -58,6 +81,7 @@
 			isa = PBXGroup;
 			children = (
 				AC4861912FAB3A5C00BB4495 /* Nutriflow */,
+				ACA1A9D830CC1DA200560DCC /* NutriflowUITests */,
 				AC4861902FAB3A5C00BB4495 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -66,6 +90,7 @@
 			isa = PBXGroup;
 			children = (
 				AC48618F2FAB3A5C00BB4495 /* Nutriflow.app */,
+				ACA1A9D730CC1DA200560DCC /* NutriflowUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -99,6 +124,29 @@
 			productReference = AC48618F2FAB3A5C00BB4495 /* Nutriflow.app */;
 			productType = "com.apple.product-type.application";
 		};
+		ACA1A9D630CC1DA200560DCC /* NutriflowUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ACA1A9DD30CC1DA200560DCC /* Build configuration list for PBXNativeTarget "NutriflowUITests" */;
+			buildPhases = (
+				ACA1A9D330CC1DA200560DCC /* Sources */,
+				ACA1A9D430CC1DA200560DCC /* Frameworks */,
+				ACA1A9D530CC1DA200560DCC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				ACA1A9DC30CC1DA200560DCC /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				ACA1A9D830CC1DA200560DCC /* NutriflowUITests */,
+			);
+			name = NutriflowUITests;
+			packageProductDependencies = (
+			);
+			productName = NutriflowUITests;
+			productReference = ACA1A9D730CC1DA200560DCC /* NutriflowUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -106,11 +154,15 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 1640;
-				LastUpgradeCheck = 2660;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					AC48618E2FAB3A5C00BB4495 = {
 						CreatedOnToolsVersion = 16.4;
+					};
+					ACA1A9D630CC1DA200560DCC = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = AC48618E2FAB3A5C00BB4495;
 					};
 				};
 			};
@@ -120,6 +172,7 @@
 			knownRegions = (
 				en,
 				Base,
+				ru,
 			);
 			mainGroup = AC4861862FAB3A5C00BB4495;
 			minimizedProjectReferenceProxies = 1;
@@ -134,12 +187,20 @@
 			projectRoot = "";
 			targets = (
 				AC48618E2FAB3A5C00BB4495 /* Nutriflow */,
+				ACA1A9D630CC1DA200560DCC /* NutriflowUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		AC48618D2FAB3A5C00BB4495 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ACA1A9D530CC1DA200560DCC /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -156,7 +217,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		ACA1A9D330CC1DA200560DCC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		ACA1A9DC30CC1DA200560DCC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AC48618E2FAB3A5C00BB4495 /* Nutriflow */;
+			targetProxy = ACA1A9DB30CC1DA200560DCC /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		AC4861982FAB3A5D00BB4495 /* Debug */ = {
@@ -164,6 +240,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -229,6 +306,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -358,6 +436,54 @@
 			};
 			name = Release;
 		};
+		ACA1A9DE30CC1DA200560DCC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.2;
+				MACOSX_DEPLOYMENT_TARGET = 27.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = programing.Nutriflow.NutriflowUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TEST_TARGET_NAME = Nutriflow;
+				XROS_DEPLOYMENT_TARGET = 27.2;
+			};
+			name = Debug;
+		};
+		ACA1A9DF30CC1DA200560DCC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.2;
+				MACOSX_DEPLOYMENT_TARGET = 27.2;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = programing.Nutriflow.NutriflowUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TEST_TARGET_NAME = Nutriflow;
+				XROS_DEPLOYMENT_TARGET = 27.2;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -375,6 +501,15 @@
 			buildConfigurations = (
 				AC48619B2FAB3A5D00BB4495 /* Debug */,
 				AC48619C2FAB3A5D00BB4495 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		ACA1A9DD30CC1DA200560DCC /* Build configuration list for PBXNativeTarget "NutriflowUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ACA1A9DE30CC1DA200560DCC /* Debug */,
+				ACA1A9DF30CC1DA200560DCC /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

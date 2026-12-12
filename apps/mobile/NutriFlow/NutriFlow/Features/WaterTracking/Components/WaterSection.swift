@@ -111,7 +111,7 @@ struct WaterSection: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface(level: .interactive)
+        .appCardSurface(level: .interactive)
     }
     
     private func sortedEntries(_ entries: [WaterEntry]) -> [WaterEntry] {
@@ -130,7 +130,7 @@ struct WaterSection: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
-        .appGlassSurface()
+        .appCardSurface()
     }
 }
 

@@ -8,16 +8,35 @@ struct GoalHistoryTimeline: View {
     var chronological: Bool = false
     var showsDayHeaders: Bool = true
 
-    @State private var expanded: Set<String> = []
+    /// Expanded cards are stored separately for each tab: a card expanded
+    /// in All does not "leak" expanded into Manual, and its state is
+    /// restored when returning to the tab.
+    @State private var expandedByFilter: [HistoryFilter: Set<String>] = [:]
     @State private var selectedFilter: HistoryFilter = .all
 
-    private enum HistoryFilter: String, CaseIterable, Identifiable {
+    private var expandedForCurrentFilter: Binding<Set<String>> {
+        Binding(
+            get: { expandedByFilter[selectedFilter, default: []] },
+            set: { expandedByFilter[selectedFilter] = $0 }
+        )
+    }
+
+    private enum HistoryFilter: String, CaseIterable, Identifiable, Hashable {
         case all = "All"
         case automatic = "Automatic"
         case personalized = "Personalized"
         case manual = "Manual"
 
         var id: String { rawValue }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .all: "All"
+            case .automatic: "Automatic"
+            case .personalized: "Personalized"
+            case .manual: "Manual"
+            }
+        }
 
         func matches(_ event: GoalHistoryEvent) -> Bool {
             let source = event.source.lowercased()
@@ -34,6 +53,7 @@ struct GoalHistoryTimeline: View {
                     || reason == "personalized_profile_recalculation"
             case .manual:
                 return source == "user"
+                    || source == "manual"
                     || reason == "user_edit"
                     || reason == "suggestion_applied"
                     || reason == "suggestion_partially_applied"
@@ -116,7 +136,7 @@ struct GoalHistoryTimeline: View {
                 )
         }
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var filters: some View {
@@ -126,11 +146,12 @@ struct GoalHistoryTimeline: View {
                     let isSelected = selectedFilter == filter
 
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedFilter = filter
-                        }
+                        // No withAnimation: a global transaction animated the
+                        // height change of the whole scroll view, and content
+                        // above (Sleep rows, etc.) visually shifted on tab switch.
+                        selectedFilter = filter
                     } label: {
-                        Text(filter.rawValue)
+                        Text(filter.title)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(
                                 isSelected
@@ -156,12 +177,15 @@ struct GoalHistoryTimeline: View {
 
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 18) {
-            ForEach(Array(filteredGroups.enumerated()), id: \.offset) { index, group in
+            // Sections are identified by day (group.id), not by index:
+            // when the filter changes, groups appear/disappear, and
+            // index-based identity reuses foreign sections, shifting the UI.
+            ForEach(filteredGroups) { group in
                 if showsDayHeaders {
                     GoalHistoryDaySection(
                         group: group,
                         dayStart: dayStart,
-                        expanded: $expanded
+                        expanded: expandedForCurrentFilter
                     )
                 } else {
                     VStack(spacing: 8) {
@@ -169,7 +193,7 @@ struct GoalHistoryTimeline: View {
                             GoalHistoryCard(
                                 event: event,
                                 dayStart: dayStart,
-                                expanded: $expanded,
+                                expanded: expandedForCurrentFilter,
                                 isLatest: event.id == latestEventID
                             )
                         }
@@ -195,7 +219,7 @@ struct GoalHistoryTimeline: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
-        .appGlassSurface()
+        .appCardSurface()
     }
 }
 

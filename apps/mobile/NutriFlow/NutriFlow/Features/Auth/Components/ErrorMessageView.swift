@@ -3,10 +3,10 @@ import SwiftUI
 
 struct ErrorMessageView: View {
     
-    let text: String
+    let text: Text
     
     var body: some View {
-        Text(text)
+        text
             .font(.caption)
             .foregroundColor(AppColors.error)
             .padding(10)

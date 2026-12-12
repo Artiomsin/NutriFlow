@@ -5,10 +5,15 @@ struct MainTabView: View {
     let container: AppDependency
     let coordinator: AppCoordinator
 
-    @State private var selectedTab = 0
-    @State private var periodState: PeriodState
-    @State private var tabBarState = TabBarState()
-    @State private var progressRefreshState: ProgressRefreshState
+    private var selectedTab: Binding<Int> {
+        Binding(
+            get: { coordinator.selectedMainTab },
+            set: { coordinator.selectedMainTab = $0 }
+        )
+    }
+    private var periodState: PeriodState { coordinator.periodState }
+    private var tabBarState: TabBarState { coordinator.tabBarState }
+    private var progressRefreshState: ProgressRefreshState { coordinator.progressRefreshState }
     @State private var handledFullReloadRevision: UInt = 0
     @State private var showManualGoalsRecalculationPrompt = false
 
@@ -27,10 +32,8 @@ struct MainTabView: View {
         self.container = container
         self.coordinator = coordinator
 
-        let period = PeriodState()
-        let refreshState = ProgressRefreshState()
-        self._periodState = State(initialValue: period)
-        self._progressRefreshState = State(initialValue: refreshState)
+        let period = coordinator.periodState
+        let refreshState = coordinator.progressRefreshState
 
         self._homeVM = State(initialValue: previewHomeVM ?? HomeFactory.make(
             coordinator: coordinator,
@@ -64,8 +67,8 @@ struct MainTabView: View {
 
             HomeView(homeViewModel: homeVM, foodService: container.foodService, coordinator: coordinator, tabBarState: tabBarState, analyticsTracker: container.analyticsTracker)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .opacity(selectedTab == 0 ? 1 : 0)
-                .allowsHitTesting(selectedTab == 0)
+                .opacity(coordinator.selectedMainTab == 0 ? 1 : 0)
+                .allowsHitTesting(coordinator.selectedMainTab == 0)
 
             ProgressDashboardView(
                 analyticsVM: analyticsVM,
@@ -75,11 +78,11 @@ struct MainTabView: View {
                 periodState: periodState,
                 tabBarState: tabBarState,
                 progressRefreshState: progressRefreshState,
-                isActive: selectedTab == 1
+                isActive: coordinator.selectedMainTab == 1
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .opacity(selectedTab == 1 ? 1 : 0)
-            .allowsHitTesting(selectedTab == 1)
+            .opacity(coordinator.selectedMainTab == 1 ? 1 : 0)
+            .allowsHitTesting(coordinator.selectedMainTab == 1)
 
             SettingsView(
                 viewModel: profileVM,
@@ -90,13 +93,13 @@ struct MainTabView: View {
                 waterReminderScheduler: container.waterReminderScheduler,
                 achievementNotificationService: container.achievementNotificationService,
                 tabBarState: tabBarState,
-                isActive: selectedTab == 2
+                isActive: coordinator.selectedMainTab == 2
             )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .opacity(selectedTab == 2 ? 1 : 0)
-                .allowsHitTesting(selectedTab == 2)
+                .opacity(coordinator.selectedMainTab == 2 ? 1 : 0)
+                .allowsHitTesting(coordinator.selectedMainTab == 2)
 
-            AnimatedTabBar(tabBarState: tabBarState, selectedTab: $selectedTab)
+            AnimatedTabBar(tabBarState: tabBarState, selectedTab: selectedTab)
         }
         
         .ignoresSafeArea(.keyboard)
@@ -117,11 +120,18 @@ struct MainTabView: View {
             titleVisibility: .visible
         ) {
             Button("Recalculate automatically") {
+                clearManualGoalsPromptSnooze()
                 resetGoalsToAutomatic()
             }
-            Button("Keep manual goals", role: .cancel) { }
+
+            Button("Keep manual goals") {
+                snoozeManualGoalsPrompt()
+                showManualGoalsRecalculationPrompt = false
+            }
         } message: {
-            Text("Your profile or current weight changed. Your manual goals are unchanged. Recalculate them from your new data?")
+            Text(
+                "Your profile or current weight changed. Your manual goals are unchanged. Recalculate them from your new data?"
+            )
         }
         .onReceive(
             NotificationCenter.default.publisher(
@@ -131,7 +141,7 @@ struct MainTabView: View {
             Task { await homeVM.handleBecameActive() }
             Task { await container.waterReminderScheduler.syncTodayReminder() }
         }
-        .onChange(of: selectedTab) { _, newTab in
+        .onChange(of: coordinator.selectedMainTab) { _, newTab in
             tabBarState.isTabBarHidden = false
             tabBarState.isTabBarMinimized = false
             trackActiveTab(newTab)
@@ -163,10 +173,14 @@ struct MainTabView: View {
             openPendingNotificationDestination()
         }
         .onAppear {
-            trackActiveTab(selectedTab)
+            trackActiveTab(coordinator.selectedMainTab)
             openPendingNotificationDestination()
         }
     }
+
+    private let manualGoalsPromptSnoozeDays = 7
+    private let manualGoalsPromptSnoozedUntilKey = "manual_goals_prompt_snoozed_until"
+    private let manualGoalsPromptSnoozedGoalIdKey = "manual_goals_prompt_snoozed_goal_id"
 
     private func presentManualGoalsRecalculationPrompt(for revision: UInt) {
         Task {
@@ -174,13 +188,51 @@ struct MainTabView: View {
 
             guard revision == progressRefreshState.manualGoalsDecisionRevision,
                   case .loaded(let goals) = progressGoalsVM.state,
-                  goals.source == "user"
+                  goals.mode == .manual
             else {
+                return
+            }
+
+            let source = progressRefreshState.manualGoalsDecisionSource ?? .weightLog
+            if shouldSuppressManualGoalsPrompt(for: goals, source: source) {
                 return
             }
 
             showManualGoalsRecalculationPrompt = true
         }
+    }
+
+    private func shouldSuppressManualGoalsPrompt(for goals: UserGoals, source: ManualGoalsDecisionSource) -> Bool {
+        // Profile changes are important; show immediately.
+        guard source != .profileChange else { return false }
+
+        guard
+            let until = UserDefaults.standard.object(forKey: manualGoalsPromptSnoozedUntilKey) as? Date,
+            until > Date()
+        else {
+            return false
+        }
+
+        let snoozedGoalId = UserDefaults.standard.string(forKey: manualGoalsPromptSnoozedGoalIdKey)
+        // If manual mode was re-enabled (new goals version/id), show again.
+        if let currentGoalId = goals.id, let snoozedGoalId, currentGoalId != snoozedGoalId {
+            return false
+        }
+
+        return true
+    }
+
+    private func snoozeManualGoalsPrompt() {
+        let until = Calendar.current.date(byAdding: .day, value: manualGoalsPromptSnoozeDays, to: Date()) ?? Date()
+        UserDefaults.standard.set(until, forKey: manualGoalsPromptSnoozedUntilKey)
+        if case .loaded(let goals) = progressGoalsVM.state {
+            UserDefaults.standard.set(goals.id, forKey: manualGoalsPromptSnoozedGoalIdKey)
+        }
+    }
+
+    private func clearManualGoalsPromptSnooze() {
+        UserDefaults.standard.removeObject(forKey: manualGoalsPromptSnoozedUntilKey)
+        UserDefaults.standard.removeObject(forKey: manualGoalsPromptSnoozedGoalIdKey)
     }
 
     private func resetGoalsToAutomatic() {
@@ -192,13 +244,13 @@ struct MainTabView: View {
     private func openPendingNotificationDestination() {
         switch coordinator.consumePendingNotification() {
         case .weightReminder:
-            selectedTab = 1
+            coordinator.selectedMainTab = 1
         case .waterReminder:
-            selectedTab = 0
+            coordinator.selectedMainTab = 0
         case .achievement:
             analyticsVM.setPeriod(.today)
             chartVM.setPeriod(.today)
-            selectedTab = 1
+            coordinator.selectedMainTab = 1
         default:
             break
         }
@@ -234,5 +286,4 @@ private struct AnimatedTabBar: View {
         previewHomeVM: HomeFactory.makePreviewViewModel()
     )
     .environment(container.themeStore)
-    .environment(\.glassEffectsMode, .subtle)
 }

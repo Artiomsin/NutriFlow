@@ -43,7 +43,9 @@ struct GoalHistoryChangeRow: View {
     let row: GoalHistoryDisplayRow
     let preferredUnits: PreferredUnits
 
-    private var label: String {
+    @Environment(\.locale) private var locale
+
+    private var label: LocalizedStringKey {
         switch row {
         case .metric(let change): GoalHistoryFormat.metricLabel(change.metric)
         case .plan(let change): GoalHistoryFormat.planLabel(change.metric)
@@ -80,7 +82,8 @@ struct GoalHistoryChangeRow: View {
                 GoalHistoryFormat.value(
                     row.metric,
                     number,
-                    preferredUnits: preferredUnits
+                    preferredUnits: preferredUnits,
+                    locale: locale
                 )
             case .text(let text):
                 text
@@ -91,7 +94,8 @@ struct GoalHistoryChangeRow: View {
             GoalHistoryFormat.planValue(
                 row.metric,
                 value,
-                preferredUnits: preferredUnits
+                preferredUnits: preferredUnits,
+                locale: locale
             )
         }
     }

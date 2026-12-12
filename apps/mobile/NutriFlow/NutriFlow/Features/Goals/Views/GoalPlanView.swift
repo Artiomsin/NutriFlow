@@ -15,6 +15,7 @@ struct GoalPlanView: View {
     @Bindable var goalsVM: GoalsViewModel
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @FocusState private var focusedField: Field?
     @State private var isSaving = false
     @State private var showNewCycleConfirmation = false
@@ -56,8 +57,8 @@ struct GoalPlanView: View {
                     onUseAutomatic: applyAutomaticGoals,
                     isApplyingSuggestion: isApplyingSuggestion,
                     suggestionResolution: suggestionResolution,
-                    onApplySuggestion: applySuggestedGoals,
-                    onKeepSuggestion: keepSuggestedGoals,
+                    onApplySuggestion: nil,
+                    onKeepSuggestion: nil,
                     onDone: { dismiss() }
                 )
             } else {
@@ -69,7 +70,7 @@ struct GoalPlanView: View {
     }
 
     private var planEditor: some View {
-        ScrollView(showsIndicators: false) {
+        ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text("Goal plan")
                     .font(AppTypography.heading1)
@@ -81,6 +82,7 @@ struct GoalPlanView: View {
 
                 directionSection
                 planFields
+                manualSuggestionSection
                 errorSection
                 saveButton
             }
@@ -88,6 +90,7 @@ struct GoalPlanView: View {
             .padding(.vertical, 24)
             .dismissKeyboardOnTap(focus: $focusedField)
         }
+        .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .onDisappear { focusedField = nil }
         // This screen can be opened again after a cycle was created elsewhere.
@@ -95,6 +98,7 @@ struct GoalPlanView: View {
         // shared profile form from a previous visit.
         .task {
             await profileVM.loadData(forceRefresh: true)
+            await goalsVM.loadGoalsPreview(forceRefresh: true)
         }
         .confirmationDialog(
             "Start a new goal cycle?",
@@ -152,7 +156,55 @@ struct GoalPlanView: View {
             }
         }
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
+    }
+
+    @ViewBuilder
+    private var manualSuggestionSection: some View {
+        if let preview = goalsVM.preview,
+           goalsVM.periodGoals?.mode == .manual,
+           let diff = preview.diff, !diff.isEmpty,
+           preview.suggested != nil {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Suggested adjustment")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppColors.textPrimary)
+                Text("We recalculated targets based on your current plan and fixed values. You can apply or keep your current goals.")
+                    .font(.footnote)
+                    .foregroundStyle(AppColors.textSecondary)
+
+                ForEach(diff.prefix(6), id: \.metric) { change in
+                    HStack {
+                        Text(LocalizedStringKey(change.metric))
+                            .font(.caption)
+                            .foregroundStyle(AppColors.textSecondary)
+                        Spacer()
+                        Text("\(Int((change.from ?? 0).rounded())) → \(Int((change.to ?? 0).rounded()))")
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+
+                HStack(spacing: 12) {
+                    Button(action: applySuggestion) {
+                        Text("Apply")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button(action: keepCurrent) {
+                        Text("Keep current")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            .padding(16)
+            .appCardSurface()
+        }
     }
 
     @ViewBuilder
@@ -203,7 +255,7 @@ struct GoalPlanView: View {
             targetDateSection
         }
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var maintainPlanFields: some View {
@@ -235,7 +287,7 @@ struct GoalPlanView: View {
             )
         }
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var targetDateSection: some View {
@@ -260,12 +312,12 @@ struct GoalPlanView: View {
 
                     Spacer()
 
-                    Text(AppDate.displayFormatter("d MMM yyyy").string(from: selectedTargetDate.wrappedValue))
+                    Text(AppDate.displayFormatter("d MMM yyyy", locale: locale).string(from: selectedTargetDate.wrappedValue))
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(AppColors.accent)
                 }
                 .padding(12)
-                .appGlassSurface(level: .inset)
+                .appCardSurface(level: .inset)
 
                 DatePicker(
                     "Target date",
@@ -277,7 +329,7 @@ struct GoalPlanView: View {
                 .datePickerStyle(.graphical)
                 .tint(AppColors.accent)
                 .padding(8)
-                .appGlassSurface(level: .inset)
+                .appCardSurface(level: .inset)
 
             }
 
@@ -295,7 +347,7 @@ struct GoalPlanView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(AppColors.textPrimary)
 
-            Text("Choose a common pace or enter a custom value in kg per week.")
+            Text("Choose a common pace or enter a custom value in \(UnitConversion.bodyWeightUnitLabel(preferred: profileVM.preferredUnits, locale: locale)) per week.")
                 .font(.footnote)
                 .foregroundStyle(AppColors.textSecondary)
 
@@ -314,7 +366,7 @@ struct GoalPlanView: View {
             }
 
             AppTextField(
-                title: "Custom pace (kg/week) · Optional",
+                title: "Custom pace (\(UnitConversion.bodyWeightUnitLabel(preferred: profileVM.preferredUnits, locale: locale))/week) · Optional",
                 text: $profileVM.weeklyRateKg,
                 keyboardType: .decimalPad,
                 focus: $focusedField,
@@ -324,14 +376,22 @@ struct GoalPlanView: View {
         }
     }
 
+    /// Canonical kg chip value -> text in the preferred unit for the field.
+    private func paceDisplayText(_ kgText: String) -> String {
+        UnitConversion.bodyWeightToDisplay(
+            kg: Double(kgText) ?? 0,
+            preferred: profileVM.preferredUnits
+        ).formatted(.number.precision(.fractionLength(0...2)).locale(locale))
+    }
+
     @ViewBuilder
     private var paceChoices: some View {
         ForEach(["0.25", "0.5", "0.75"], id: \.self) { pace in
             SelectableChip(
-                title: "\(pace) kg",
-                isSelected: profileVM.weeklyRateKg == pace
+                title: "\(paceDisplayText(pace)) \(UnitConversion.bodyWeightUnitLabel(preferred: profileVM.preferredUnits, locale: locale))",
+                isSelected: profileVM.currentWeeklyRateKg() == Double(pace)
             ) {
-                profileVM.weeklyRateKg = pace
+                profileVM.weeklyRateKg = paceDisplayText(pace)
             }
         }
     }
@@ -402,7 +462,7 @@ struct GoalPlanView: View {
         ].forEach(profileVM.clearFieldError)
     }
 
-    private func directionDetail(for goal: Goal) -> String {
+    private func directionDetail(for goal: Goal) -> LocalizedStringKey {
         switch goal {
         case .lose:
             "Choose a target below your current weight."
@@ -411,6 +471,14 @@ struct GoalPlanView: View {
         case .maintain:
             "Set a comfortable range around your current weight."
         }
+    }
+
+    private func applySuggestion() {
+        Task { _ = await goalsVM.applyPreviewSuggestedGoals() }
+    }
+
+    private func keepCurrent() {
+        goalsVM.preview = nil
     }
 
     private func save() {
@@ -501,7 +569,7 @@ struct GoalPlanView: View {
         currentTargetDate: String?
     ) -> [GoalChangeSummaryCard.Change] {
         let isManual = goals.mode == .manual || goals.source == "user"
-        guard !isManual, goals.hasPendingSuggestion != true else { return [] }
+        guard !isManual else { return [] }
 
         var rows = GoalChangeSummaryCard.metricChanges(
             metricChanges(from: snapshot.goals, to: goals)
@@ -510,7 +578,7 @@ struct GoalPlanView: View {
 
         func addChange(
             id: String,
-            label: String,
+            label: LocalizedStringKey,
             from before: GoalChangeSummaryCard.Value,
             to after: GoalChangeSummaryCard.Value
         ) {
@@ -650,36 +718,4 @@ struct GoalPlanView: View {
         return true
     }
 
-    private func applySuggestedGoals() async -> Bool {
-        guard !isApplyingSuggestion else { return false }
-        isApplyingSuggestion = true
-        defer { isApplyingSuggestion = false }
-
-        guard await goalsVM.applySuggestedGoals() else { return false }
-        guard case .loaded(let goals) = goalsVM.state else { return false }
-        savedPlanGoals = goals
-        suggestionResolution = "Suggested goals applied"
-        return true
-    }
-
-    private func keepSuggestedGoals() async -> Bool {
-        guard !isApplyingSuggestion else { return false }
-        isApplyingSuggestion = true
-        defer { isApplyingSuggestion = false }
-
-        if let suggestion = savedPlanGoals?.suggestion,
-           let sourceGoals = savedPlanGoals {
-            let restored = await goalsVM.restoreClearedFields(
-                suggestion.clearedFields,
-                from: sourceGoals
-            )
-            guard restored else { return false }
-        }
-
-        guard await goalsVM.dismissGoalSuggestion() else { return false }
-        guard case .loaded(let goals) = goalsVM.state else { return false }
-        savedPlanGoals = goals
-        suggestionResolution = "Current goals kept"
-        return true
-    }
 }

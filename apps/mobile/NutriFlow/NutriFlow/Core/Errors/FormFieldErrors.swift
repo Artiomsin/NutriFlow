@@ -4,17 +4,17 @@ import Foundation
 /// Use the same full path for storage, lookup, and removal to avoid collisions
 /// between fields such as `profile.weight` and `goal.weight`.
 struct FormFieldErrors: Equatable, Sendable {
-    private var messages: [String: String] = [:]
+    private var messages: [String: LocalizedStringResource] = [:]
 
     var isEmpty: Bool {
         messages.isEmpty
     }
 
-    subscript(field: String) -> String? {
+    subscript(field: String) -> LocalizedStringResource? {
         messages[field]
     }
 
-    mutating func set(_ message: String, for field: String) {
+    mutating func set(_ message: LocalizedStringResource, for field: String) {
         messages[field] = message
     }
 

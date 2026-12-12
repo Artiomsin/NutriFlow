@@ -387,7 +387,7 @@ final class ProfileViewModel {
         case .weeklyPace:
             fieldErrors.clear("weeklyRateKg")
             guard !isBlank(weeklyRateKg) else { return }
-            guard let pace = normalized(weeklyRateKg), (0...2).contains(pace), pace > 0 else {
+            guard let pace = canonicalWeeklyRate(), (0...2).contains(pace), pace > 0 else {
                 setValidationError(for: "weeklyRateKg", isMissing: false)
                 return
             }
@@ -553,7 +553,7 @@ final class ProfileViewModel {
     func currentTargetWeightKg() -> Double? { canonicalPlanWeight(targetWeight) }
     func currentMaintainWeightMinKg() -> Double? { canonicalPlanWeight(maintainWeightMin) }
     func currentMaintainWeightMaxKg() -> Double? { canonicalPlanWeight(maintainWeightMax) }
-    func currentWeeklyRateKg() -> Double? { normalized(weeklyRateKg) }
+    func currentWeeklyRateKg() -> Double? { canonicalWeeklyRate() }
 
     func currentTargetDate() -> String? {
         let value = targetDate.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -564,7 +564,7 @@ final class ProfileViewModel {
         let target = canonicalPlanWeight(targetWeight)
         let minimum = canonicalPlanWeight(maintainWeightMin)
         let maximum = canonicalPlanWeight(maintainWeightMax)
-        let rate = normalized(weeklyRateKg)
+        let rate = canonicalWeeklyRate()
         let date = targetDate.trimmingCharacters(in: .whitespacesAndNewlines)
         let selectedGoal = goal
 
@@ -644,6 +644,19 @@ final class ProfileViewModel {
         return UnitConversion.bodyWeightToKg(value, preferred: preferredUnits)
     }
 
+    /// Pace input is in the preferred unit (kg or lb); the backend stores kg.
+    /// Same display<->canonical boundary as canonicalPlanWeight for weights.
+    private func canonicalWeeklyRate() -> Double? {
+        guard let value = normalized(weeklyRateKg) else { return nil }
+        return UnitConversion.bodyWeightToKg(value, preferred: preferredUnits)
+    }
+
+    private static func formatWeeklyRate(kg: Double, units: PreferredUnits) -> String {
+        UnitConversion.bodyWeightToDisplay(kg: kg, preferred: units).formatted(
+            .number.precision(.fractionLength(0...2)).locale(AppLocale.current)
+        )
+    }
+
     private static var todayDateOnly: String {
         AppDate.dateOnlyFormatter().string(from: .now)
     }
@@ -705,7 +718,7 @@ final class ProfileViewModel {
             await cacheService?.remove("profile")
             await cacheService?.remove("goals")
             await invalidateAggregateCaches()
-            progressRefreshState?.invalidateGoalsRequiringManualDecision()
+            progressRefreshState?.invalidateGoalsRequiringManualDecision(source: .profileChange)
             return nil
 
         } catch {
@@ -883,7 +896,7 @@ final class ProfileViewModel {
         targetWeight = profile.targetWeightKg.map { Self.formatBodyWeight(kg: $0, units: units) } ?? ""
         maintainWeightMin = profile.targetWeightMinKg.map { Self.formatBodyWeight(kg: $0, units: units) } ?? ""
         maintainWeightMax = profile.targetWeightMaxKg.map { Self.formatBodyWeight(kg: $0, units: units) } ?? ""
-        weeklyRateKg = profile.weeklyRateKg.map { String($0) } ?? ""
+        weeklyRateKg = profile.weeklyRateKg.map { Self.formatWeeklyRate(kg: $0, units: units) } ?? ""
         targetDate = profile.targetDate ?? ""
         originalWeeklyRateKg = profile.weeklyRateKg
         originalTargetDate = profile.targetDate
@@ -916,7 +929,9 @@ final class ProfileViewModel {
 
     private static func formatBodyHeight(cm: Double, units: PreferredUnits) -> String {
         if units.weight == .imperial {
-            return String(format: "%.1f", UnitConversion.heightToDisplay(cm: cm, preferred: units))
+            return UnitConversion.heightToDisplay(cm: cm, preferred: units).formatted(
+                .number.precision(.fractionLength(1)).locale(AppLocale.current)
+            )
         }
         return String(Int(cm.rounded()))
     }

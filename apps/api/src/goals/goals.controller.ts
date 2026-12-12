@@ -8,6 +8,7 @@ import {
   UseGuards,
   Param,
   ParseUUIDPipe,
+  Headers,
   BadRequestException,
 } from '@nestjs/common';
 import { GoalsService } from './goals.service';
@@ -19,7 +20,6 @@ import {
   progressApplySchema,
   progressSnoozeSchema,
   clearManualOverrideSchema,
-  applySuggestionSchema,
   newCycleSchema,
   previewDraftSchema,
 } from './goals.schema';
@@ -31,7 +31,6 @@ import type {
   ProgressApplyDto,
   ProgressSnoozeDto,
   ClearManualOverrideDto,
-  ApplySuggestionDto,
   NewCycleDto,
   GoalsPreviewDraftDto,
 } from './goals.schema';
@@ -41,6 +40,10 @@ import { User } from '../auth/decorators/user.decorator';
 import type { AuthPayload } from '../auth/types/auth.types';
 import { GoalPersonalizationService } from './personalization/goal-personalization.service';
 import { GoalsProgressService } from './goals-progress.service';
+import {
+  localizeProgressText,
+  parseProgressLocale,
+} from './goals-progress.localization';
 
 @Controller('goals')
 @UseGuards(JwtAuthGuard)
@@ -57,7 +60,9 @@ export class GoalsController {
     @Query(new ZodValidationPipe(goalsQuerySchema))
     query: GoalsQueryDto,
   ) {
-    return this.goalsService.findByUserId(user.userId, query.date);
+    return query.date
+      ? this.goalsService.findByUserId(user.userId, query.date)
+      : this.goalsService.findByUserId(user.userId);
   }
 
   @Get('preview')
@@ -93,18 +98,9 @@ export class GoalsController {
     return this.goalsService.resetToAutomatic(user.userId);
   }
 
-  @Post('apply-suggestion')
-  applySuggestion(
-    @User() user: AuthPayload,
-    @Body(new ZodValidationPipe(applySuggestionSchema))
-    body?: ApplySuggestionDto,
-  ) {
-    return this.goalsService.applySuggestion(user.userId, body?.metrics);
-  }
-
-  @Post('dismiss-suggestion')
-  dismissSuggestion(@User() user: AuthPayload) {
-    return this.goalsService.dismissSuggestion(user.userId);
+  @Post('manual-mode')
+  setManualMode(@User() user: AuthPayload) {
+    return this.goalsService.setManualMode(user.userId);
   }
 
   @Post('clear-manual-overrides')
@@ -160,10 +156,12 @@ export class GoalsController {
     @User() user: AuthPayload,
     @Query(new ZodValidationPipe(progressQuerySchema))
     query: ProgressQueryDto,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
     const result = await this.progressService.getWeeklyProgress(
       user.userId,
       query.days,
+      parseProgressLocale(acceptLanguage),
     );
     if (!result?.recommendation) return result;
     const recommendation = { ...(result.recommendation as any) };
@@ -188,28 +186,37 @@ export class GoalsController {
     query: ProgressQueryDto,
     @Body(new ZodValidationPipe(progressApplySchema))
     body?: ProgressApplyDto,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
+    const locale = parseProgressLocale(acceptLanguage);
     const days = body?.days ?? query.days ?? 14;
     const progress = await this.progressService.getWeeklyProgress(
       user.userId,
       days,
+      locale,
     );
     const recommendation = progress.recommendation;
     const adjustment = progress.microAdjustment;
     if (progress.personalizationPending) {
       throw new BadRequestException({
-        message:
+        message: localizeProgressText(
           'A plan review is pending. Review it in Goals before applying a quick adjustment.',
+          locale,
+        ),
         personalizationPending: true,
       });
     }
     if (!adjustment || adjustment.diff.length === 0) {
-      throw new BadRequestException('No quick adjustment to apply');
+      throw new BadRequestException(
+        localizeProgressText('No quick adjustment to apply', locale),
+      );
     }
     if (recommendation.canApply !== true) {
       throw new BadRequestException({
-        message:
+        message: localizeProgressText(
           'Quick adjustment is not available yet. Keep following the current plan.',
+          locale,
+        ),
         nextAvailableAt: recommendation.nextAvailableAt ?? null,
       });
     }
@@ -224,8 +231,10 @@ export class GoalsController {
       );
       if (mismatches.length > 0) {
         throw new BadRequestException({
-          message:
+          message: localizeProgressText(
             'Provided metrics do not match current progress adjustment. Refresh progress and retry.',
+            locale,
+          ),
           mismatches,
         });
       }

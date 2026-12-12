@@ -5,14 +5,14 @@ struct AuthPasswordField<Field: Hashable>: View {
 
     @Binding var password: String
 
-    var title: String = "Password"
+    var title: LocalizedStringResource = "Password"
     var textContentType: UITextContentType? = .password
     var submitLabel: SubmitLabel = .return
 
     var focus: FocusState<Field?>.Binding
     var focusValue: Field
 
-    var errorMessage: String? = nil
+    var errorMessage: LocalizedStringResource? = nil
     var onSubmit: (() -> Void)? = nil
 
     @State private var isSecure = true

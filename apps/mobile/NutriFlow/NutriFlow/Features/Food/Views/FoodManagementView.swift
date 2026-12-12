@@ -96,8 +96,8 @@ private struct FoodManagementHeader: View {
 }
 
 private struct FoodManagementOptionCard: View {
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringResource
+    let subtitle: LocalizedStringResource
     let systemImage: String
     let tint: Color
     let action: () -> Void

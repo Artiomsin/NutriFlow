@@ -32,7 +32,9 @@ final class HealthKitAccess {
     /// iOS has no public URL for the Health app's per-app permission screen.
     /// Show the exact manual path instead of claiming that "Open Settings"
     /// reaches the HealthKit switches.
-    static let permissionPath = "Health → Sharing & Access → Apps and Services → NutriFlow"
+    static var permissionPath: String {
+        AppLocalization.string("Health → Sharing & Access → Apps and Services → NutriFlow")
+    }
 
     private let store: HKHealthStore
 

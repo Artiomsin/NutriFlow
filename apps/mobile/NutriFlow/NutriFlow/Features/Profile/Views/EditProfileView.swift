@@ -227,7 +227,7 @@ struct EditProfileView: View {
             }
         }
         .padding(16)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     @ViewBuilder

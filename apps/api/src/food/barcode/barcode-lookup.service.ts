@@ -15,8 +15,10 @@ const NEGATIVE_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 1 day
  * Cache namespace. Bumped whenever the cached payload shape changes.
  * `v2` introduced per-user scoping because personal products must never leak
  * between users through a shared cache entry.
+ * `v3` adds `kind`/`quantityMl`, so cached v2 entries would keep returning
+ * water bottles as 0 kcal foods.
  */
-const CACHE_PREFIX = 'nutriflow:barcode:v2';
+const CACHE_PREFIX = 'nutriflow:barcode:v3';
 
 /** Rate limit scope for barcode lookups. */
 export const BARCODE_RATE_LIMIT_SCOPE = 'barcode';

@@ -251,7 +251,7 @@ final class ProgressChartViewModel {
             let date = cal.date(byAdding: .hour, value: hour, to: todayStart) ?? todayStart
             return ChartDataPoint(
                 date: date,
-                label: String(format: "%02d:00", hour),
+                label: AppDate.displayFormatter("HH:mm").string(from: date),
                 calories: calByHour[hour] ?? 0,
                 protein: protByHour[hour] ?? 0,
                 fat: fatByHour[hour] ?? 0,
@@ -679,7 +679,7 @@ final class ProgressChartViewModel {
             await cacheService?.remove("profile")
             await cacheService?.remove("goals")
             await invalidateWeightLogsCache()
-            await loadWeightSummary()
+            await loadWeightSummary(forceRefresh: true)
             await loadWeightHistory()
 
             if date == AppDate.dateOnlyFormatter().string(from: .now) {
@@ -724,11 +724,11 @@ final class ProgressChartViewModel {
     private func periodLabel() -> String {
         switch periodState.type {
         case .today:
-            return "Today"
+            return AppLocalization.string("Today")
         case .week:
-            return "7 days"
+            return AppLocalization.string("7 days")
         case .month:
-            return "30 days"
+            return AppLocalization.string("30 days")
         case .custom:
             let from = Self.labelFormatter().string(from: periodState.fromDate)
             let to = Self.labelFormatter().string(from: periodState.toDate)

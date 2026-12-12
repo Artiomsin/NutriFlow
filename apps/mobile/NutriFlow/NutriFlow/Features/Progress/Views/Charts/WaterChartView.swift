@@ -16,6 +16,7 @@ struct WaterChartView: View {
     let onBarTap: ((ChartDataPoint) -> Void)?
     let initialScrollX: String
     @State private var prefsStore = PreferencesStore.shared
+    @Environment(\.locale) private var locale
     @State private var selectedPointLabel: String?
 
     init(data: [ChartDataPoint], totalMl: Int, valueDescription: String, canTap: Bool = false, onBarTap: ((ChartDataPoint) -> Void)? = nil, initialScrollX: String = "") {
@@ -38,7 +39,7 @@ struct WaterChartView: View {
                 Image(systemName: "drop.fill").foregroundColor(.blue)
                 Text("Water Intake (Total)").font(.headline).foregroundColor(AppColors.textPrimary)
                 Spacer()
-                Text(UnitConversion.formatAmount(grams: totalMl, unit: "ml", preferred: prefsStore.preferredUnits)).font(.subheadline).foregroundColor(AppColors.textSecondary)
+                Text(UnitConversion.formatAmount(grams: totalMl, unit: "ml", preferred: prefsStore.preferredUnits, locale: locale)).font(.subheadline).foregroundColor(AppColors.textSecondary)
             }
             Chart(filteredData) { point in
                 LineMark(x: .value("Date", point.label), y: .value("Water", point.waterMl))
@@ -100,7 +101,7 @@ struct WaterChartView: View {
                 .font(.caption)
                 .foregroundStyle(AppColors.textSecondary)
         }
-        .padding().appGlassSurface()
+        .padding().appCardSurface()
     }
 
     private var selectedPoint: ChartDataPoint? {
@@ -137,6 +138,8 @@ private struct WaterSelectionPopover: View {
     let preferredUnits: PreferredUnits
     let onShowDetails: () -> Void
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(point.date, format: .dateTime.weekday(.abbreviated))
@@ -148,7 +151,7 @@ private struct WaterSelectionPopover: View {
                     grams: point.waterMl,
                     unit: "ml",
                     preferred: preferredUnits
-                ),
+                , locale: locale),
                 systemImage: "drop.fill"
             )
             .font(.subheadline.weight(.bold))

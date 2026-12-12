@@ -26,11 +26,11 @@ struct ErrorView: View {
                     .foregroundStyle(AppColors.error)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(presentation.title)
+                    presentation.title
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(AppColors.textPrimary)
 
-                    Text(presentation.message)
+                    presentation.message
                         .font(.caption)
                         .foregroundStyle(AppColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

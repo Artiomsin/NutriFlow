@@ -152,7 +152,7 @@ struct FoodSection: View {
             }
         }
         .padding(12)
-        .appGlassSurface(cornerRadius: 14)
+        .appCardSurface(cornerRadius: 14)
         .accessibilityHidden(true)
     }
 
@@ -181,7 +181,7 @@ struct FoodSection: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
-        .appGlassSurface(cornerRadius: 14)
+        .appCardSurface(cornerRadius: 14)
     }
 }
 

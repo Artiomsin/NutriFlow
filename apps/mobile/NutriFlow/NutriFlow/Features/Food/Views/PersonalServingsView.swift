@@ -19,7 +19,10 @@ struct PersonalServingsView: View {
         NavigationStack {
             Group {
                 if viewModel.isLoading && viewModel.servings.isEmpty {
-                    ProgressView()
+                    ScrollView {
+                        ServingsListSkeleton()
+                            .padding()
+                    }
                 } else if viewModel.servings.isEmpty {
                     ContentUnavailableView("No personal portions", systemImage: "scalemass", description: Text("Create a portion, then attach it to the foods where you use it."))
                 } else {
@@ -51,7 +54,7 @@ struct PersonalServingsView: View {
             }
             .sheet(isPresented: $isCreating) {
                 PersonalServingEditorView(viewModel: viewModel)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
             .alert("Couldn’t load portions", isPresented: Binding(get: { viewModel.error != nil }, set: { if !$0 { viewModel.error = nil } })) { Button("Retry") { Task { await viewModel.load() } } } message: { Text("Please try again.") }
@@ -188,7 +191,9 @@ private struct PersonalServingCard: View {
 
     private var foodCountText: String {
         let count = serving.foods.count
-        return count == 1 ? "1 attached food" : "\(count) attached foods"
+        return count == 1
+            ? AppLocalization.string("1 attached food")
+            : AppLocalization.string("\(count) attached foods")
     }
 }
 
@@ -302,8 +307,15 @@ private struct PersonalServingDetailView: View {
             .navigationTitle("Manage Portion")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: dismiss.callAsFunction) } }
-            .confirmationDialog("Delete this portion from all attached foods?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-                Button("Delete portion", role: .destructive) { if let serving { Task { if await viewModel.delete(serving) { dismiss() } } } }
+            .alert("Delete this portion from all attached foods?", isPresented: $isConfirmingDelete) {
+                Button("Delete portion", role: .destructive) {
+                    if let serving {
+                        Task {
+                            if await viewModel.delete(serving) { dismiss() }
+                        }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
             }
             .sheet(isPresented: $isChoosingFood) {
                 NavigationStack {
@@ -419,7 +431,8 @@ private struct PersonalServingEditorView: View {
                 }
                 .padding(20)
             }
-            .background(AppColors.background.ignoresSafeArea())
+            .scrollDismissesKeyboard(.interactively)
+            .background(AppColors.background)
             .navigationTitle("Add Portion")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -429,7 +442,8 @@ private struct PersonalServingEditorView: View {
                         .disabled(!canSave)
                 }
             }
-            .onAppear { focusedField = .name }
+            // Без автофокуса при появлении: клавиатура поверх анимации шита
+            // даёт рывок, а средний детент заставляет шит прыгать в большой.
         }
     }
 
@@ -440,7 +454,7 @@ private struct PersonalServingEditorView: View {
 
     private var amountSummary: String {
         guard let grams = Double(grams.replacing(",", with: ".")), grams > 0 else {
-            return "Enter a portion amount"
+            return AppLocalization.string("Enter a portion amount")
         }
         return UnitConversion.formatPortionAmount(grams: grams, unit: "g", preferred: PreferencesStore.shared.preferredUnits)
     }
@@ -450,8 +464,12 @@ private struct PersonalServingEditorView: View {
         Task { if await viewModel.create(name: name.trimmingCharacters(in: .whitespacesAndNewlines), grams: value) { dismiss() } }
     }
 
-    private func sectionLabel(_ text: String, icon: String) -> some View {
-        Label(text, systemImage: icon)
+    private func sectionLabel(_ text: LocalizedStringKey, icon: String) -> some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: icon)
+        }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(AppColors.textPrimary)
             .symbolRenderingMode(.hierarchical)

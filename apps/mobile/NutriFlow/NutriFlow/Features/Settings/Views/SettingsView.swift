@@ -20,7 +20,14 @@ struct SettingsView: View {
     let waterReminderScheduler: WaterReminderScheduling
     let achievementNotificationService: AchievementNotificationService
     @State private var isNotificationPermissionDenied = false
-    @State private var navPath: [SettingsNavRoute] = []
+    /// Backed by the coordinator so the stack survives the root subtree
+    /// recreation on in-app language change (see AppCoordinator).
+    private var navPath: Binding<[SettingsNavRoute]> {
+        Binding(
+            get: { coordinator?.settingsPath ?? [] },
+            set: { coordinator?.settingsPath = $0 }
+        )
+    }
     @State private var hasLoadedSettings = false
     @State private var showingTimeZoneList = false
     @State private var preferencesStore = PreferencesStore.shared
@@ -41,7 +48,7 @@ struct SettingsView: View {
 
     var body: some View {
         let _ = print("SettingsView body")
-        NavigationStack(path: $navPath) {
+        NavigationStack(path: navPath) {
             ScrollView {
                 VStack(spacing: 24) {
                     header
@@ -63,7 +70,7 @@ struct SettingsView: View {
             .scrollIndicators(.hidden)
             .minimizeTabBarOnScroll(
                 tabBarState: tabBarState,
-                isActive: { navPath.isEmpty }
+                isActive: { navPath.wrappedValue.isEmpty }
             )
             .background(AppColors.background)
             .refreshable {
@@ -79,13 +86,13 @@ struct SettingsView: View {
                 switch route {
                 case .profile:
                     ProfileDisplayView(viewModel: viewModel) {
-                        navPath.append(.editProfile)
+                        navPath.wrappedValue.append(.editProfile)
                     }
                 case .editProfile:
                     EditProfileView(viewModel: viewModel)
                 case .goals:
                     GoalsManagementView(goalsVM: goalsVM) {
-                        navPath.append(.goalPlan)
+                        navPath.wrappedValue.append(.goalPlan)
                     }
                 case .goalPlan:
                     GoalPlanView(profileVM: viewModel, goalsVM: goalsVM)
@@ -133,7 +140,7 @@ struct SettingsView: View {
                 }
             )
         }
-        .onChange(of: navPath) { _, newPath in
+        .onChange(of: navPath.wrappedValue) { _, newPath in
             tabBarState.isTabBarHidden = !newPath.isEmpty
         }
     }
@@ -157,12 +164,12 @@ struct SettingsView: View {
 
             SettingsRow(icon: "person", title: "Profile")
                 .onTapGesture {
-                    navPath.append(.profile)
+                    navPath.wrappedValue.append(.profile)
                 }
 
             SettingsRow(icon: "lock", title: "Change Password")
                 .onTapGesture {
-                    navPath.append(.changePassword)
+                    navPath.wrappedValue.append(.changePassword)
                 }
 
             SettingsRow(icon: "arrow.right.square", title: "Log Out", tint: .red)
@@ -185,7 +192,7 @@ struct SettingsView: View {
             .padding(.leading, 2)
 
             SettingsRow(icon: "target", title: "Manage Your Goals")
-                .onTapGesture { navPath.append(.goals) }
+                .onTapGesture { navPath.wrappedValue.append(.goals) }
         }
     }
 
@@ -207,7 +214,7 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 12)
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 
@@ -230,7 +237,7 @@ struct SettingsView: View {
             .tint(AppColors.accent)
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 14)
-            .appGlassSurface()
+            .appCardSurface()
 
             Toggle("Achievement notifications", isOn: Binding(
                 get: { achievementNotificationService.isAchievementNotificationsEnabled },
@@ -241,7 +248,7 @@ struct SettingsView: View {
             .tint(AppColors.accent)
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 14)
-            .appGlassSurface()
+            .appCardSurface()
 
             VStack(spacing: 0) {
                 Toggle("Water reminder", isOn: Binding(
@@ -264,7 +271,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 14)
-            .appGlassSurface()
+            .appCardSurface()
 
             #if DEBUG
             Button(role: .destructive) {
@@ -275,7 +282,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 14)
-            .appGlassSurface()
+            .appCardSurface()
             #endif
         }
     }
@@ -364,28 +371,37 @@ struct SettingsView: View {
 
                 Divider().opacity(0.3)
 
-                Toggle(
-                    isOn: Binding(
-                        get: { themeStore.glassEffectsMode == GlassEffectsMode.subtle },
-                        set: { isEnabled in
-                            themeStore.glassEffectsMode = isEnabled ? GlassEffectsMode.subtle : GlassEffectsMode.off
-                        }
-                    )
-                ) {
+                HStack(spacing: 12) {
+                    Image(systemName: "globe")
+                        .font(.system(size: AppSpacing.iconSize, weight: .medium))
+                        .foregroundStyle(AppColors.accent)
+                        .frame(width: 30)
+
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Glass Effects")
+                        Text("Language")
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(AppColors.textPrimary)
-                        Text("Use subtle glass on supported interface elements.")
+                        Text(preferencesStore.appLanguage.title)
                             .font(.caption)
                             .foregroundStyle(AppColors.textSecondary)
                     }
+                    Spacer()
                 }
+
+                Picker("Language", selection: Binding(
+                    get: { preferencesStore.appLanguage },
+                    set: { preferencesStore.appLanguage = $0 }
+                )) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.title).tag(language)
+                    }
+                }
+                .pickerStyle(.segmented)
                 .tint(AppColors.accent)
             }
             .padding(.horizontal, AppSpacing.paddingHorizontal)
             .padding(.vertical, 14)
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
     
@@ -405,7 +421,7 @@ struct SettingsView: View {
                     title: "Weight",
                     selection: $viewModel.preferredUnits.weight,
                     options: PreferredUnits.WeightUnit.allCases,
-                    label: { $0 == .metric ? "kg / g" : "lb / oz" }
+                    label: UnitConversion.weightPickerLabel
                 )
 
                 Divider()
@@ -417,7 +433,7 @@ struct SettingsView: View {
                     title: "Volume",
                     selection: $viewModel.preferredUnits.volume,
                     options: PreferredUnits.VolumeUnit.allCases,
-                    label: { $0 == .metric ? "L / ml" : "fl oz" }
+                    label: UnitConversion.volumePickerLabel
                 )
 
                 Divider()
@@ -429,20 +445,20 @@ struct SettingsView: View {
                     title: "Energy",
                     selection: $viewModel.preferredUnits.energy,
                     options: PreferredUnits.EnergyUnit.allCases,
-                    label: { $0 == .kcal ? "kcal" : "kJ" }
+                    label: UnitConversion.energyPickerLabel
                 )
             }
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 
     @ViewBuilder
     private func unitRow<T: Hashable>(
         icon: String,
-        title: String,
+        title: LocalizedStringKey,
         selection: Binding<T>,
         options: [T],
-        label: @escaping (T) -> String
+        label: @escaping (T) -> LocalizedStringResource
     ) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
@@ -538,11 +554,13 @@ struct SettingsView: View {
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(AppColors.textPrimary)
 
-                        Text(
-                            preferencesStore.autoUpdateTimeZone
-                            ? "Updates automatically when you travel."
-                            : "Keep your time zone fixed."
-                        )
+                        Group {
+                            if preferencesStore.autoUpdateTimeZone {
+                                Text("Updates automatically when you travel.")
+                            } else {
+                                Text("Keep your time zone fixed.")
+                            }
+                        }
                         .font(.caption)
                         .foregroundStyle(AppColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -581,11 +599,11 @@ struct SettingsView: View {
                     .padding(AppSpacing.paddingHorizontal)
                 }
             }
-            .appGlassSurface()
+            .appCardSurface()
         }
     }
 
-    private func sectionHeader(_ title: String, icon: String) -> some View {
+    private func sectionHeader(_ title: LocalizedStringResource, icon: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .medium))

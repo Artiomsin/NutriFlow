@@ -7,6 +7,7 @@ import Kingfisher
 /// deleted. Changes are pushed to the serving picker while this screen is open.
 struct FoodServingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var viewModel: FoodServingsViewModel
     @State private var isEditorPresented = false
     @State private var servingToDelete: FoodServing?
@@ -187,7 +188,7 @@ struct FoodServingsView: View {
             .fixedSize(horizontal: true, vertical: false)
         }
         .padding(14)
-        .appGlassSurface(cornerRadius: AppRadius.large)
+        .appCardSurface(cornerRadius: AppRadius.large)
     }
 
     @ViewBuilder
@@ -227,7 +228,7 @@ struct FoodServingsView: View {
     }
 
     private var sourceBadge: some View {
-        Text(isPersonalFood ? "Personal" : "System")
+        Text(AppLocalization.serverText(isPersonalFood ? "Personal" : "System", locale: locale))
             .font(.caption2.weight(.semibold))
             .foregroundStyle(isPersonalFood ? AppColors.accent : AppColors.textSecondary)
             .padding(.horizontal, 6)
@@ -241,11 +242,13 @@ struct FoodServingsView: View {
 
     private var portionCountText: String {
         let count = viewModel.servings.count
-        return "\(count) portion\(count == 1 ? "" : "s")"
+        return count == 1
+            ? AppLocalization.string( "\(count) portion", locale: locale)
+            : AppLocalization.string( "\(count) portions", locale: locale)
     }
 
     private func macroBadge(title: String, grams: Double, color: Color) -> some View {
-        Text("\(title) \(UnitConversion.formatMacro(grams: grams, preferred: prefsStore.preferredUnits))")
+        Text("\(title) \(UnitConversion.formatMacro(grams: grams, preferred: prefsStore.preferredUnits, locale: locale))")
             .font(.caption2.weight(.semibold))
             .foregroundStyle(color)
             .padding(.horizontal, 6)
@@ -256,13 +259,7 @@ struct FoodServingsView: View {
     }
 
     private var loadingState: some View {
-        HStack {
-            Spacer()
-            ProgressView()
-                .tint(AppColors.accent)
-            Spacer()
-        }
-        .padding(.vertical, 32)
+        ServingsListSkeleton(rowCount: 2)
     }
 
     private var portionOverview: some View {
@@ -321,8 +318,8 @@ struct FoodServingsView: View {
     }
 
     private func servingSection(
-        title: String,
-        subtitle: String,
+        title: LocalizedStringKey,
+        subtitle: LocalizedStringKey,
         servings: [FoodServing],
         isPersonal: Bool
     ) -> some View {
@@ -497,7 +494,7 @@ private struct FoodServingEditorView: View {
         }
     }
 
-    private func sectionLabel(_ text: String, icon: String) -> some View {
+    private func sectionLabel(_ text: LocalizedStringKey, icon: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.caption)
@@ -533,7 +530,7 @@ private struct FoodServingRow: View {
                     .foregroundStyle(AppColors.textPrimary)
                     .lineLimit(1)
 
-                Text(serving.isPersonal ? "Personal portion" : "Default portion")
+                Text(AppLocalization.serverText(serving.isPersonal ? "Personal portion" : "Default portion"))
                     .font(.caption)
                     .foregroundStyle(AppColors.textSecondary)
             }
@@ -592,7 +589,7 @@ private struct FoodServingRow: View {
 }
 
 private struct PortionStat: View {
-    let title: String
+    let title: LocalizedStringResource
     let value: Int
     let icon: String
     let tint: Color

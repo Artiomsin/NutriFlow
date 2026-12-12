@@ -2,6 +2,8 @@
 import SwiftUI
 
 struct CategoryFoodCard: View {
+    @Environment(\.locale) private var locale
+
     let food: CatalogFood
     let isSelecting: Bool
     let isSelected: Bool
@@ -41,7 +43,7 @@ struct CategoryFoodCard: View {
         guard let categoryName = categoryName?.trimmingCharacters(
             in: .whitespacesAndNewlines
         ), !categoryName.isEmpty else {
-            return "Uncategorized"
+            return AppLocalization.string("Uncategorized", locale: locale)
         }
 
         return categoryName
@@ -80,7 +82,7 @@ struct CategoryFoodCard: View {
                             in: .capsule
                         )
 
-                    Text("\(food.caloriesPer100g.formatted(.number.precision(.fractionLength(0)))) kcal · 100 g")
+                    Text("\(food.caloriesPer100g.formatted(.number.precision(.fractionLength(0)).locale(locale))) kcal · 100 g")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(accentColor)
                         .lineLimit(1)
@@ -161,7 +163,7 @@ struct CategoryFoodCard: View {
     }
 
     private func nutrientBadge(title: String, value: Double, color: Color) -> some View {
-        Text("\(title) \(value.formatted(.number.precision(.fractionLength(1)))) g")
+        Text("\(title) \(value.formatted(.number.precision(.fractionLength(1)).locale(locale))) \(UnitConversion.localizedUnitLabel("g", locale: locale))")
             .font(.caption2.weight(.semibold))
             .foregroundStyle(color)
             .padding(.horizontal, 6)
@@ -172,8 +174,13 @@ struct CategoryFoodCard: View {
     }
 
     private var accessibilityLabel: String {
-        let source = isPersonal ? "personal" : "system"
-        let categoryDescription = showsCategory ? ", category \(categoryLabel)" : ""
-        return "\(food.name), \(source) food\(categoryDescription), \(food.caloriesPer100g.formatted(.number.precision(.fractionLength(0)))) calories per 100 grams."
+        let source = AppLocalization.serverText(isPersonal ? "Personal" : "System", locale: locale)
+        let categoryDescription = showsCategory
+            ? AppLocalization.string(", category \(categoryLabel)", locale: locale)
+            : ""
+        return AppLocalization.string(
+            "\(food.name), \(source) food\(categoryDescription), \(food.caloriesPer100g.formatted(.number.precision(.fractionLength(0)).locale(locale))) calories per 100 grams.",
+            locale: locale
+        )
     }
 }

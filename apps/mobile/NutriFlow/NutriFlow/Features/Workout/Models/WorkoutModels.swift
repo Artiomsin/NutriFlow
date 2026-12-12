@@ -325,18 +325,24 @@ enum WorkoutFormatter {
         }
     }
 
-    static func formattedDate(_ date: Date) -> String {
-        return AppDate.displayFormatter("d MMM, HH:mm").string(from: date)
+    static func localizedType(_ type: String, locale: Locale = AppLocale.current) -> String {
+        AppLocalization.string( String.LocalizationValue(type), locale: locale)
     }
 
-    static func formattedDuration(_ seconds: Double) -> String {
+    static func formattedDate(_ date: Date, locale: Locale = AppLocale.current) -> String {
+        return date.formatted(
+            .dateTime.day().month(.abbreviated).hour().minute().locale(locale)
+        )
+    }
+
+    static func formattedDuration(_ seconds: Double, locale: Locale = AppLocale.current) -> String {
         let total = Int(seconds)
         let hours = total / 3600
         let minutes = (total % 3600) / 60
         if hours > 0 {
-            return String(format: "%dh %02dm", hours, minutes)
+            return "\(hours)\(UnitConversion.localizedUnitLabel("h", locale: locale)) \(minutes.formatted(.number.precision(.integerLength(2)).locale(locale)))\(UnitConversion.localizedUnitLabel("m", locale: locale))"
         }
-        return String(format: "%dm", minutes)
+        return "\(minutes)\(UnitConversion.localizedUnitLabel("m", locale: locale))"
     }
 }
 

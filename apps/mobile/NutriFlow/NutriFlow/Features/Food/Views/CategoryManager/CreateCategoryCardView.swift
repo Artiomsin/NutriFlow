@@ -7,7 +7,7 @@ struct CreateCategoryCardView: View {
     @State private var selectedColor: Color = Color(hex: "#1A7F37") ?? AppColors.accent
 
     /// Callback with (name, icon, color) when the user taps "Add Category".
-    let errorMessage: String?
+    let errorMessage: LocalizedStringResource?
     var focus: FocusState<CategoryKeyboardField?>.Binding
     var focusValue: CategoryKeyboardField
     let onNameChanged: () -> Void
@@ -38,7 +38,7 @@ struct CreateCategoryCardView: View {
                     Text(errorMessage)
                         .font(.caption)
                         .foregroundStyle(AppColors.error)
-                        .accessibilityLabel(errorMessage)
+                        .accessibilityLabel(Text(errorMessage))
                 }
 
                 CategoryIconPicker(

@@ -3,6 +3,7 @@ import SwiftUI
 /// Compact plan state for the Goals manager. Manual fields are managed here so
 /// the individual goal rows stay clean.
 struct GoalPlanSummaryCard: View {
+    @Environment(\.locale) private var locale
     let goals: UserGoals
     let preview: GoalsPreview?
     let isProcessing: Bool
@@ -12,24 +13,18 @@ struct GoalPlanSummaryCard: View {
     @State private var clearingMetrics: Set<GoalMetricKey> = []
     @State private var prefsStore = PreferencesStore.shared
 
-    private var isManual: Bool {
-        goals.mode == .manual || goals.source == "user"
-    }
-
     private var fixedMetrics: [GoalMetricKey] {
-        if let fixed = goals.fixedMetrics {
-            return GoalMetricKey.allCases.filter { fixed.contains($0) }
-        }
-        if let overrides = goals.manualOverrides {
-            return GoalMetricKey.allCases.filter { overrides[$0] != nil }
-        }
-        return []
+        // Fields may arrive in fixedMetrics, in manualOverrides, or in both
+        // at once — combine them, matching the goals management screen.
+        let fixed = Set(goals.fixedMetrics ?? [])
+        let overridden = Set((goals.manualOverrides ?? [:]).keys)
+        let all = fixed.union(overridden)
+
+        return GoalMetricKey.allCases.filter { all.contains($0) }
     }
 
-    private var modeText: String {
-        guard isManual else { return "Automatic" }
-        guard !fixedMetrics.isEmpty else { return "Manual" }
-        return "Manual · \(fixedMetrics.count) fields fixed"
+    private var isLegacyManualMode: Bool {
+        goals.mode == .manual && fixedMetrics.isEmpty
     }
 
     private var targetText: String? {
@@ -57,8 +52,11 @@ struct GoalPlanSummaryCard: View {
             ?? preview?.estimatedCompletion?.targetRateKgPerWeek
             ?? preview?.basis?.weeklyRateKg
         guard let rate else { return nil }
-        let value = abs(rate).formatted(.number.precision(.fractionLength(0...2)))
-        return "\(value) kg/week"
+        return UnitConversion.formatWeeklyRate(
+            kgPerWeek: rate,
+            preferred: prefsStore.preferredUnits,
+            locale: locale
+        )
     }
 
     private var estimatedCompletionText: String {
@@ -66,7 +64,7 @@ struct GoalPlanSummaryCard: View {
                                   ?? preview?.estimatedCompletion?.byTrendDate) {
             return date
         }
-        return "Calculated from your pace"
+        return AppLocalization.string("Calculated from your pace", locale: locale)
     }
 
     var body: some View {
@@ -74,27 +72,27 @@ struct GoalPlanSummaryCard: View {
             header
 
             if let direction = preview?.basis?.goal {
-                row(title: "Direction", value: direction.displayName)
+                row(title: "Direction", value: Text(direction.displayName))
             }
             if let targetText {
-                row(title: "Target", value: targetText)
+                row(title: "Target", value: Text(verbatim: targetText))
             }
             if let targetDate = displayDate(preview?.basis?.targetDate) {
-                row(title: "Target date", value: targetDate)
+                row(title: "Target date", value: Text(verbatim: targetDate))
             }
             if let paceText {
-                row(title: "Pace", value: paceText)
+                row(title: "Pace", value: Text(verbatim: paceText))
             }
-            row(title: "Estimated completion", value: estimatedCompletionText)
+            row(title: "Estimated completion", value: Text(verbatim: estimatedCompletionText))
 
-            if isManual && !fixedMetrics.isEmpty {
+            if !fixedMetrics.isEmpty {
                 Divider().opacity(0.3)
                 fixedFieldsControl
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .appGlassSurface()
+        .appCardSurface()
     }
 
     private var header: some View {
@@ -107,9 +105,17 @@ struct GoalPlanSummaryCard: View {
                 Text("Goal plan")
                     .font(.headline)
                     .foregroundStyle(AppColors.textPrimary)
-                Text(modeText)
-                    .font(.caption)
-                    .foregroundStyle(AppColors.textSecondary)
+                Group {
+                    if isLegacyManualMode {
+                        Text("Manual")
+                    } else if !fixedMetrics.isEmpty {
+                        Text("Automatic · \(fixedMetrics.count) fields fixed")
+                    } else {
+                        Text("Automatic")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(AppColors.textSecondary)
             }
             Spacer(minLength: 8)
         }
@@ -156,13 +162,13 @@ struct GoalPlanSummaryCard: View {
         }
     }
 
-    private func row(title: String, value: String) -> some View {
+    private func row(title: LocalizedStringKey, value: Text) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(title)
                 .font(.subheadline)
                 .foregroundStyle(AppColors.textSecondary)
             Spacer(minLength: 12)
-            Text(value)
+            value
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(AppColors.textPrimary)
                 .multilineTextAlignment(.trailing)
@@ -180,10 +186,10 @@ struct GoalPlanSummaryCard: View {
         guard let value, !value.isEmpty else { return nil }
         let date = AppDate.dateOnlyFormatter().date(from: value) ?? AppDate.parseISO(value)
         guard let date else { return value }
-        return AppDate.displayFormatter("d MMM yyyy").string(from: date)
+        return AppDate.displayFormatter("d MMM yyyy", locale: locale).string(from: date)
     }
 
-    private static func label(for metric: GoalMetricKey) -> String {
+    private static func label(for metric: GoalMetricKey) -> LocalizedStringKey {
         switch metric {
         case .dailyCaloriesGoal: return "Calories"
         case .dailyProteinGoal: return "Protein"

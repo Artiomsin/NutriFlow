@@ -7,7 +7,7 @@ struct CustomTabBar: View {
     @State private var isPressing = false
     @State private var highlightedTab: Int?
 
-    private let tabs: [(icon: String, title: String)] = [
+    private let tabs: [(icon: String, title: LocalizedStringResource)] = [
         ("house", "Home"),
         ("chart.bar.fill", "Progress"),
         ("gearshape", "Settings")

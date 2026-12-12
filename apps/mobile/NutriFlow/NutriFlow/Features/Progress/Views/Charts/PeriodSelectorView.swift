@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PeriodSelectorView: View {
+    @Environment(\.locale) private var locale
     let selectedPeriod: PeriodType
     let fromDate: Date
     let toDate: Date
@@ -46,14 +47,16 @@ struct PeriodSelectorView: View {
         }
     }
     private func formatDate(_ date: Date) -> String {
-        AppDate.displayFormatter("MMM d").string(from: date)
+        AppDate.displayFormatter("MMM d", locale: locale).string(from: date)
     }
 }
 struct PeriodChip: View {
-    let title: String
+    @Environment(\.locale) private var locale
+    let title: LocalizedStringResource
     let isSelected: Bool
     var allowsReselect = false
     let action: () -> Void
+
     var body: some View {
         Button(action: action) {
             Text(title)
@@ -72,11 +75,12 @@ struct PeriodChip: View {
         if isSelected {
             return allowsReselect ? Text("Change custom date range") : Text("Current period")
         }
-        return Text("Show \(title) period")
+        return Text("\(title) period")
     }
 }
 
 struct DateRangePickerSheet: View {
+    @Environment(\.locale) private var locale
     @Binding var fromDate: Date
     @Binding var toDate: Date
     let onApply: (Date, Date) -> Void
@@ -121,7 +125,7 @@ struct DateRangePickerSheet: View {
     }
 
     private func formatDate(_ date: Date) -> String {
-        AppDate.displayFormatter("MMM d").string(from: date)
+        AppDate.displayFormatter("MMM d", locale: locale).string(from: date)
     }
 }
 

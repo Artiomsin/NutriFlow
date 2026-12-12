@@ -503,6 +503,19 @@ export function getFixedMetricKeys(
   );
 }
 
+function requireFiniteMetric(
+  value: number | null | undefined,
+  metric: string,
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(
+      `Cannot calculate goal suggestion: ${metric} is missing or invalid`,
+    );
+  }
+
+  return value;
+}
+
 export function buildManualModeSuggestion(args: {
   applied: GoalMetrics;
   recommended: GoalMetrics;
@@ -512,6 +525,7 @@ export function buildManualModeSuggestion(args: {
 }): ManualSuggestionResult {
   const { applied, recommended, overrides, profileInput, recommendedCalories } =
     args;
+
   const fixed = new Set(getFixedMetricKeys(overrides));
   const preservedFixedFields: GoalMetricKey[] = [];
   const recalculatedFields: GoalMetricKey[] = [];
@@ -520,87 +534,124 @@ export function buildManualModeSuggestion(args: {
 
   const suggested: GoalMetrics = { ...recommended };
 
-  // Start by applying fixed values from applied (user intent).
+  // Apply exact values supplied by the user.
   for (const key of fixed) {
-    const value = applied[key];
-    if (value != null) {
+    const value = overrides?.[key]?.value;
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
       suggested[key] = value;
       preservedFixedFields.push(key);
     }
   }
 
-  // Nutrition consistency
   const caloriesFixed = fixed.has('dailyCaloriesGoal');
   const proteinFixed = fixed.has('dailyProteinGoal');
   const fatFixed = fixed.has('dailyFatGoal');
   const carbsFixed = fixed.has('dailyCarbsGoal');
+
   const anyNutritionFixed =
     caloriesFixed || proteinFixed || fatFixed || carbsFixed;
 
   if (anyNutritionFixed) {
-    // A manual suggestion must react to the plan, not only to current weight.
-    // Protein follows the target weight so changing the plan recalculates the
-    // macros that the person did not fix themselves.
     const macroWeightKg = profileInput.targetWeightKg ?? profileInput.weightKg;
-    const goal = profileInput.goal;
-    const proteinPerKg = goal === 'maintain' ? 1.6 : 2.0;
+
+    const proteinPerKg = profileInput.goal === 'maintain' ? 1.6 : 2.0;
+
     const defaultProtein = roundNutrition(macroWeightKg * proteinPerKg);
 
+    // Fixed values must come from overrides, never from applied.
     let calories = caloriesFixed
-      ? (applied.dailyCaloriesGoal ?? recommended.dailyCaloriesGoal ?? 0)
-      : (recommended.dailyCaloriesGoal ?? applied.dailyCaloriesGoal ?? 0);
+      ? requireFiniteMetric(
+          overrides?.dailyCaloriesGoal?.value,
+          'dailyCaloriesGoal',
+        )
+      : requireFiniteMetric(
+          recommended.dailyCaloriesGoal,
+          'recommended.dailyCaloriesGoal',
+        );
 
     let protein = proteinFixed
-      ? (applied.dailyProteinGoal ?? defaultProtein)
+      ? requireFiniteMetric(
+          overrides?.dailyProteinGoal?.value,
+          'dailyProteinGoal',
+        )
       : defaultProtein;
+
     let fat = fatFixed
-      ? (applied.dailyFatGoal ?? roundNutrition((calories * 0.25) / 9))
+      ? requireFiniteMetric(overrides?.dailyFatGoal?.value, 'dailyFatGoal')
       : roundNutrition((calories * 0.25) / 9);
+
     let carbs = carbsFixed
-      ? (applied.dailyCarbsGoal ?? 0)
+      ? requireFiniteMetric(overrides?.dailyCarbsGoal?.value, 'dailyCarbsGoal')
       : roundNutrition(Math.max(0, (calories - protein * 4 - fat * 9) / 4));
 
-    // If calories not fixed but all macros fixed, derive calories from macros.
+    // If calories are automatic but every macro is fixed,
+    // derive calories from the user's exact macro values.
     if (!caloriesFixed && proteinFixed && fatFixed && carbsFixed) {
       calories = roundNutrition(protein * 4 + fat * 9 + carbs * 4);
-    } else if (!caloriesFixed && (proteinFixed || fatFixed || carbsFixed)) {
-      // Keep fixed macros, fill unfixed macros from recommended split based on recommended calories.
-      const baseCalories = recommended.dailyCaloriesGoal ?? calories;
+    } else if (!caloriesFixed) {
+      // Preserve fixed macros and calculate the remaining macros.
+      const baseCalories = requireFiniteMetric(
+        recommended.dailyCaloriesGoal,
+        'recommended.dailyCaloriesGoal',
+      );
+
       calories = baseCalories;
-      if (!proteinFixed) protein = roundNutrition(macroWeightKg * proteinPerKg);
-      if (!fatFixed) fat = roundNutrition((calories * 0.25) / 9);
-      if (!carbsFixed)
+
+      if (!proteinFixed) {
+        protein = defaultProtein;
+      }
+
+      if (!fatFixed) {
+        fat = roundNutrition((calories * 0.25) / 9);
+      }
+
+      if (!carbsFixed) {
         carbs = roundNutrition(
           Math.max(0, (calories - protein * 4 - fat * 9) / 4),
         );
-      // If resulting macro sum conflicts heavily, prefer macro sum and warn.
+      }
+
       const macroSum = roundNutrition(protein * 4 + fat * 9 + carbs * 4);
+
       if (Math.abs(macroSum - calories) > 1) {
         calories = macroSum;
         conflicts.push('calories_adjusted_to_match_fixed_macros');
       }
-    } else if (caloriesFixed) {
-      // Calories fixed: recalc unfixed macros from fixed calories.
-      if (!proteinFixed) protein = roundNutrition(macroWeightKg * proteinPerKg);
-      if (!fatFixed) fat = roundNutrition((calories * 0.25) / 9);
-      if (!carbsFixed)
+    } else {
+      // Calories are fixed: recalculate only unfixed macros.
+      if (!proteinFixed) {
+        protein = defaultProtein;
+      }
+
+      if (!fatFixed) {
+        fat = roundNutrition((calories * 0.25) / 9);
+      }
+
+      if (!carbsFixed) {
         carbs = roundNutrition(
           Math.max(0, (calories - protein * 4 - fat * 9) / 4),
         );
-      if (carbsFixed) {
-        const macroSum = roundNutrition(protein * 4 + fat * 9 + carbs * 4);
-        if (Math.abs(macroSum - calories) > 1) {
-          conflicts.push('fixed_macros_do_not_match_fixed_calories');
-        }
+      }
+
+      const macroSum = roundNutrition(protein * 4 + fat * 9 + carbs * 4);
+
+      if (
+        (proteinFixed || fatFixed || carbsFixed) &&
+        Math.abs(macroSum - calories) > 1
+      ) {
+        conflicts.push('fixed_macros_do_not_match_fixed_calories');
       }
     }
 
-    // Safety warnings for fixed nutrition values (do not silently overwrite fixed).
     if (caloriesFixed) {
-      if (calories < recommendedCalories.minSafeCalories)
+      if (calories < recommendedCalories.minSafeCalories) {
         warnings.push('fixed_calories_below_safe_minimum');
-      if (calories > recommendedCalories.maxSafeCalories)
+      }
+
+      if (calories > recommendedCalories.maxSafeCalories) {
         warnings.push('fixed_calories_above_safe_maximum');
+      }
     }
 
     suggested.dailyCaloriesGoal = calories;
@@ -609,26 +660,30 @@ export function buildManualModeSuggestion(args: {
     suggested.dailyCarbsGoal = carbs;
   }
 
-  // Non-nutrition fields: if not fixed, take recommended (already set). If fixed, preserved.
-  const allKeys = Object.keys(recommended) as GoalMetricKey[];
-  for (const key of allKeys) {
-    if (fixed.has(key)) {
-      if (!preservedFixedFields.includes(key)) preservedFixedFields.push(key);
-      continue;
-    }
-    if ((suggested[key] ?? null) !== (applied[key] ?? null)) {
-      recalculatedFields.push(key);
+  // Restore every fixed value after all calculations.
+  // Automatic calculations must never overwrite user overrides.
+  for (const key of fixed) {
+    const value = overrides?.[key]?.value;
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      suggested[key] = value;
+
+      if (!preservedFixedFields.includes(key)) {
+        preservedFixedFields.push(key);
+      }
     }
   }
 
-  // Mark nutrition recalculated fields accurately.
-  for (const key of NUTRITION_METRIC_KEYS) {
-    if (fixed.has(key)) continue;
-    const was = (applied[key] ?? null) !== (suggested[key] ?? null);
-    if (was && !recalculatedFields.includes(key)) recalculatedFields.push(key);
-    if (!was) {
-      const idx = recalculatedFields.indexOf(key);
-      if (idx >= 0) recalculatedFields.splice(idx, 1);
+  // Track automatic fields that changed compared with applied goals.
+  const allKeys = Object.keys(recommended) as GoalMetricKey[];
+
+  for (const key of allKeys) {
+    if (fixed.has(key)) {
+      continue;
+    }
+
+    if ((suggested[key] ?? null) !== (applied[key] ?? null)) {
+      recalculatedFields.push(key);
     }
   }
 

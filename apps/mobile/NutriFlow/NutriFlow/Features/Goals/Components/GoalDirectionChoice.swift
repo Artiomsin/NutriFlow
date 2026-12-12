@@ -1,9 +1,17 @@
 import SwiftUI
 
 struct GoalDirectionChoice: View {
+    @Environment(\.locale) private var locale
+
     let goal: Goal
     let isSelected: Bool
     let action: () -> Void
+
+    private var resolvedDisplayName: String {
+        var resource = goal.displayName
+        resource.locale = locale
+        return String(localized: resource)
+    }
 
     private var icon: String {
         switch goal {
@@ -27,9 +35,6 @@ struct GoalDirectionChoice: View {
             .background {
                 RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
                     .fill(isSelected ? AppColors.accent : AppColors.surfaceSecondary)
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
                     .stroke(
                         isSelected ? AppColors.accent : AppColors.border,
                         lineWidth: isSelected ? 1.5 : 1
@@ -37,7 +42,7 @@ struct GoalDirectionChoice: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(goal.displayName) direction")
+        .accessibilityLabel(Text(AppLocalization.string("\(resolvedDisplayName) direction", locale: locale)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
