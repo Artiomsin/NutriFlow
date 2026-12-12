@@ -2278,7 +2278,15 @@
       }
     },
     "Change this water item to food" : {
-
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сменить тип этой записи воды на еду"
+          }
+        }
+      }
     },
     "Changes the period used to calculate your weight trend." : {
       "extractionState" : "manual",
@@ -3731,7 +3739,15 @@
       }
     },
     "Enter a weight to save this item." : {
-
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите вес, чтобы сохранить позицию."
+          }
+        }
+      }
     },
     "Enter an age between 13 and 120." : {
       "extractionState" : "manual",
@@ -6160,7 +6176,15 @@
       }
     },
     "Low confidence — this may not be water." : {
-
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Низкая уверенность — возможно, это не вода."
+          }
+        }
+      }
     },
     "lower" : {
       "extractionState" : "manual",
@@ -7427,7 +7451,15 @@
       }
     },
     "Not water? Change type" : {
-
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вода? Сменить тип"
+          }
+        }
+      }
     },
     "Notifications are disabled" : {
       "extractionState" : "manual",
@@ -7518,7 +7550,15 @@
       }
     },
     "Only the first 8 items are shown. Log the rest separately." : {
-
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показаны только первые 8 позиций. Остальное добавьте отдельно."
+          }
+        }
+      }
     },
     "Only the values listed above will change. All other goals stay the same." : {
       "extractionState" : "manual",
