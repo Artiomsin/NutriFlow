@@ -11,12 +11,14 @@ struct EditableScanWater: Identifiable, Sendable {
     let confidence: Double?
 
     init(_ item: WaterAnalysisItem) {
-        amountMlText = String(item.amountMl)
+        amountMlText = String(WaterLimits.clamp(item.amountMl))
         confidence = item.confidence
     }
 
     var amountMl: Int? {
-        Int(amountMlText).flatMap { (50...2_000).contains($0) ? $0 : nil }
+        Int(amountMlText).flatMap {
+            (WaterLimits.minMl...WaterLimits.maxMl).contains($0) ? $0 : nil
+        }
     }
 }
 
@@ -41,6 +43,17 @@ struct EditableScanFood: Identifiable, Sendable {
     var waterAmountMlText: String
     var trackingMode: TrackingMode = .food
 
+    /// Canonical grams the currently displayed nutrition belongs to. Nutrition
+    /// is recomputed against this value only when the weight input is
+    /// committed, so typing a new weight neither rewrites the macro fields per
+    /// keystroke nor makes the header disagree with the card.
+    var appliedGrams: Double
+
+    /// Text that produced `appliedGrams`. Comparing against it lets a commit
+    /// skip unchanged input, so merely focusing and leaving the field cannot
+    /// re-round an imperial value on a no-op edit.
+    var appliedGramsText: String
+
     /// Category suggested by the scanned product. It is not a NutriFlow category
     /// until it matches an existing category or the person explicitly creates it.
     let suggestedCategoryName: String?
@@ -48,6 +61,17 @@ struct EditableScanFood: Identifiable, Sendable {
     var categoryID: String?
     var hasManualProductEdit = false
     var hasManualNutritionEdit = false
+
+    /// Snapshot of the manually entered nutrition at the weight it was typed
+    /// for. Weight edits rescale from this snapshot instead of the rounded
+    /// text, so typing "150" character by character cannot accumulate
+    /// rounding error (31 g protein stays 46.5 g, not 45 g).
+    var manualAnchorGrams: Double?
+    var manualCaloriesBase: Double?
+    var manualProteinBase: Double?
+    var manualFatBase: Double?
+    var manualCarbsBase: Double?
+
     var caloriesText: String
     var proteinText: String
     var fatText: String
@@ -57,6 +81,7 @@ struct EditableScanFood: Identifiable, Sendable {
         self.source = item
         
         let grams = item.grams ?? 100
+        self.appliedGrams = Double(grams)
         let baseUnit = item.unit ?? "g"
         let unit = UnitConversion.displayUnit(for: baseUnit, preferred: preferred)
         let value = UnitConversion.displayValue(
@@ -65,9 +90,17 @@ struct EditableScanFood: Identifiable, Sendable {
             preferred: preferred
         )
         
+        let gramsText = UnitConversion.formatDisplayValue(value, displayUnit: unit)
         self.nameText = item.name ?? "Unknown food"
-        self.gramsText = UnitConversion.formatDisplayValue(value, displayUnit: unit)
-        self.waterAmountMlText = String(Int(grams.rounded()))
+        self.gramsText = gramsText
+        self.appliedGramsText = gramsText
+        // Barcode water arrives as a food item with `kind: "water"`, so it is
+        // pre-selected as water and its volume is taken from the package size
+        // (carried in grams/quantityMl), not from the 100 g food default.
+        self.trackingMode = item.kind == "water" ? .water : .food
+        self.waterAmountMlText = String(
+            WaterLimits.clamp(Int(Double(item.grams ?? 250).rounded()))
+        )
         let suggestedCategory = item.category?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.suggestedCategoryName = suggestedCategory?.isEmpty == false ? suggestedCategory : nil
         self.selectedCategoryName = nil
@@ -101,7 +134,9 @@ struct EditableScanFood: Identifiable, Sendable {
     }
 
     var waterAmountMl: Int? {
-        Int(waterAmountMlText).flatMap { (50...2_000).contains($0) ? $0 : nil }
+        Int(waterAmountMlText).flatMap {
+            (WaterLimits.minMl...WaterLimits.maxMl).contains($0) ? $0 : nil
+        }
     }
     
     var baseUnit: String { source.unit ?? "g" }
@@ -110,21 +145,26 @@ struct EditableScanFood: Identifiable, Sendable {
     var baseGrams: Double { source.grams ?? 100 }
     var baseCalories: Double { source.bestCalories ?? source.calories ?? 0 }
     
-    func gramsDouble(preferred: PreferredUnits) -> Double {
-        UnitConversion.grams(
-            fromText: gramsText,
-            baseUnit: baseUnit,
-            fallback: baseGrams,
-            preferred: preferred
-        )
+    /// Weight currently typed in the field, or nil when it is not a positive
+    /// number. Returned in canonical grams (or ml), so imperial input is
+    /// converted exactly once, when the edit is committed.
+    func parsedGrams(preferred: PreferredUnits) -> Double? {
+        guard let value = UnitConversion.parseDecimal(gramsText), value > 0 else {
+            return nil
+        }
+        // Canonical value is rounded to the portion precision the API stores.
+        return UnitConversion.grams(fromDisplay: value, baseUnit: baseUnit, preferred: preferred)
     }
-    
+
+    /// Canonical weight used for saving: the committed value, or what is
+    /// currently typed when it is valid.
     func grams(preferred: PreferredUnits) -> Double {
-        gramsDouble(preferred: preferred)
+        parsedGrams(preferred: preferred) ?? appliedGrams
     }
-    
-    func ratio(preferred: PreferredUnits) -> Double {
-        gramsDouble(preferred: preferred) / baseGrams
+
+    /// Nutrition always reflects `appliedGrams`, the last committed weight.
+    var ratio: Double {
+        baseGrams > 0 ? appliedGrams / baseGrams : 0
     }
     
     /// Matched catalogue items are always derived from their unrounded per-100 g values.
@@ -135,7 +175,7 @@ struct EditableScanFood: Identifiable, Sendable {
     ) -> Double? {
         guard source.catalogCaloriesPer100g != nil, !hasManualNutritionEdit else { return nil }
         return UnitConversion.roundedForNutritionStorage(
-            (per100g ?? 0) * gramsDouble(preferred: preferred) / 100
+            (per100g ?? 0) * appliedGrams / 100
         )
     }
 
@@ -192,7 +232,7 @@ struct EditableScanFood: Identifiable, Sendable {
         }
 
         guard baseGrams > 0 else { return }
-        let ratioValue = ratio(preferred: preferred)
+        let ratioValue = ratio
         
         caloriesText = UnitConversion.formatEnergyValueText(kcal: baseCalories * ratioValue, preferred: preferred)
         if let base = source.protein {
@@ -215,24 +255,71 @@ struct EditableScanFood: Identifiable, Sendable {
         }
     }
     
-    mutating func scaleManualNutrition(
-        from previousGrams: Double,
-        to newGrams: Double,
-        preferred: PreferredUnits
-    ) {
-        guard hasManualNutritionEdit, previousGrams > 0, newGrams > 0 else {
+    /// Applies a committed weight and recalculates nutrition against it once.
+    /// Typing a weight only changes the text until this is called, so the
+    /// displayed macros never flicker per keystroke.
+    mutating func applyGrams(_ grams: Double, preferred: PreferredUnits) {
+        guard grams > 0 else { return }
+        appliedGrams = grams
+        appliedGramsText = gramsText
+
+        if hasManualNutritionEdit {
+            rescaleManualNutrition(preferred: preferred)
+        } else {
+            recalculateMacros(preferred: preferred)
+        }
+    }
+
+    private mutating func rescaleManualNutrition(preferred: PreferredUnits) {
+        // Older editing states may not carry a snapshot yet: take one from the
+        // values that were on screen for the applied weight.
+        if manualAnchorGrams == nil {
+            manualAnchorGrams = appliedGrams
+            manualCaloriesBase = UnitConversion.parseDecimal(caloriesText).map {
+                UnitConversion.energyToKcal($0, preferred: preferred)
+            }
+            manualProteinBase = UnitConversion.macroGrams(fromDisplay: proteinText, preferred: preferred)
+            manualFatBase = UnitConversion.macroGrams(fromDisplay: fatText, preferred: preferred)
+            manualCarbsBase = UnitConversion.macroGrams(fromDisplay: carbsText, preferred: preferred)
+        }
+
+        guard let anchor = manualAnchorGrams, anchor > 0 else {
             recalculateMacros(preferred: preferred)
             return
         }
 
-        let scale = newGrams / previousGrams
-        caloriesText = UnitConversion.formatEnergyValueText(
-            kcal: calories(preferred: preferred) * scale,
-            preferred: preferred
-        )
-        proteinText = Self.macroText(protein(preferred: preferred).map { $0 * scale }, preferred: preferred)
-        fatText = Self.macroText(fat(preferred: preferred).map { $0 * scale }, preferred: preferred)
-        carbsText = Self.macroText(carbs(preferred: preferred).map { $0 * scale }, preferred: preferred)
+        // Always scale from the manual snapshot at its own weight, never from
+        // the rounded text, so repeated edits cannot drift.
+        let scale = appliedGrams / anchor
+        if let base = manualCaloriesBase {
+            caloriesText = UnitConversion.formatEnergyValueText(
+                kcal: base * scale,
+                preferred: preferred
+            )
+        }
+        if let base = manualProteinBase {
+            proteinText = Self.macroText(base * scale, preferred: preferred)
+        }
+        if let base = manualFatBase {
+            fatText = Self.macroText(base * scale, preferred: preferred)
+        }
+        if let base = manualCarbsBase {
+            carbsText = Self.macroText(base * scale, preferred: preferred)
+        }
+    }
+
+    /// Remembers the manually entered nutrition together with the weight it
+    /// belongs to. Every later weight edit rescales from this snapshot.
+    mutating func captureManualAnchor(preferred: PreferredUnits) {
+        guard appliedGrams > 0 else { return }
+
+        manualAnchorGrams = appliedGrams
+        manualCaloriesBase = UnitConversion.parseDecimal(caloriesText).map {
+            UnitConversion.energyToKcal($0, preferred: preferred)
+        }
+        manualProteinBase = UnitConversion.macroGrams(fromDisplay: proteinText, preferred: preferred)
+        manualFatBase = UnitConversion.macroGrams(fromDisplay: fatText, preferred: preferred)
+        manualCarbsBase = UnitConversion.macroGrams(fromDisplay: carbsText, preferred: preferred)
     }
 
     private static func macroText(_ grams: Double?, preferred: PreferredUnits) -> String {
@@ -340,6 +427,28 @@ final class ScanResultViewModel {
         self.coordinator = coordinator
         self.prefsStore = prefsStore
         self.analyticsTracker = analyticsTracker
+        trackInitialAnalysisAnalytics()
+    }
+    
+    /// Measures how often scanning finds water and how often the result is
+    /// clipped, so the water flow can be monitored in production.
+    private func trackInitialAnalysisAnalytics() {
+        let waterCount = items.reduce(into: 0) { count, item in
+            switch item {
+            case .water:
+                count += 1
+            case .food(let food):
+                if food.isWaterTracking {
+                    count += 1
+                }
+            }
+        }
+        if waterCount > 0 {
+            analyticsTracker?.track(.waterDetected(count: waterCount, totalMl: totalWaterMl))
+        }
+        if showsItemLimitNotice {
+            analyticsTracker?.track(.scanResultTruncated(shown: items.count))
+        }
     }
     
     var selectedItems: [EditableScanResultItem] {
@@ -371,8 +480,21 @@ final class ScanResultViewModel {
         selectedFoodItems.map { $0.calories(preferred: preferredUnits) }.reduce(0, +)
     }
     
-    var totalGrams: Double {
-        selectedFoodItems.map { $0.grams(preferred: preferredUnits) }.reduce(0, +)
+    /// Food weight and liquid volume are different units and must not be added
+    /// together. Foods measured in millilitres are reported separately from
+    /// grams; water has its own total in the header.
+    var totalFoodGrams: Double {
+        selectedFoodItems
+            .filter { $0.baseUnit != "ml" }
+            .map(\.appliedGrams)
+            .reduce(0, +)
+    }
+    
+    var totalFoodMl: Int {
+        selectedFoodItems
+            .filter { $0.baseUnit == "ml" }
+            .map { Int($0.appliedGrams.rounded()) }
+            .reduce(0, +)
     }
     
     var totalCaloriesText: String {
@@ -383,12 +505,33 @@ final class ScanResultViewModel {
     }
     
     var totalGramsText: String {
-        UnitConversion.formatMacro(grams: totalGrams, preferred: preferredUnits)
+        UnitConversion.formatMacro(grams: totalFoodGrams, preferred: preferredUnits)
+    }
+    
+    var totalFoodMlText: String? {
+        totalFoodMl > 0 ? "\(totalFoodMl) ml" : nil
     }
 
     var totalWaterMl: Int {
         selectedWaterItems.compactMap(\.amountMl).reduce(0, +)
             + selectedBarcodeWaterItems.compactMap(\.waterAmountMl).reduce(0, +)
+    }
+    
+    /// The analysis endpoint returns at most eight items. When exactly eight
+    /// come back, the photo may have contained more, so the result screen says
+    /// so instead of silently hiding them.
+    var showsItemLimitNotice: Bool {
+        items.count >= Self.maxAnalysisItems
+    }
+    
+    private static let maxAnalysisItems = 8
+
+    /// True while the weight field does not contain a value that can be saved.
+    func hasInvalidWeight(_ item: EditableScanFood) -> Bool {
+        guard let value = UnitConversion.parseDecimal(item.gramsText) else {
+            return true
+        }
+        return value <= 0
     }
     
     func updateName(id: UUID, _ text: String) {
@@ -406,6 +549,7 @@ final class ScanResultViewModel {
         item.caloriesText = text
         item.hasManualProductEdit = true
         item.hasManualNutritionEdit = true
+        item.captureManualAnchor(preferred: preferredUnits)
         clearFieldError(for: id, field: "calories")
         items[index] = .food(item)
     }
@@ -423,6 +567,7 @@ final class ScanResultViewModel {
         }
         item.hasManualProductEdit = true
         item.hasManualNutritionEdit = true
+        item.captureManualAnchor(preferred: preferredUnits)
         let fieldName: String
         switch field {
         case .protein: fieldName = "protein"
@@ -433,18 +578,42 @@ final class ScanResultViewModel {
         items[index] = .food(item)
     }
     
+    /// Records what the person is typing. Nutrition is deliberately not
+    /// recomputed here: the field is committed once editing ends, so typing
+    /// "150" cannot produce intermediate 1 → 15 → 150 values or rounding drift.
     func updateGramsText(id: UUID, _ text: String) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         guard case .food(var item) = items[index] else { return }
-        let previousGrams = item.gramsDouble(preferred: preferredUnits)
         item.gramsText = text
         clearFieldError(for: id, field: "grams")
-        item.scaleManualNutrition(
-            from: previousGrams,
-            to: item.gramsDouble(preferred: preferredUnits),
-            preferred: preferredUnits
-        )
         items[index] = .food(item)
+    }
+
+    /// Applies the typed weight and recalculates nutrition against it.
+    /// Called when the weight field loses focus and before saving.
+    func commitGrams(id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        guard case .food(var item) = items[index] else { return }
+        // Nothing typed since the last commit: leave the stored weight alone.
+        guard item.gramsText != item.appliedGramsText else { return }
+        guard let grams = item.parsedGrams(preferred: preferredUnits) else { return }
+
+        if grams == item.appliedGrams {
+            // Same amount written differently (for example "100" vs "100.0"):
+            // adopt the text without touching the nutrition.
+            item.appliedGramsText = item.gramsText
+        } else {
+            item.applyGrams(grams, preferred: preferredUnits)
+        }
+        items[index] = .food(item)
+    }
+
+    /// Commits every weight field so a save cannot use stale amounts.
+    func commitAllGrams() {
+        for item in items {
+            guard case .food = item else { continue }
+            commitGrams(id: item.id)
+        }
     }
     
     func toggle(id: UUID) {
@@ -535,9 +704,61 @@ final class ScanResultViewModel {
 
     func setTrackingMode(id: UUID, _ mode: EditableScanFood.TrackingMode) {
         guard let index = items.firstIndex(where: { $0.id == id }), case .food(var item) = items[index] else { return }
+        let previous = item.trackingMode
+        guard previous != mode else { return }
         item.trackingMode = mode
+        if mode == .water, item.waterAmountMl == nil {
+            // Seed a valid volume from the committed weight when switching a
+            // food item to water, so the row does not open with an invalid 0.
+            let seed = Int(item.appliedGrams.rounded())
+            item.waterAmountMlText = String(WaterLimits.clamp(seed > 0 ? seed : 250))
+        }
         clearFieldError(for: id, field: "waterAmountMl")
         items[index] = .food(item)
+        analyticsTracker?.track(
+            .trackingTypeOverridden(
+                from: previous == .water ? "water" : "food",
+                to: mode == .water ? "water" : "food"
+            )
+        )
+    }
+
+    /// Turns a photo-detected water item into an editable food row so its type
+    /// can be corrected (for example when tea was classified as water). The
+    /// default remains water tracking until the person picks Food.
+    func convertWaterToFood(id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }),
+              case .water(let water) = items[index] else { return }
+
+        let amountMl = water.amountMl ?? 250
+        let item = FoodAnalysisItem(
+            name: "Water",
+            category: nil,
+            grams: Double(amountMl),
+            calories: 0,
+            protein: 0,
+            fat: 0,
+            carbs: 0,
+            unit: "ml",
+            imageUrl: nil,
+            confidence: water.confidence,
+            foodId: nil,
+            barcode: nil,
+            source: "ai",
+            aiCalories: 0,
+            catalogCalories: nil,
+            catalogCaloriesPer100g: nil,
+            catalogProteinPer100g: nil,
+            catalogFatPer100g: nil,
+            catalogCarbsPer100g: nil,
+            kind: "food"
+        )
+
+        var editable = EditableScanFood(item, preferred: preferredUnits)
+        editable.isSelected = water.isSelected
+        editable.trackingMode = .water
+        items[index] = .food(editable)
+        analyticsTracker?.track(.trackingTypeOverridden(from: "water", to: "food"))
     }
     
     func loadCategories() async {
@@ -570,7 +791,7 @@ final class ScanResultViewModel {
             errors.set(FormErrorMapper.message(for: FieldErrorCode.invalidValue.rawValue), for: "grams")
         }
         let calories = UnitConversion.parseDecimal(food.caloriesText)
-        if calories == nil || calories! <= 0 {
+        if calories == nil || calories! < 0 {
             errors.set(FormErrorMapper.message(for: FieldErrorCode.invalidValue.rawValue), for: "calories")
         }
         for (field, value) in [("protein", food.proteinText), ("fat", food.fatText), ("carbs", food.carbsText)] {
@@ -583,6 +804,9 @@ final class ScanResultViewModel {
 
     func addToDiary() async -> Bool {
         guard !isLoading else { return false }
+        // Apply any weight that is still focused so totals and the request use
+        // the same committed value the fields show.
+        commitAllGrams()
         let selected = selectedItems
         guard !selected.isEmpty else { return false }
         let foods = selectedFoodItems
@@ -715,8 +939,10 @@ final class ScanResultViewModel {
             return true
         }
         
+        let succeeded = selected.count - failed.count
+        analyticsTracker?.track(.partialSave(succeeded: succeeded, total: selected.count))
         error = .partialSave(
-            succeeded: selected.count - failed.count,
+            succeeded: succeeded,
             total: selected.count,
             failedNames: failed
         )
