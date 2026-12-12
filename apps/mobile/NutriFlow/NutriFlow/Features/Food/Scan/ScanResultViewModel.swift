@@ -724,8 +724,9 @@ final class ScanResultViewModel {
     }
 
     /// Turns a photo-detected water item into an editable food row so its type
-    /// can be corrected (for example when tea was classified as water). The
-    /// default remains water tracking until the person picks Food.
+    /// can be corrected (for example when tea was classified as water). The row
+    /// starts as a regular food so pressing "Not water?" already switches the
+    /// entry type; its volume is kept as the weight for rescaling.
     func convertWaterToFood(id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }),
               case .water(let water) = items[index] else { return }
@@ -756,7 +757,7 @@ final class ScanResultViewModel {
 
         var editable = EditableScanFood(item, preferred: preferredUnits)
         editable.isSelected = water.isSelected
-        editable.trackingMode = .water
+        editable.trackingMode = .food
         items[index] = .food(editable)
         analyticsTracker?.track(.trackingTypeOverridden(from: "water", to: "food"))
     }
