@@ -411,7 +411,6 @@ struct CategoryFoodsView: View {
             List {
                 Section {
                     Button(role: .destructive) {
-                        isChoosingDestination = false
                         updateCategories(to: nil)
                     } label: {
                         Label("Unassign Category", systemImage: "folder.badge.minus")
@@ -539,7 +538,6 @@ struct CategoryFoodsView: View {
         let categoryColor: Color = Color(hex: destination.color ?? "#1A7F37") ?? AppColors.accent
 
         return Button {
-            isChoosingDestination = false
             updateCategories(to: destination.id)
         } label: {
             HStack(spacing: 12) {
@@ -585,6 +583,7 @@ struct CategoryFoodsView: View {
             selectedFoodIDs.removeAll()
             isSelecting = false
             await onCategoriesChanged()
+            isChoosingDestination = false
         }
     }
 }
