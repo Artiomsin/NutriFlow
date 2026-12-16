@@ -36,6 +36,8 @@ function setup() {
     getById: mock(async () => ({ id: 'food-1' })),
     trackSelection: mock(async () => ({ ok: true })),
     createFood: mock(async () => ({ id: 'food-1' })),
+    updateFood: mock(async () => ({ id: 'food-1' })),
+    deleteFood: mock(async () => ({ id: 'food-1' })),
   };
   const foodAnalysisService = { analyzePhoto: mock(async () => []) };
   const uploadService = { upload: mock(async () => ({ id: 'upload-1' })) };
@@ -336,5 +338,22 @@ describe('FoodController catalog', () => {
     const dto = { name: 'Oats', caloriesPer100g: 389 };
     await controller.createFood(user, dto);
     expect(foodService.createFood).toHaveBeenCalledWith('user-1', dto);
+  });
+
+  it('updates a personal food for the caller', async () => {
+    const { controller, foodService } = setup();
+    const dto = { name: 'Renamed oats', caloriesPer100g: 400 };
+    await controller.updateFood(user, 'food-1', dto);
+    expect(foodService.updateFood).toHaveBeenCalledWith(
+      'user-1',
+      'food-1',
+      dto,
+    );
+  });
+
+  it('deletes a personal food for the caller', async () => {
+    const { controller, foodService } = setup();
+    await controller.deleteFood(user, 'food-1');
+    expect(foodService.deleteFood).toHaveBeenCalledWith('user-1', 'food-1');
   });
 });

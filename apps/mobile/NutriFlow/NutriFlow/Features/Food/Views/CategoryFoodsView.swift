@@ -11,6 +11,7 @@ struct CategoryFoodsView: View {
     @State private var isSelecting = false
     @State private var isChoosingDestination = false
     @State private var isShowingMoreSystemFoods = false
+    @State private var foodToEdit: CatalogFood?
 
     /// Number of system foods shown while the section is collapsed.
     private static let collapsedSystemFoodLimit = 5
@@ -350,6 +351,7 @@ struct CategoryFoodsView: View {
                             selectedFoodIDs: selectedFoodIDs,
                             loadsMoreWhenVisible: group.id == personalFoodGroups.last?.id,
                             onToggleSelection: toggleSelection,
+                            onEdit: { foodToEdit = $0 },
                             onReachEnd: {
                                 Task {
                                     await viewModel.loadMore()
@@ -405,58 +407,54 @@ struct CategoryFoodsView: View {
                 }
             }
         }
-        .sheet(isPresented: $isChoosingDestination) {
-            NavigationStack {
-                List {
-                    Section {
-                        Button(role: .destructive) {
-                            isChoosingDestination = false
-                            updateCategories(to: nil)
-                        } label: {
-                            Label("Unassign Category", systemImage: "folder.badge.minus")
-                        }
+        .navigationDestination(isPresented: $isChoosingDestination) {
+            List {
+                Section {
+                    Button(role: .destructive) {
+                        updateCategories(to: nil)
+                    } label: {
+                        Label("Unassign Category", systemImage: "folder.badge.minus")
                     }
+                }
 
-                    let filteredCategories = destinationCategories.filter {
-                        categorySearchText.isEmpty ||
-                        $0.name.localizedCaseInsensitiveContains(categorySearchText)
-                    }
+                let filteredCategories = destinationCategories.filter {
+                    categorySearchText.isEmpty ||
+                    $0.name.localizedCaseInsensitiveContains(categorySearchText)
+                }
 
-                    if !filteredCategories.filter(\.isPersonal).isEmpty {
-                        Section("My Categories") {
-                            ForEach(filteredCategories.filter(\.isPersonal)) { destination in
-                                categoryRow(destination)
-                            }
-                        }
-                    }
-
-                    if !filteredCategories.filter({ !$0.isPersonal }).isEmpty {
-                        Section("System Categories") {
-                            ForEach(filteredCategories.filter { !$0.isPersonal }) { destination in
-                                categoryRow(destination)
-                            }
+                if !filteredCategories.filter(\.isPersonal).isEmpty {
+                    Section("My Categories") {
+                        ForEach(filteredCategories.filter(\.isPersonal)) { destination in
+                            categoryRow(destination)
                         }
                     }
                 }
-                .listStyle(.insetGrouped)
-                .searchable(
-                    text: $categorySearchText,
-                    prompt: "Search categories"
-                )
-                .navigationTitle("Choose Category")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Cancel") {
-                            isChoosingDestination = false
+
+                if !filteredCategories.filter({ !$0.isPersonal }).isEmpty {
+                    Section("System Categories") {
+                        ForEach(filteredCategories.filter { !$0.isPersonal }) { destination in
+                            categoryRow(destination)
                         }
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .listStyle(.insetGrouped)
+            .searchable(
+                text: $categorySearchText,
+                prompt: "Search categories"
+            )
+            .navigationTitle("Choose Category")
+            .navigationBarTitleDisplayMode(.inline)
             .onDisappear {
                 categorySearchText = ""
+            }
+        }
+        .sheet(item: $foodToEdit) { food in
+            EditPersonalFoodView(
+                viewModel: viewModel.makeEditPersonalFoodViewModel(for: food)
+            ) {
+                await viewModel.load()
+                await onCategoriesChanged()
             }
         }
         .task {
@@ -481,18 +479,41 @@ struct CategoryFoodsView: View {
     private func foodRow(_ food: CatalogFood) -> some View {
         let canEdit = food.source == "user"
 
-        Button {
-            toggleSelection(food)
-        } label: {
-            CategoryFoodCard(
-                food: food,
-                isSelecting: isSelecting,
-                isSelected: selectedFoodIDs.contains(food.id),
-                accentColor: categoryAccentColor
-            )
+        ZStack(alignment: .topTrailing) {
+            Button {
+                toggleSelection(food)
+            } label: {
+                CategoryFoodCard(
+                    food: food,
+                    isSelecting: isSelecting,
+                    isSelected: selectedFoodIDs.contains(food.id),
+                    accentColor: categoryAccentColor,
+                    reservesEditSpace: canEdit && !isSelecting
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(!canEdit)
+
+            if canEdit && !isSelecting {
+                Button {
+                    foodToEdit = food
+                } label: {
+                    Label("Edit", systemImage: "pencil")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppColors.accent)
+                        .labelStyle(.iconOnly)
+                        .frame(width: 32, height: 32)
+                        .background(AppColors.background, in: Circle())
+                        .overlay {
+                            Circle()
+                                .stroke(AppColors.border, lineWidth: 1)
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Edit \(food.name)")
+                .padding(10)
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(!canEdit)
         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
@@ -517,7 +538,6 @@ struct CategoryFoodsView: View {
         let categoryColor: Color = Color(hex: destination.color ?? "#1A7F37") ?? AppColors.accent
 
         return Button {
-            isChoosingDestination = false
             updateCategories(to: destination.id)
         } label: {
             HStack(spacing: 12) {
@@ -563,6 +583,7 @@ struct CategoryFoodsView: View {
             selectedFoodIDs.removeAll()
             isSelecting = false
             await onCategoriesChanged()
+            isChoosingDestination = false
         }
     }
 }
@@ -581,31 +602,58 @@ private struct PersonalFoodCategorySection: View {
     let selectedFoodIDs: Set<String>
     let loadsMoreWhenVisible: Bool
     let onToggleSelection: (CatalogFood) -> Void
+    let onEdit: (CatalogFood) -> Void
     let onReachEnd: () -> Void
 
     var body: some View {
         Section {
             ForEach(group.foods) { food in
-                Button {
-                    onToggleSelection(food)
-                } label: {
-                    let category = food.categoryId.flatMap { categoriesByID[$0] }
-                    let categoryColor = category.flatMap {
-                        Color(hex: $0.color ?? "#1A7F37")
-                    } ?? group.color
+                ZStack(alignment: .topTrailing) {
+                    Button {
+                        onToggleSelection(food)
+                    } label: {
+                        let category = food.categoryId.flatMap { categoriesByID[$0] }
+                        let categoryColor = category.flatMap {
+                            Color(hex: $0.color ?? "#1A7F37")
+                        } ?? group.color
 
-                    CategoryFoodCard(
-                        food: food,
-                        isSelecting: isSelecting,
-                        isSelected: selectedFoodIDs.contains(food.id),
-                        accentColor: categoryColor,
-                        showsCategory: true,
-                        categoryDisplayName: category?.name,
-                        categoryIcon: category?.icon,
-                        categoryColor: categoryColor
-                    )
+                        CategoryFoodCard(
+                            food: food,
+                            isSelecting: isSelecting,
+                            isSelected: selectedFoodIDs.contains(food.id),
+                            accentColor: categoryColor,
+                            showsCategory: true,
+                            categoryDisplayName: category?.name,
+                            categoryIcon: category?.icon,
+                            categoryColor: categoryColor,
+                            reservesEditSpace: !isSelecting
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+
+                    // The pencil is a sibling of the selection button, so it
+                    // stays independently tappable while appearing inside the card.
+                    if !isSelecting {
+                        Button {
+                            onEdit(food)
+                        } label: {
+                            Label("Edit", systemImage: "pencil")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppColors.accent)
+                                .labelStyle(.iconOnly)
+                                .frame(width: 32, height: 32)
+                                .background(AppColors.background, in: Circle())
+                                .overlay {
+                                    Circle()
+                                        .stroke(AppColors.border, lineWidth: 1)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Edit \(food.name)")
+                        .padding(10)
+                    }
                 }
-                .buttonStyle(.plain)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)

@@ -1023,3 +1023,323 @@ describe('FoodService servings', () => {
     );
   });
 });
+
+describe('FoodService personal food update/delete', () => {
+  it('updates name, photo, category and per-100g nutrition of an owned food', async () => {
+    const user = await createUser(tx);
+    const category = await createCategory(tx, 'Breakfasts', user.id);
+    const food = await createCatalogFood(tx, {
+      name: 'Old oats',
+      source: 'user',
+      createdBy: user.id,
+      caloriesPer100g: 389,
+      proteinPer100g: 17,
+      fatPer100g: 7,
+      carbsPer100g: 66,
+    });
+
+    const updated = await service.updateFood(user.id, food.id, {
+      name: 'New oats',
+      categoryId: category.id,
+      caloriesPer100g: 400,
+      proteinPer100g: 18,
+      imageUrl: '/api/uploads/oats-photo',
+    });
+
+    // Fields left out of the patch keep their previous values.
+    expect(updated).toMatchObject({
+      id: food.id,
+      name: 'New oats',
+      categoryId: category.id,
+      caloriesPer100g: 400,
+      proteinPer100g: 18,
+      fatPer100g: 7,
+      carbsPer100g: 66,
+      imageUrl: '/api/uploads/oats-photo',
+      source: 'user',
+      createdBy: user.id,
+    });
+    expect(Array.isArray(updated.servings)).toBe(true);
+
+    const [row] = await tx.select().from(foods).where(eq(foods.id, food.id));
+    expect(row).toMatchObject({
+      name: 'New oats',
+      categoryId: category.id,
+      caloriesPer100g: 400,
+    });
+  });
+
+  it('clears the category and photo with explicit nulls', async () => {
+    const user = await createUser(tx);
+    const category = await createCategory(tx, 'Clearable', user.id);
+    const food = await createCatalogFood(tx, {
+      name: 'Clearable food',
+      source: 'user',
+      createdBy: user.id,
+      categoryId: category.id,
+      imageUrl: '/api/uploads/old-photo',
+    });
+
+    const updated = await service.updateFood(user.id, food.id, {
+      categoryId: null,
+      imageUrl: null,
+    });
+
+    expect(updated.categoryId).toBeNull();
+    expect(updated.imageUrl).toBeNull();
+  });
+
+  it('accepts an empty patch and returns the food unchanged', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'Untouched',
+      source: 'user',
+      createdBy: user.id,
+      caloriesPer100g: 120,
+    });
+
+    const updated = await service.updateFood(user.id, food.id, {});
+
+    expect(updated).toMatchObject({
+      id: food.id,
+      name: 'Untouched',
+      caloriesPer100g: 120,
+    });
+  });
+
+  it('editing a fork leaves the catalog original untouched', async () => {
+    const user = await createUser(tx);
+    const catalog = await createCatalogFood(tx, {
+      name: 'Chicken breast',
+      source: 'system',
+      caloriesPer100g: 165,
+      proteinPer100g: 31,
+    });
+    const fork = await createCatalogFood(tx, {
+      name: 'Chicken breast',
+      source: 'user',
+      createdBy: user.id,
+      caloriesPer100g: 165,
+      proteinPer100g: 31,
+      forkedFromId: catalog.id,
+    });
+
+    await service.updateFood(user.id, fork.id, {
+      name: 'My chicken',
+      caloriesPer100g: 180,
+    });
+
+    const [catalogRow] = await tx
+      .select()
+      .from(foods)
+      .where(eq(foods.id, catalog.id));
+    expect(catalogRow).toMatchObject({
+      name: 'Chicken breast',
+      caloriesPer100g: 165,
+      source: 'system',
+      createdBy: null,
+    });
+
+    const [forkRow] = await tx
+      .select()
+      .from(foods)
+      .where(eq(foods.id, fork.id));
+    expect(forkRow).toMatchObject({
+      name: 'My chicken',
+      caloriesPer100g: 180,
+      forkedFromId: catalog.id,
+    });
+  });
+
+  it("rejects updating a catalog food, another user's food and a foreign category", async () => {
+    const owner = await createUser(tx);
+    const intruder = await createUser(tx);
+
+    const catalog = await createCatalogFood(tx, {
+      name: 'Catalog oats',
+      source: 'system',
+      caloriesPer100g: 389,
+    });
+    expect(
+      service.updateFood(owner.id, catalog.id, { caloriesPer100g: 1 }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    const owned = await createCatalogFood(tx, {
+      name: 'Owner-only',
+      source: 'user',
+      createdBy: owner.id,
+      caloriesPer100g: 100,
+    });
+    expect(
+      service.updateFood(intruder.id, owned.id, { caloriesPer100g: 1 }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    const foreignCategory = await createCategory(
+      tx,
+      'Foreign pantry',
+      intruder.id,
+    );
+    expect(
+      service.updateFood(owner.id, owned.id, {
+        categoryId: foreignCategory.id,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    const [catalogRow] = await tx
+      .select()
+      .from(foods)
+      .where(eq(foods.id, catalog.id));
+    expect(catalogRow?.caloriesPer100g).toBe(389);
+
+    const [ownedRow] = await tx
+      .select()
+      .from(foods)
+      .where(eq(foods.id, owned.id));
+    expect(ownedRow).toMatchObject({
+      caloriesPer100g: 100,
+      categoryId: null,
+    });
+  });
+
+  it('does not rewrite diary history when per-100g nutrition changes', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'History chicken',
+      source: 'user',
+      createdBy: user.id,
+      caloriesPer100g: 165,
+      proteinPer100g: 31,
+    });
+
+    const entry = await service.create(user.id, {
+      name: 'History chicken',
+      foodId: food.id,
+      grams: 200,
+      calories: 999,
+      date: '2026-03-01',
+    });
+    expect(entry!.calories).toBe(330);
+
+    await service.updateFood(user.id, food.id, { caloriesPer100g: 200 });
+
+    const [entryRow] = await tx
+      .select()
+      .from(foodEntries)
+      .where(eq(foodEntries.id, entry!.id));
+    expect(entryRow).toMatchObject({
+      name: 'History chicken',
+      calories: 330,
+      foodId: food.id,
+    });
+    expect(await summaryCalories(user.id, '2026-03-01')).toBe(330);
+  });
+
+  it('deletes an owned food but keeps diary entries, summary and serving templates', async () => {
+    const user = await createUser(tx);
+    const food = await createCatalogFood(tx, {
+      name: 'Removable',
+      source: 'user',
+      createdBy: user.id,
+      caloriesPer100g: 100,
+      proteinPer100g: 10,
+    });
+
+    const entry = await service.create(user.id, {
+      name: 'Removable',
+      foodId: food.id,
+      grams: 250,
+      calories: 1,
+      date: '2026-03-02',
+    });
+    expect(entry!.calories).toBe(250);
+
+    const serving = await service.addServing(user.id, food.id, {
+      name: '1 portion',
+      grams: 250,
+    });
+    expect(await summaryCalories(user.id, '2026-03-02')).toBe(250);
+    expect((await statsFor(user.id, food.id))?.frequency).toBe(1);
+
+    const result = await service.deleteFood(user.id, food.id);
+    expect(result).toEqual({ id: food.id });
+
+    const [foodRow] = await tx
+      .select()
+      .from(foods)
+      .where(eq(foods.id, food.id));
+    expect(foodRow).toBeUndefined();
+
+    // The diary entry survives as a nutrition snapshot with its link cleared.
+    const [entryRow] = await tx
+      .select()
+      .from(foodEntries)
+      .where(eq(foodEntries.id, entry!.id));
+    expect(entryRow).toMatchObject({
+      name: 'Removable',
+      calories: 250,
+      foodId: null,
+    });
+    expect(await summaryCalories(user.id, '2026-03-02')).toBe(250);
+
+    const today = await service.getToday(user.id, '2026-03-02');
+    expect(today).toHaveLength(1);
+    expect(today[0]).toMatchObject({
+      name: 'Removable',
+      calories: 250,
+      foodId: null,
+    });
+
+    // Usage stats and serving links for the food are gone; the reusable
+    // template itself remains for the foods it is also attached to.
+    expect(await statsFor(user.id, food.id)).toBeUndefined();
+
+    const links = await tx
+      .select()
+      .from(personalServingFoodLinks)
+      .where(eq(personalServingFoodLinks.foodId, food.id));
+    expect(links).toHaveLength(0);
+
+    const [template] = await tx
+      .select()
+      .from(personalServingTemplates)
+      .where(eq(personalServingTemplates.id, serving.id));
+    expect(template).toBeDefined();
+  });
+
+  it("rejects deleting a catalog food, another user's food and a missing food", async () => {
+    const owner = await createUser(tx);
+    const intruder = await createUser(tx);
+
+    const catalog = await createCatalogFood(tx, {
+      name: 'Undeletable catalog',
+      source: 'system',
+    });
+    expect(service.deleteFood(owner.id, catalog.id)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+
+    const owned = await createCatalogFood(tx, {
+      name: "Someone else's",
+      source: 'user',
+      createdBy: owner.id,
+    });
+    expect(service.deleteFood(intruder.id, owned.id)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(service.deleteFood(owner.id, randomUUID())).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+
+    const [catalogRow] = await tx
+      .select()
+      .from(foods)
+      .where(eq(foods.id, catalog.id));
+    expect(catalogRow).toBeDefined();
+
+    const [ownedRow] = await tx
+      .select()
+      .from(foods)
+      .where(eq(foods.id, owned.id));
+    expect(ownedRow).toBeDefined();
+  });
+});

@@ -463,6 +463,40 @@ struct BulkUpdateFoodCategoryResponse: Codable, Sendable {
     let categoryId: String?
 }
 
+
+struct UpdatePersonalFoodRequest: Encodable, Sendable {
+    let name: String?
+    let categoryId: String?
+    let categoryChanged: Bool
+    let caloriesPer100g: Double?
+    let proteinPer100g: Double?
+    let fatPer100g: Double?
+    let carbsPer100g: Double?
+    let imageUrl: String?
+    let imageChanged: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case name, categoryId, caloriesPer100g, proteinPer100g
+        case fatPer100g, carbsPer100g, imageUrl
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+
+        try container.encodeIfPresent(name, forKey: .name)
+        if categoryChanged {
+            try container.encode(categoryId, forKey: .categoryId)
+        }
+        try container.encodeIfPresent(caloriesPer100g, forKey: .caloriesPer100g)
+        try container.encodeIfPresent(proteinPer100g, forKey: .proteinPer100g)
+        try container.encodeIfPresent(fatPer100g, forKey: .fatPer100g)
+        try container.encodeIfPresent(carbsPer100g, forKey: .carbsPer100g)
+        if imageChanged {
+            try container.encode(imageUrl, forKey: .imageUrl)
+        }
+    }
+}
+
 struct CreateCatalogFoodRequest: Codable, Sendable {
     let name: String
     let categoryId: String?

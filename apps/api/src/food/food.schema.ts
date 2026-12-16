@@ -147,6 +147,23 @@ export const createFoodSchema = z.object({
 
 export type CreateFoodDto = z.infer<typeof createFoodSchema>;
 
+// A patch of a personal food ("My Foods"). Omission leaves a field unchanged
+// while null explicitly clears the category or the photo. Barcode and
+// servings are deliberately absent: a barcode is an identifier that feeds
+// lookups and caches, and portions are managed through the servings routes
+// so a reusable personal portion stays shared between foods.
+export const updateFoodSchema = z.object({
+  name: z.string().min(1).max(255).optional(),
+  categoryId: z.string().uuid().nullable().optional(),
+  caloriesPer100g: nutritionNumber(1000).optional(),
+  proteinPer100g: nutritionNumber(100).optional(),
+  fatPer100g: nutritionNumber(100).optional(),
+  carbsPer100g: nutritionNumber(100).optional(),
+  imageUrl: z.string().max(500).nullable().optional(),
+});
+
+export type UpdateFoodDto = z.infer<typeof updateFoodSchema>;
+
 // ── Food Servings (portions of a product) ───────────────────────
 
 // A personal portion on top of the catalog ones. Stricter than the

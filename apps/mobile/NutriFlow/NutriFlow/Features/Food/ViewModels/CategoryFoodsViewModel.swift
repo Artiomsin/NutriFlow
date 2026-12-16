@@ -19,6 +19,8 @@ final class CategoryFoodsViewModel {
 
     @ObservationIgnored private let categoryID: String?
     @ObservationIgnored private let service: FoodServiceProtocol
+    @ObservationIgnored private weak var coordinator: AppCoordinator?
+    @ObservationIgnored private let analyticsTracker: AnalyticsTracking?
     @ObservationIgnored private let pageSize = 100
 
     /// A smaller first page shortens the wait before real rows replace the
@@ -26,14 +28,27 @@ final class CategoryFoodsViewModel {
     @ObservationIgnored private let firstPageSize = 30
     @ObservationIgnored private var nextOffset = 0
 
-    init(category: FoodCategory, service: FoodServiceProtocol) {
+    init(category: FoodCategory, service: FoodServiceProtocol, coordinator: AppCoordinator? = nil, analyticsTracker: AnalyticsTracking? = nil) {
         self.categoryID = category.id
         self.service = service
+        self.coordinator = coordinator
+        self.analyticsTracker = analyticsTracker
     }
 
-    init(categoryID: String?, service: FoodServiceProtocol) {
+    init(categoryID: String?, service: FoodServiceProtocol, coordinator: AppCoordinator? = nil, analyticsTracker: AnalyticsTracking? = nil) {
         self.categoryID = categoryID
         self.service = service
+        self.coordinator = coordinator
+        self.analyticsTracker = analyticsTracker
+    }
+
+    func makeEditPersonalFoodViewModel(for food: CatalogFood) -> EditPersonalFoodViewModel {
+        EditPersonalFoodViewModel(
+            food: food,
+            foodService: service,
+            coordinator: coordinator,
+            analyticsTracker: analyticsTracker
+        )
     }
 
     func load() async {

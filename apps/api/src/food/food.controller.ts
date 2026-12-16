@@ -33,6 +33,7 @@ import {
   createFoodEntrySchema,
   updateFoodEntrySchema,
   createFoodSchema,
+  updateFoodSchema,
   createFoodServingSchema,
   updateFoodServingSchema,
   createPersonalServingSchema,
@@ -55,6 +56,7 @@ import type {
   CreateFoodEntryDto,
   UpdateFoodEntryDto,
   CreateFoodDto,
+  UpdateFoodDto,
   CreateFoodServingDto,
   UpdateFoodServingDto,
   CreatePersonalServingDto,
@@ -438,5 +440,24 @@ export class FoodController {
     @Body(new ZodValidationPipe(createFoodSchema)) data: CreateFoodDto,
   ) {
     return this.foodService.createFood(user.userId, data);
+  }
+
+  // ── Personal Food (edit / remove from "My Foods") ─────────────
+
+  @Patch('foods/:id')
+  updateFood(
+    @User() user: AuthPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateFoodSchema)) data: UpdateFoodDto,
+  ) {
+    return this.foodService.updateFood(user.userId, id, data);
+  }
+
+  @Delete('foods/:id')
+  deleteFood(
+    @User() user: AuthPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.foodService.deleteFood(user.userId, id);
   }
 }

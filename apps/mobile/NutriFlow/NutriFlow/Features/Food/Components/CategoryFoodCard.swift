@@ -12,6 +12,7 @@ struct CategoryFoodCard: View {
     let categoryDisplayName: String?
     let categoryIcon: String?
     let categoryColor: Color?
+    let reservesEditSpace: Bool
 
     init(
         food: CatalogFood,
@@ -21,7 +22,8 @@ struct CategoryFoodCard: View {
         showsCategory: Bool = false,
         categoryDisplayName: String? = nil,
         categoryIcon: String? = nil,
-        categoryColor: Color? = nil
+        categoryColor: Color? = nil,
+        reservesEditSpace: Bool = false
     ) {
         self.food = food
         self.isSelecting = isSelecting
@@ -31,6 +33,7 @@ struct CategoryFoodCard: View {
         self.categoryDisplayName = categoryDisplayName
         self.categoryIcon = categoryIcon
         self.categoryColor = categoryColor
+        self.reservesEditSpace = reservesEditSpace
     }
 
     private var isPersonal: Bool {
@@ -69,6 +72,7 @@ struct CategoryFoodCard: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(AppColors.textPrimary)
                     .lineLimit(2)
+                    .padding(.trailing, reservesEditSpace ? 40 : 0)
 
                 HStack(spacing: 6) {
                     Text(isPersonal ? "Personal" : "System")

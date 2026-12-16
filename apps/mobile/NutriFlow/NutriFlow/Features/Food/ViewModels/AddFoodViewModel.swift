@@ -213,11 +213,11 @@ final class AddFoodViewModel: Identifiable {
     func makeCategoryFoodsViewModel(
         for category: FoodCategory
     ) -> CategoryFoodsViewModel {
-        CategoryFoodsViewModel(category: category, service: service)
+        CategoryFoodsViewModel(category: category, service: service, coordinator: coordinator, analyticsTracker: analyticsTracker)
     }
 
     func makeAllPersonalDishesViewModel() -> CategoryFoodsViewModel {
-        CategoryFoodsViewModel(categoryID: nil, service: service)
+        CategoryFoodsViewModel(categoryID: nil, service: service, coordinator: coordinator, analyticsTracker: analyticsTracker)
     }
 
     func createCategory(named name: String, icon: String? = nil, color: String? = nil) async -> FoodCategory? {

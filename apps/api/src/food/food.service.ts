@@ -42,6 +42,7 @@ import type {
   CreateFoodEntryDto,
   UpdateFoodEntryDto,
   CreateFoodDto,
+  UpdateFoodDto,
   CreateFoodCategoryDto,
   UpdateFoodCategoryDto,
   CreateFoodServingDto,
@@ -187,6 +188,19 @@ export class FoodService {
     return and(
       eq(foodCategories.id, id),
       eq(foodCategories.createdBy, userId),
+    )!;
+  }
+
+  /**
+   * Every write of a personal food goes through the owner scope. A shared
+   * catalog product and another person's food are reported as missing,
+   * never as forbidden, so ids cannot be probed across users.
+   */
+  private foodOwnershipClause(userId: string, id: string): SQL {
+    return and(
+      eq(foods.id, id),
+      eq(foods.source, 'user'),
+      eq(foods.createdBy, userId),
     )!;
   }
 
@@ -2242,6 +2256,100 @@ export class FoodService {
     }
 
     return result;
+  }
+
+  /**
+   * Edits a personal food in "My Foods": name, photo, category and the
+   * per-100g nutrition the product carries as its base. Only a food the
+   * caller owns can change — a catalog original behind a fork is never
+   * touched. Diary entries keep the totals they were saved with; the new
+   * base applies to future entries, exactly like an explicit nutrition
+   * correction through the entry editor.
+   */
+  async updateFood(userId: string, id: string, data: UpdateFoodDto) {
+    return this.db.transaction(async (tx) => {
+      const [food] = await tx
+        .select()
+        .from(foods)
+        .where(this.foodOwnershipClause(userId, id))
+        .limit(1);
+
+      if (!food) throw new NotFoundException('Food not found');
+
+      // A named category must be one the caller may use; null detaches.
+      if (data.categoryId) {
+        await this.assertVisibleCategory(tx, userId, data.categoryId);
+      }
+
+      const updates: {
+        name?: string;
+        categoryId?: string | null;
+        caloriesPer100g?: number;
+        proteinPer100g?: number;
+        fatPer100g?: number;
+        carbsPer100g?: number;
+        imageUrl?: string | null;
+        updatedAt?: Date;
+      } = {};
+
+      if (data.name !== undefined) updates.name = data.name;
+      if (data.categoryId !== undefined) updates.categoryId = data.categoryId;
+      if (data.caloriesPer100g !== undefined) {
+        updates.caloriesPer100g = data.caloriesPer100g;
+      }
+      if (data.proteinPer100g !== undefined) {
+        updates.proteinPer100g = data.proteinPer100g;
+      }
+      if (data.fatPer100g !== undefined) updates.fatPer100g = data.fatPer100g;
+      if (data.carbsPer100g !== undefined) {
+        updates.carbsPer100g = data.carbsPer100g;
+      }
+      if (data.imageUrl !== undefined) updates.imageUrl = data.imageUrl;
+
+      if (Object.keys(updates).length === 0) {
+        const servings = await this.listServings(food.id, userId, tx);
+        return { ...food, servings };
+      }
+
+      updates.updatedAt = new Date();
+
+      const [updated] = await tx
+        .update(foods)
+        .set(updates)
+        .where(this.foodOwnershipClause(userId, id))
+        .returning();
+
+      if (!updated) throw new NotFoundException('Food not found');
+
+      const servings = await this.listServings(updated.id, userId, tx);
+
+      return { ...updated, servings };
+    });
+  }
+
+  /**
+   * Removes a personal food from "My Foods" — and only from there. Diary
+   * entries keep their saved name and nutrition snapshot: their foodId is
+   * declared ON DELETE SET NULL, so history survives with the link cleared
+   * and daily summaries stay untouched. Serving links and usage stats for
+   * the food cascade away; reusable portion templates themselves survive
+   * for the other foods they are attached to.
+   */
+  async deleteFood(userId: string, id: string) {
+    const [deleted] = await this.db
+      .delete(foods)
+      .where(this.foodOwnershipClause(userId, id))
+      .returning({ id: foods.id, barcode: foods.barcode });
+
+    if (!deleted) throw new NotFoundException('Food not found');
+
+    // A freshly removed product must stop answering barcode lookups, even
+    // when a previous scan cached it.
+    if (deleted.barcode) {
+      await this.barcodeLookup.invalidate(deleted.barcode, userId);
+    }
+
+    return { id: deleted.id };
   }
 
   /** Records a user's product pick/add so frequently chosen items

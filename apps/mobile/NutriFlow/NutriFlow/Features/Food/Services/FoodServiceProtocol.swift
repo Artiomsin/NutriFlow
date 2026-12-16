@@ -77,6 +77,11 @@ protocol FoodServiceProtocol: Sendable {
 
     func createCatalogFood(_ request: CreateCatalogFoodRequest) async throws -> CatalogFood
 
+    @discardableResult
+    func updateFood(id: String, request: UpdatePersonalFoodRequest) async throws -> CatalogFood
+
+    func deleteFood(id: String) async throws
+
     func createServing(
         foodID: String,
         name: String,

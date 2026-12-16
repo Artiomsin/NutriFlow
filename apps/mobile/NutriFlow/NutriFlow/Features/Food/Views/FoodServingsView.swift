@@ -159,10 +159,14 @@ struct FoodServingsView: View {
                         color: .blue
                     )
 
+                    Spacer(minLength: 2)
+
                     Text("per 100 g")
                         .font(.caption2)
                         .foregroundStyle(AppColors.textTertiary)
-                        .padding(.leading, 2)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .layoutPriority(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -255,7 +259,8 @@ struct FoodServingsView: View {
             .padding(.vertical, 3)
             .background(color.opacity(0.12), in: .capsule)
             .lineLimit(1)
-            .minimumScaleFactor(0.85)
+            .fixedSize(horizontal: true, vertical: false)
+            .layoutPriority(1)
     }
 
     private var loadingState: some View {

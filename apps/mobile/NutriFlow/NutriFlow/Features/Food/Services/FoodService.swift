@@ -210,6 +210,23 @@ final class FoodService: FoodServiceProtocol, Sendable {
         return try await client.send(apiRequest)
     }
 
+    func updateFood(id: String, request: UpdatePersonalFoodRequest) async throws -> CatalogFood {
+        let apiRequest = APIRequest(
+            path: FoodEndpoints.updateFood(id: id),
+            method: .PATCH,
+            body: request
+        )
+        return try await client.send(apiRequest)
+    }
+
+    func deleteFood(id: String) async throws {
+        let request = APIRequest<NeverBody>(
+            path: FoodEndpoints.deleteFood(id: id),
+            method: .DELETE
+        )
+        try await client.sendVoid(request)
+    }
+
     func createServing(
         foodID: String,
         name: String,
