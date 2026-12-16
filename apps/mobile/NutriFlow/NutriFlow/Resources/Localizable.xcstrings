@@ -549,6 +549,41 @@
         }
       }
     },
+    "%lld personal portions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld личные порции"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld личных порций"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld личная порция"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld личных порций"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld portion" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -757,6 +792,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 прикреплённый продукт"
+          }
+        }
+      }
+    },
+    "1 personal portion" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 личная порция"
           }
         }
       }
@@ -998,17 +1044,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Уведомления о достижениях"
-          }
-        }
-      }
-    },
-    "AI estimate" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Оценка ИИ"
           }
         }
       }
@@ -1288,6 +1323,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Возраст"
+          }
+        }
+      }
+    },
+    "AI estimate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оценка ИИ"
           }
         }
       }
@@ -2091,6 +2137,17 @@
         }
       }
     },
+    "Calories per 100 g cannot exceed 1000." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Калорийность на 100 г не может превышать 1000."
+          }
+        }
+      }
+    },
     "Camera access denied" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2295,6 +2352,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сменить тип этой записи воды на еду"
+          }
+        }
+      }
+    },
+    "Changes apply to new entries. Entries already logged keep their saved values." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения применятся к новым записям. Записи, уже добавленные в дневник, сохранят свои значения."
           }
         }
       }
@@ -2603,6 +2671,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Комфортный диапазон"
+          }
+        }
+      }
+    },
+    "Configure" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Настроить"
           }
         }
       }
@@ -3291,6 +3369,17 @@
         }
       }
     },
+    "Delete from My Foods" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить из моих блюд"
+          }
+        }
+      }
+    },
     "Delete portion" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3298,6 +3387,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить порцию"
+          }
+        }
+      }
+    },
+    "Delete this food?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить это блюдо?"
           }
         }
       }
@@ -3439,6 +3539,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Съедено"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Изменить"
           }
         }
       }
@@ -7549,6 +7659,17 @@
         }
       }
     },
+    "Nutritional value per 100 g" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пищевая ценность на 100 г"
+          }
+        }
+      }
+    },
     "Off pace" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7610,6 +7731,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Только вы можете редактировать или удалять их."
+          }
+        }
+      }
+    },
+    "Open portions" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Открыть порции"
           }
         }
       }
@@ -8071,13 +8202,12 @@
         }
       }
     },
-    "Product portions" : {
-      "extractionState" : "manual",
+    "Portions: %lld" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Порции продукта"
+            "state" : "machine_translated",
+            "value" : "Порций: %lld"
           }
         }
       }
@@ -8155,6 +8285,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Фото продукта"
+          }
+        }
+      }
+    },
+    "Product portions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порции продукта"
           }
         }
       }
@@ -8466,6 +8607,17 @@
         }
       }
     },
+    "Remove photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать фото"
+          }
+        }
+      }
+    },
     "Remove portion from this food?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8473,6 +8625,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Убрать порцию из этого продукта?"
+          }
+        }
+      }
+    },
+    "Removes the current photo when you save" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Удалить текущее фото при сохранении"
           }
         }
       }
@@ -9936,6 +10098,17 @@
         }
       }
     },
+    "This food will be removed from My Foods. Entries already logged in your diary will stay unchanged." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Блюдо будет убрано из раздела «Мои блюда». Записи, уже добавленные в дневник, останутся без изменений."
+          }
+        }
+      }
+    },
     "This is an estimate based on your current weight, target, and selected pace." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10479,6 +10652,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Значение"
+          }
+        }
+      }
+    },
+    "Value per 100 g cannot exceed 100." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Значение на 100 г не может превышать 100."
           }
         }
       }

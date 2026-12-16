@@ -183,6 +183,31 @@ final class MockFoodService: FoodServiceProtocol {
     func createCatalogFood(_ request: CreateCatalogFoodRequest) async throws -> CatalogFood {
         CatalogFood(id: UUID().uuidString, name: request.name, categoryId: request.categoryId, categoryName: nil, brand: nil, caloriesPer100g: request.caloriesPer100g, proteinPer100g: request.proteinPer100g, fatPer100g: request.fatPer100g, carbsPer100g: request.carbsPer100g, barcode: request.barcode, imageUrl: request.imageUrl, source: "user", createdBy: nil, createdAt: "", updatedAt: "", servings: request.servings?.map { FoodServing(id: UUID().uuidString, foodId: "", name: $0.name, grams: $0.grams, createdAt: nil) })
     }
+    func updateFood(id: String, request: UpdatePersonalFoodRequest) async throws -> CatalogFood {
+        let foods = try await getPopularFood()
+        let base = foodById ?? foods.first { $0.id == id } ?? CatalogFood(id: id, name: "Mock Food", categoryId: nil, categoryName: nil, brand: nil, caloriesPer100g: 100, proteinPer100g: 10, fatPer100g: 5, carbsPer100g: 10, barcode: nil, imageUrl: nil, source: "user", createdBy: "1", createdAt: "", updatedAt: "", servings: nil)
+        return CatalogFood(
+            id: base.id,
+            name: request.name ?? base.name,
+            categoryId: request.categoryChanged ? request.categoryId : base.categoryId,
+            categoryName: request.categoryChanged ? nil : base.categoryName,
+            brand: base.brand,
+            caloriesPer100g: request.caloriesPer100g ?? base.caloriesPer100g,
+            proteinPer100g: request.proteinPer100g ?? base.proteinPer100g,
+            fatPer100g: request.fatPer100g ?? base.fatPer100g,
+            carbsPer100g: request.carbsPer100g ?? base.carbsPer100g,
+            barcode: base.barcode,
+            imageUrl: request.imageChanged ? request.imageUrl : base.imageUrl,
+            source: base.source,
+            createdBy: base.createdBy,
+            createdAt: base.createdAt,
+            updatedAt: base.updatedAt,
+            servings: base.servings
+        )
+    }
+
+    func deleteFood(id: String) async throws { }
+
     func createServing(
         foodID: String,
         name: String,

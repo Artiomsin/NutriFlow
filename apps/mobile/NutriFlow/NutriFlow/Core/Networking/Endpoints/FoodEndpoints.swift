@@ -87,6 +87,14 @@ enum FoodEndpoints {
         "/foods/\(EndpointPath.component(id))"
     }
 
+    static func updateFood(id: String) -> String {
+        "/foods/\(EndpointPath.component(id))"
+    }
+
+    static func deleteFood(id: String) -> String {
+        "/foods/\(EndpointPath.component(id))"
+    }
+
     static func createServing(foodID: String) -> String {
         "/foods/\(EndpointPath.component(foodID))/servings"
     }
