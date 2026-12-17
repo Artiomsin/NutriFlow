@@ -29,7 +29,7 @@ function setup() {
     createCategory: mock(async () => ({ id: 'cat-1' })),
     updateCategory: mock(async () => ({ id: 'cat-1' })),
     removeCategory: mock(async () => ({ id: 'cat-1' })),
-    getAll: mock(async () => []),
+    getManagerFoods: mock(async () => ({ foods: [], page: {}, facets: {} })),
     search: mock(async () => ({ foods: [] })),
     getPopular: mock(async () => []),
     getByBarcode: mock(async () => null),
@@ -181,29 +181,17 @@ describe('FoodController categories', () => {
 });
 
 describe('FoodController catalog', () => {
-  it('forwards pagination for getAll', async () => {
-    const { controller, foodService } = setup();
-    const query = { limit: 50, offset: 0 };
-    await controller.getAll(user, query);
-    expect(foodService.getAll).toHaveBeenCalledWith(query, 'user-1');
-  });
-
-  it('forwards a category filter for getAll', async () => {
+  it('forwards manager catalog filters and cursor', async () => {
     const { controller, foodService } = setup();
     const query = {
-      categoryId: '4cf8c276-1f4d-4b6e-8994-f42b94a181ac',
-      limit: 20,
-      offset: 0,
+      scope: 'all' as const,
+      sort: 'recentlyAdded' as const,
+      uncategorized: false,
+      limit: 30,
+      cursor: 'cursor',
     };
-    await controller.getAll(user, query);
-    expect(foodService.getAll).toHaveBeenCalledWith(query, 'user-1');
-  });
-
-  it('forwards the uncategorized filter for getAll', async () => {
-    const { controller, foodService } = setup();
-    const query = { categoryId: 'null', limit: 20, offset: 10 };
-    await controller.getAll(user, query);
-    expect(foodService.getAll).toHaveBeenCalledWith(query, 'user-1');
+    await controller.getManagerFoods(user, query);
+    expect(foodService.getManagerFoods).toHaveBeenCalledWith(query, 'user-1');
   });
 
   it('searches with the current user', async () => {

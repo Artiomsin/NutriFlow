@@ -4,6 +4,7 @@ import {
   createFoodEntrySchema,
   createFoodSchema,
   createFoodServingSchema,
+  managerFoodsQuerySchema,
   searchFoodQuerySchema,
   updateFoodEntrySchema,
   updateFoodSchema,
@@ -204,6 +205,39 @@ describe('searchFoodQuerySchema', () => {
     expect(
       searchFoodQuerySchema.safeParse({ q: 'apple', limit: '51' }).success,
     ).toBe(false);
+  });
+});
+
+describe('managerFoodsQuerySchema', () => {
+  it('applies catalog defaults', () => {
+    const result = managerFoodsQuerySchema.safeParse({});
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).toMatchObject({
+        scope: 'all',
+        sort: 'recentlyAdded',
+        limit: 30,
+        uncategorized: false,
+      });
+    }
+  });
+
+  it('accepts a cursor, scope, and a server-supported sort', () => {
+    const result = managerFoodsQuerySchema.safeParse({
+      scope: 'system',
+      sort: 'nameDescending',
+      cursor: 'eyJzb3J0IjoibmFtZURlc2NlbmRpbmcifQ',
+      limit: '20',
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects simultaneous category and uncategorized filters', () => {
+    const result = managerFoodsQuerySchema.safeParse({
+      categoryId: '4cf8c276-1f4d-4b6e-8994-f42b94a181ac',
+      uncategorized: true,
+    });
+    expect(result.success).toBe(false);
   });
 });
 

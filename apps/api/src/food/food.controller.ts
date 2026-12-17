@@ -45,7 +45,7 @@ import {
   optionalDateQuerySchema,
   requiredDateQuerySchema,
   bulkUpdateFoodCategorySchema,
-  getFoodsQuerySchema,
+  managerFoodsQuerySchema,
 } from './food.schema';
 import { ZodValidationPipe } from '../common/validation/zod-validation.pipe';
 import {
@@ -68,7 +68,7 @@ import type {
   OptionalDateQueryDto,
   RequiredDateQueryDto,
   BulkUpdateFoodCategoryDto,
-  GetFoodsQueryDto,
+  ManagerFoodsQueryDto,
 } from './food.schema';
 
 @Controller()
@@ -242,13 +242,13 @@ export class FoodController {
     return this.foodService.bulkUpdateCategory(user.userId, data);
   }
 
-  @Get('foods')
-  getAll(
+  @Get('foods/manager')
+  getManagerFoods(
     @User() user: AuthPayload,
-    @Query(new ZodValidationPipe(getFoodsQuerySchema))
-    query: GetFoodsQueryDto,
+    @Query(new ZodValidationPipe(managerFoodsQuerySchema))
+    query: ManagerFoodsQueryDto,
   ) {
-    return this.foodService.getAll(query, user.userId);
+    return this.foodService.getManagerFoods(query, user.userId);
   }
 
   @Get('foods/search')

@@ -134,17 +134,19 @@ final class FoodService: FoodServiceProtocol, Sendable {
         return try await client.send(request)
     }
 
-    func getFoods(
-        categoryId: String?,
-        personalOnly: Bool = false,
-        limit: Int,
-        offset: Int
-    ) async throws -> [CatalogFoodCategoryGroup] {
-        let endpoint = FoodEndpoints.getFoods(
-            categoryId: categoryId,
-            personalOnly: personalOnly,
-            limit: limit,
-            offset: offset
+    func getManagerFoods(
+        categoryID: String?,
+        uncategorized: Bool,
+        sort: FoodManagerSort,
+        cursor: String?,
+        limit: Int
+    ) async throws -> FoodManagerCatalogResponse {
+        let endpoint = FoodEndpoints.managerFoods(
+            categoryID: categoryID,
+            uncategorized: uncategorized,
+            sort: sort,
+            cursor: cursor,
+            limit: limit
         )
         let request = APIRequest<NeverBody>(
             path: endpoint.path,

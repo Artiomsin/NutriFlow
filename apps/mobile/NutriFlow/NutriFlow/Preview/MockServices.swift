@@ -59,28 +59,40 @@ final class MockFoodService: FoodServiceProtocol {
             limit: limit
         )
     }
-    func getFoods(
-        categoryId: String?,
-        personalOnly: Bool = false,
-        limit: Int,
-        offset: Int
-    ) async throws -> [CatalogFoodCategoryGroup] {
-        let foods = try await getPopularFood()
-        let categoryFilteredFoods = categoryId.map { id in
-            foods.filter { $0.categoryId == id }
-        } ?? foods
-        let filteredFoods = personalOnly
-            ? categoryFilteredFoods.filter { $0.source == "user" }
-            : categoryFilteredFoods
+    func getManagerFoods(
+        categoryID: String?,
+        uncategorized: Bool,
+        sort: FoodManagerSort,
+        cursor: String?,
+        limit: Int
+    ) async throws -> FoodManagerCatalogResponse {
+        let allFoods = try await getPopularFood()
+        let filteredFoods = allFoods.filter { food in
+            if uncategorized {
+                return food.categoryId == nil
+            }
+            return categoryID.map { food.categoryId == $0 } ?? true
+        }
+        let sortedFoods = filteredFoods.sorted { left, right in
+            switch sort {
+            case .recentlyAdded: left.createdAt > right.createdAt
+            case .oldestFirst: left.createdAt < right.createdAt
+            case .nameAscending: left.name.localizedStandardCompare(right.name) == .orderedAscending
+            case .nameDescending: left.name.localizedStandardCompare(right.name) == .orderedDescending
+            }
+        }
 
-        return [
-            CatalogFoodCategoryGroup(
-                id: categoryId ?? "",
-                name: categoryId == nil ? "All Foods" : "Category",
-                icon: nil,
-                foods: Array(filteredFoods.dropFirst(offset).prefix(limit))
+        return FoodManagerCatalogResponse(
+            foods: Array(sortedFoods.prefix(limit)),
+            page: FoodManagerCatalogPage(nextCursor: nil, hasMore: false, total: filteredFoods.count),
+            facets: FoodManagerCatalogFacets(
+                total: allFoods.count,
+                personal: allFoods.filter { $0.source == "user" }.count,
+                system: allFoods.filter { $0.source != "user" }.count,
+                uncategorized: allFoods.filter { $0.categoryId == nil }.count,
+                categories: []
             )
-        ]
+        )
     }
 
     func bulkUpdateFoodCategory(

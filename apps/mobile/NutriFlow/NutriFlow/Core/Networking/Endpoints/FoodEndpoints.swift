@@ -36,30 +36,34 @@ enum FoodEndpoints {
         "/food-categories/\(EndpointPath.component(id))"
     }
 
-    static let getAllFoods = "/foods"
+    static let getManagerFoods = "/foods/manager"
     static let createFood = "/foods"
     static let bulkUpdateFoodCategory = "/foods/bulk/category"
 
-    static func getFoods(
-        categoryId: String?,
-        personalOnly: Bool = false,
-        limit: Int,
-        offset: Int
+    static func managerFoods(
+        categoryID: String?,
+        uncategorized: Bool,
+        sort: FoodManagerSort,
+        cursor: String?,
+        limit: Int
     ) -> (path: String, query: [URLQueryItem]) {
         var query = [
-            URLQueryItem(name: "limit", value: String(limit)),
-            URLQueryItem(name: "offset", value: String(offset))
+            URLQueryItem(name: "scope", value: "all"),
+            URLQueryItem(name: "sort", value: sort.rawValue),
+            URLQueryItem(name: "limit", value: String(limit))
         ]
 
-        if let categoryId {
-            query.append(URLQueryItem(name: "categoryId", value: categoryId))
+        if let categoryID {
+            query.append(URLQueryItem(name: "categoryId", value: categoryID))
+        } else if uncategorized {
+            query.append(URLQueryItem(name: "uncategorized", value: "true"))
         }
 
-        if personalOnly {
-            query.append(URLQueryItem(name: "personalOnly", value: "true"))
+        if let cursor {
+            query.append(URLQueryItem(name: "cursor", value: cursor))
         }
 
-        return (path: getAllFoods, query: query)
+        return (path: getManagerFoods, query: query)
     }
 
     static func searchFood(query: String, limit: Int, offset: Int) -> (path: String, query: [URLQueryItem]) {

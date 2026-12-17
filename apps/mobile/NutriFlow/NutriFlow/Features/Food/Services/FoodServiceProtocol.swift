@@ -55,12 +55,13 @@ protocol FoodServiceProtocol: Sendable {
 
     func searchFood(query: String, limit: Int, offset: Int) async throws -> FoodSearchResponse
 
-    func getFoods(
-        categoryId: String?,
-        personalOnly: Bool,
-        limit: Int,
-        offset: Int
-    ) async throws -> [CatalogFoodCategoryGroup]
+    func getManagerFoods(
+        categoryID: String?,
+        uncategorized: Bool,
+        sort: FoodManagerSort,
+        cursor: String?,
+        limit: Int
+    ) async throws -> FoodManagerCatalogResponse
 
     func bulkUpdateFoodCategory(
         foodIds: [String],

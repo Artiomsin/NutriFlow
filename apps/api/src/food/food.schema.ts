@@ -108,14 +108,38 @@ export type BulkUpdateFoodCategoryDto = z.infer<
 
 // ── Food Catalog ──────────────────────────────────────────────────
 
-export const getFoodsQuerySchema = z.object({
-  categoryId: z.union([z.string().uuid(), z.literal('null')]).optional(),
-  personalOnly: z.coerce.boolean().optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional().default(50),
-  offset: z.coerce.number().int().min(0).max(10_000).optional().default(0),
-});
+const managerFoodScopeSchema = z.enum(['all', 'personal', 'system']);
+const managerFoodSortSchema = z.enum([
+  'recentlyAdded',
+  'oldestFirst',
+  'nameAscending',
+  'nameDescending',
+]);
 
-export type GetFoodsQueryDto = z.infer<typeof getFoodsQuerySchema>;
+/**
+ * Query for the management catalog. It intentionally has its own endpoint so
+ * older consumers of GET /foods can continue receiving grouped results.
+ */
+export const managerFoodsQuerySchema = z
+  .object({
+    categoryId: z.string().uuid().optional(),
+    uncategorized: z.coerce.boolean().optional().default(false),
+    scope: managerFoodScopeSchema.optional().default('all'),
+    sort: managerFoodSortSchema.optional().default('recentlyAdded'),
+    cursor: z.string().min(1).max(512).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional().default(30),
+  })
+  .superRefine((value, context) => {
+    if (value.categoryId && value.uncategorized) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'categoryId and uncategorized cannot be used together',
+        path: ['uncategorized'],
+      });
+    }
+  });
+
+export type ManagerFoodsQueryDto = z.infer<typeof managerFoodsQuerySchema>;
 
 export const createFoodSchema = z.object({
   name: z.string().min(1).max(255),

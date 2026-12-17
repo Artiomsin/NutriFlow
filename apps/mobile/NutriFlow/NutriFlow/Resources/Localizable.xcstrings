@@ -4885,6 +4885,348 @@
         }
       }
     },
+    "food_manager.all" : {
+      "comment" : "Category filter showing every dish.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Все"
+          }
+        }
+      }
+    },
+    "food_manager.categories" : {
+      "comment" : "Heading above category filters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categories"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Категории"
+          }
+        }
+      }
+    },
+    "food_manager.dishes" : {
+      "comment" : "Statistic label for all loaded dishes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dishes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Блюда"
+          }
+        }
+      }
+    },
+    "food_manager.empty_description" : {
+      "comment" : "Empty-state advice when the selected category has no dishes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose another category or add a new dish."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Выберите другую категорию или добавьте новое блюдо."
+          }
+        }
+      }
+    },
+    "food_manager.empty_title" : {
+      "comment" : "Empty-state title when the selected category has no dishes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No dishes in this category"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "В этой категории нет блюд"
+          }
+        }
+      }
+    },
+    "food_manager.personal" : {
+      "comment" : "Statistic label for user-created dishes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Личные"
+          }
+        }
+      }
+    },
+    "food_manager.results" : {
+      "comment" : "Label next to the number of dishes matching the selected filter.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Results"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Результаты"
+          }
+        }
+      }
+    },
+    "food_manager.sort" : {
+      "comment" : "Button that opens the dish sorting menu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Сортировка"
+          }
+        }
+      }
+    },
+    "food_manager.sort_hint" : {
+      "comment" : "VoiceOver hint for the sort button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose how dishes are ordered."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Выберите порядок сортировки блюд."
+          }
+        }
+      }
+    },
+    "food_manager.sort_name_ascending" : {
+      "comment" : "Sort option by name in ascending order.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name: A–Z"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Название: А–Я"
+          }
+        }
+      }
+    },
+    "food_manager.sort_name_descending" : {
+      "comment" : "Sort option by name in descending order.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name: Z–A"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Название: Я–А"
+          }
+        }
+      }
+    },
+    "food_manager.sort_oldest" : {
+      "comment" : "Sort option that puts oldest dishes first.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oldest First"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Сначала старые"
+          }
+        }
+      }
+    },
+    "food_manager.sort_picker" : {
+      "comment" : "Accessibility title of the dish sorting picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort dishes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Сортировать блюда"
+          }
+        }
+      }
+    },
+    "food_manager.sort_recent" : {
+      "comment" : "Sort option that puts newest dishes first.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently Added"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Недавно добавленные"
+          }
+        }
+      }
+    },
+    "food_manager.subtitle" : {
+      "comment" : "Description below the food catalog manager title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage and organize your food catalog."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Управляйте и организуйте свой каталог блюд."
+          }
+        }
+      }
+    },
+    "food_manager.system" : {
+      "comment" : "Statistic label for system dishes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Системные"
+          }
+        }
+      }
+    },
+    "food_manager.title" : {
+      "comment" : "Title of the food catalog manager.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Dishes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Управление блюдами"
+          }
+        }
+      }
+    },
+    "food_manager.uncategorized" : {
+      "comment" : "Category filter for dishes without a category.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uncategorized"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Без категории"
+          }
+        }
+      }
+    },
+    "food_manager.your_dishes" : {
+      "comment" : "Heading above the currently filtered dish list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your dishes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Мои блюда"
+          }
+        }
+      }
+    },
     "foods" : {
       "extractionState" : "manual",
       "localizations" : {
