@@ -248,6 +248,38 @@ struct FoodSearchResponse: Codable, Sendable {
     let limit: Int
 }
 
+enum FoodManagerSort: String, Codable, Sendable {
+    case recentlyAdded
+    case oldestFirst
+    case nameAscending
+    case nameDescending
+}
+
+struct FoodManagerCatalogResponse: Codable, Sendable, Equatable {
+    let foods: [CatalogFood]
+    let page: FoodManagerCatalogPage
+    let facets: FoodManagerCatalogFacets
+}
+
+struct FoodManagerCatalogPage: Codable, Sendable, Equatable {
+    let nextCursor: String?
+    let hasMore: Bool
+    let total: Int
+}
+
+struct FoodManagerCatalogFacets: Codable, Sendable, Equatable {
+    let total: Int
+    let personal: Int
+    let system: Int
+    let uncategorized: Int
+    let categories: [FoodManagerCategoryCount]
+}
+
+struct FoodManagerCategoryCount: Codable, Sendable, Equatable {
+    let id: String
+    let count: Int
+}
+
 extension FoodSearchResponse {
     init(
         foods: [CatalogFood],
@@ -426,13 +458,6 @@ struct UpdateFoodCategoryRequest: Codable, Sendable {
 
 struct CategoryWithFoods: Codable, Sendable {
     let category: FoodCategory
-    let foods: [CatalogFood]
-}
-
-struct CatalogFoodCategoryGroup: Codable, Sendable {
-    let id: String
-    let name: String
-    let icon: String?
     let foods: [CatalogFood]
 }
 

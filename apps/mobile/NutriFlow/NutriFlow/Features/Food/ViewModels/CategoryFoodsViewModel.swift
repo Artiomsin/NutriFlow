@@ -8,6 +8,12 @@ enum CategoryFoodsState: Equatable {
     case error(AppError)
 }
 
+private struct ManagerFoodRequest: Equatable {
+    let categoryID: String?
+    let uncategorized: Bool
+    let sort: FoodManagerSort
+}
+
 @Observable
 @MainActor
 final class CategoryFoodsViewModel {
@@ -15,18 +21,22 @@ final class CategoryFoodsViewModel {
     var foods: [CatalogFood] = []
     var isUpdating = false
     var isLoadingMore = false
+    var isRefreshing = false
     var hasMoreFoods = true
+    var managerFacets: FoodManagerCatalogFacets?
 
     @ObservationIgnored private let categoryID: String?
     @ObservationIgnored private let service: FoodServiceProtocol
     @ObservationIgnored private weak var coordinator: AppCoordinator?
     @ObservationIgnored private let analyticsTracker: AnalyticsTracking?
-    @ObservationIgnored private let pageSize = 100
-
-    /// A smaller first page shortens the wait before real rows replace the
-    /// skeletons; later pages fall back to `pageSize` while the user scrolls.
-    @ObservationIgnored private let firstPageSize = 30
-    @ObservationIgnored private var nextOffset = 0
+    @ObservationIgnored private let managerPageSize = 30
+    @ObservationIgnored private var managerCursor: String?
+    @ObservationIgnored private var managerRefreshGeneration = 0
+    @ObservationIgnored private var managerRequest = ManagerFoodRequest(
+        categoryID: nil,
+        uncategorized: false,
+        sort: .recentlyAdded
+    )
 
     init(category: FoodCategory, service: FoodServiceProtocol, coordinator: AppCoordinator? = nil, analyticsTracker: AnalyticsTracking? = nil) {
         self.categoryID = category.id
@@ -52,11 +62,88 @@ final class CategoryFoodsViewModel {
     }
 
     func load() async {
-        state = .loading
-        foods = []
-        nextOffset = 0
+        if let categoryID {
+            await loadManager(
+                categoryID: categoryID,
+                uncategorized: false,
+                sort: .nameAscending
+            )
+            return
+        }
+
+        await loadManager(
+            categoryID: managerRequest.categoryID,
+            uncategorized: managerRequest.uncategorized,
+            sort: managerRequest.sort
+        )
+    }
+
+    func loadManager(
+        categoryID: String?,
+        uncategorized: Bool,
+        sort: FoodManagerSort
+    ) async {
+        // An empty category still has valid catalog facets. Keep them while
+        // switching filters so the summary card never falls back to zero.
+        let preservesCurrentResults = state == .loaded && managerFacets != nil
+        let previousCursor = managerCursor
+        let previousHasMoreFoods = hasMoreFoods
+
+        managerRequest = ManagerFoodRequest(
+            categoryID: categoryID,
+            uncategorized: uncategorized,
+            sort: sort
+        )
+        managerRefreshGeneration &+= 1
+        let refreshGeneration = managerRefreshGeneration
+        managerCursor = nil
         hasMoreFoods = true
-        await loadNextPage()
+        isLoadingMore = false
+
+        if preservesCurrentResults {
+            isRefreshing = true
+        } else {
+            state = .loading
+            foods = []
+            managerFacets = nil
+        }
+
+        do {
+            let response = try await service.getManagerFoods(
+                categoryID: managerRequest.categoryID,
+                uncategorized: managerRequest.uncategorized,
+                sort: managerRequest.sort,
+                cursor: nil,
+                limit: managerPageSize
+            )
+
+            guard refreshGeneration == managerRefreshGeneration else { return }
+
+            // Replace the collection only after the complete first page arrives.
+            // This keeps the old list visible while the selected filter updates.
+            foods = response.foods
+            if managerFacets != response.facets {
+                managerFacets = response.facets
+            }
+            managerCursor = response.page.nextCursor
+            hasMoreFoods = response.page.hasMore
+            isRefreshing = false
+            state = .loaded
+
+        } catch {
+            guard refreshGeneration == managerRefreshGeneration else { return }
+
+            isRefreshing = false
+            if preservesCurrentResults {
+                managerCursor = previousCursor
+                hasMoreFoods = previousHasMoreFoods
+                return
+            }
+
+            hasMoreFoods = false
+            let mapped = ErrorMapper.map(error)
+            state = mapped == .cancelled ? .loaded : .error(mapped)
+        }
     }
 
     func loadMoreIfNeeded(current food: CatalogFood) async {
@@ -64,39 +151,42 @@ final class CategoryFoodsViewModel {
         await loadMore()
     }
 
-    func loadMoreSystemFoods() async {
-        await loadMore()
-    }
-
     func loadMore() async {
-        guard hasMoreFoods, !isLoadingMore else { return }
-        await loadNextPage()
+        guard hasMoreFoods, !isLoadingMore, !isRefreshing else { return }
+        await loadNextManagerPage()
     }
 
-    private func loadNextPage() async {
-        guard hasMoreFoods, !isLoadingMore else { return }
+    private func loadNextManagerPage() async {
+        guard hasMoreFoods, !isLoadingMore, !isRefreshing else { return }
 
         isLoadingMore = true
+        let request = managerRequest
+        let cursor = managerCursor
+        let refreshGeneration = managerRefreshGeneration
 
         do {
-            let pageLimit = nextOffset == 0 ? firstPageSize : pageSize
-            let groups = try await service.getFoods(
-                categoryId: categoryID,
-                personalOnly: categoryID == nil,
-                limit: pageLimit,
-                offset: nextOffset
+            let response = try await service.getManagerFoods(
+                categoryID: request.categoryID,
+                uncategorized: request.uncategorized,
+                sort: request.sort,
+                cursor: cursor,
+                limit: managerPageSize
             )
 
-            let fetchedFoods = groups.flatMap(\.foods)
+            guard refreshGeneration == managerRefreshGeneration else { return }
 
-            nextOffset += fetchedFoods.count
-            hasMoreFoods = fetchedFoods.count == pageLimit && nextOffset <= 10_000
-            foods.append(contentsOf: fetchedFoods)
-
+            foods.append(contentsOf: response.foods)
+            if managerFacets != response.facets {
+                managerFacets = response.facets
+            }
+            managerCursor = response.page.nextCursor
+            hasMoreFoods = response.page.hasMore
             isLoadingMore = false
             state = .loaded
 
         } catch {
+            guard refreshGeneration == managerRefreshGeneration else { return }
+
             isLoadingMore = false
             hasMoreFoods = false
             let mapped = ErrorMapper.map(error)
