@@ -10,11 +10,9 @@ struct CategoryFoodsView: View {
     @State private var selectedFoodIDs = Set<String>()
     @State private var isSelecting = false
     @State private var isChoosingDestination = false
-    @State private var isShowingMoreSystemFoods = false
     @State private var foodToEdit: CatalogFood?
-
-    /// Number of system foods shown while the section is collapsed.
-    private static let collapsedSystemFoodLimit = 5
+    @State private var selectedFilter: FoodCatalogFilter = .all
+    @State private var sortOption: FoodSortOption = .recentlyAdded
 
     init(
         category: FoodCategory,
@@ -67,10 +65,32 @@ struct CategoryFoodsView: View {
         viewModel.foods.filter { $0.source != "user" }
     }
 
-    private var visibleSystemFoods: [CatalogFood] {
-        isShowingMoreSystemFoods
-            ? systemFoods
-            : Array(systemFoods.prefix(Self.collapsedSystemFoodLimit))
+    private var managerFilters: [(filter: FoodCatalogFilter, title: String, count: Int, color: Color)] {
+        let facets = viewModel.managerFacets
+        let categoryCounts = Dictionary(
+            uniqueKeysWithValues: (facets?.categories ?? []).map { ($0.id, $0.count) }
+        )
+        let baseFilters: [(FoodCatalogFilter, String, Int, Color)] = [
+            (.all, String(localized: "food_manager.all"), facets?.total ?? viewModel.foods.count, AppColors.accent),
+            (.uncategorized, String(localized: "food_manager.uncategorized"), facets?.uncategorized ?? viewModel.foods.filter { $0.categoryId == nil }.count, AppColors.textSecondary)
+        ]
+
+        let categoryFilters = availableCategories.map { category in
+            (
+                FoodCatalogFilter.category(category.id),
+                category.name,
+                categoryCounts[category.id] ?? 0,
+                Color(hex: category.color ?? "#1A7F37") ?? AppColors.accent
+            )
+        }
+
+        return (baseFilters + categoryFilters).map { filter, title, count, color in
+            (filter: filter, title: title, count: count, color: color)
+        }
+    }
+
+    private var filteredManagerFoods: [CatalogFood] {
+        viewModel.foods
     }
 
     private var categoriesByID: [String: FoodCategory] {
@@ -124,12 +144,6 @@ struct CategoryFoodsView: View {
             )
         ]
         .filter { !$0.foods.isEmpty }
-    }
-
-    /// The toggle must stay available once the section is expanded, otherwise
-    /// there is no way back to the collapsed list.
-    private var canShowMoreSystemFoods: Bool {
-        systemFoods.count > Self.collapsedSystemFoodLimit
     }
 
     private var destinationCategories: [FoodCategory] {
@@ -239,41 +253,40 @@ struct CategoryFoodsView: View {
     }
 
 
-    @ViewBuilder
-    private var showMoreButton: some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.3)) {
-                isShowingMoreSystemFoods.toggle()
+    private var managerResultsHeader: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("food_manager.your_dishes")
+                    .font(.headline)
+                    .foregroundStyle(AppColors.textPrimary)
+
+                HStack(spacing: 4) {
+                    Text(filteredManagerFoods.count, format: .number)
+                    Text("food_manager.results")
+                }
+                .font(.subheadline)
+                .foregroundStyle(AppColors.textSecondary)
             }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: isShowingMoreSystemFoods ? "chevron.up" : "chevron.down")
+
+            Spacer(minLength: 12)
+
+            Menu {
+                Picker("food_manager.sort_picker", selection: $sortOption) {
+                    ForEach(FoodSortOption.allCases, id: \.self) { option in
+                        Text(option.title)
+                            .tag(option)
+                    }
+                }
+            } label: {
+                Label("food_manager.sort", systemImage: "arrow.up.arrow.down")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(categoryAccentColor)
-
-                Text(
-                    isShowingMoreSystemFoods
-                        ? "Show less (\(systemFoods.count) total)"
-                        : "Show more (\(max(systemFoods.count - Self.collapsedSystemFoodLimit, 0)) more)"
-                )
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(categoryAccentColor)
-
-                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 16)
-            .background(categoryAccentColor.opacity(0.08), in: .rect(cornerRadius: AppRadius.medium))
-            .overlay {
-                RoundedRectangle(cornerRadius: AppRadius.medium)
-                    .stroke(categoryAccentColor, lineWidth: 1.5)
-            }
+            .tint(AppColors.accent)
+            .accessibilityHint("food_manager.sort_hint")
         }
-        .buttonStyle(.plain)
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
+        .textCase(nil)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
     }
 
     var body: some View {
@@ -282,7 +295,18 @@ struct CategoryFoodsView: View {
                 if let category = displayedCategory {
                     categoryHeader(category)
                 } else {
-                    manageAllHeader
+                    VStack(spacing: 20) {
+                        ManageDishesSummaryCard(
+                            totalCount: viewModel.managerFacets?.total ?? viewModel.foods.count,
+                            personalCount: viewModel.managerFacets?.personal ?? personalFoods.count,
+                            systemCount: viewModel.managerFacets?.system ?? systemFoods.count
+                        )
+
+                        FoodCategoryFilterBar(
+                            filters: managerFilters,
+                            selection: $selectedFilter
+                        )
+                    }
                 }
             }
             .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
@@ -314,27 +338,24 @@ struct CategoryFoodsView: View {
                         Section("Personal") {
                             ForEach(personalFoods) { food in
                                 foodRow(food)
+                                    .task {
+                                        await viewModel.loadMoreIfNeeded(current: food)
+                                    }
                             }
                         }
                     }
 
                     Section("System") {
-                        if visibleSystemFoods.isEmpty {
+                        if systemFoods.isEmpty {
                             Text("No system foods in this category.")
                                 .foregroundStyle(AppColors.textSecondary)
                         } else {
-                            ForEach(visibleSystemFoods) { food in
+                            ForEach(systemFoods) { food in
                                 systemFoodRow(food)
                                     .task {
-                                        guard isShowingMoreSystemFoods,
-                                              food.id == systemFoods.last?.id else { return }
-                                        await viewModel.loadMoreSystemFoods()
+                                        await viewModel.loadMoreIfNeeded(current: food)
                                     }
                             }
-                        }
-
-                        if canShowMoreSystemFoods {
-                            showMoreButton
                         }
                     }
 
@@ -343,21 +364,31 @@ struct CategoryFoodsView: View {
                     }
 
                 } else if category == nil {
-                    ForEach(personalFoodGroups) { group in
-                        PersonalFoodCategorySection(
-                            group: group,
-                            categoriesByID: categoriesByID,
-                            isSelecting: isSelecting,
-                            selectedFoodIDs: selectedFoodIDs,
-                            loadsMoreWhenVisible: group.id == personalFoodGroups.last?.id,
-                            onToggleSelection: toggleSelection,
-                            onEdit: { foodToEdit = $0 },
-                            onReachEnd: {
-                                Task {
-                                    await viewModel.loadMore()
-                                }
+                    Section {
+                        managerResultsHeader
+                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+
+                        if filteredManagerFoods.isEmpty {
+                            ContentUnavailableView(
+                                "food_manager.empty_title",
+                                systemImage: "fork.knife",
+                                description: Text("food_manager.empty_description")
+                            )
+                            .frame(maxWidth: .infinity, minHeight: 220)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                        } else {
+                            ForEach(filteredManagerFoods) { food in
+                                managerFoodRow(food)
+                                    .task {
+                                        guard food.id == filteredManagerFoods.last?.id else { return }
+                                        await viewModel.loadMore()
+                                    }
                             }
-                        )
+                        }
                     }
 
                     if viewModel.isLoadingMore {
@@ -458,7 +489,13 @@ struct CategoryFoodsView: View {
             }
         }
         .task {
-            await viewModel.load()
+            await reloadManagerFoods()
+        }
+        .onChange(of: selectedFilter) { _, _ in
+            Task { await reloadManagerFoods() }
+        }
+        .onChange(of: sortOption) { _, _ in
+            Task { await reloadManagerFoods() }
         }
     }
 
@@ -473,6 +510,10 @@ struct CategoryFoodsView: View {
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
         .accessibilityElement(children: .combine)
+    }
+
+    private func managerFoodRow(_ food: CatalogFood) -> some View {
+        foodRow(food)
     }
 
     @ViewBuilder
@@ -532,6 +573,28 @@ struct CategoryFoodsView: View {
         }
 
         isSelecting = !selectedFoodIDs.isEmpty
+    }
+
+    private func reloadManagerFoods() async {
+        guard category == nil else {
+            await viewModel.load()
+            return
+        }
+
+        let request: (categoryID: String?, uncategorized: Bool) = switch selectedFilter {
+        case .all:
+            (nil, false)
+        case .uncategorized:
+            (nil, true)
+        case .category(let categoryID):
+            (categoryID, false)
+        }
+
+        await viewModel.loadManager(
+            categoryID: request.categoryID,
+            uncategorized: request.uncategorized,
+            sort: sortOption.managerSort
+        )
     }
 
     private func categoryRow(_ destination: FoodCategory) -> some View {
