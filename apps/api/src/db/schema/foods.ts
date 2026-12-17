@@ -86,6 +86,30 @@ export const foods = app.table(
     barcodeIdx: index('idx_foods_barcode')
       .on(table.barcode)
       .where(sql`${table.barcode} IS NOT NULL`),
+    // Cursor pagination for the manager uses the same deterministic
+    // tie-breaker (`id`) as its API response for every supported sort.
+    managerPersonalCreatedIdx: index('idx_foods_manager_personal_created')
+      .on(table.createdBy, table.createdAt, table.id)
+      .where(sql`${table.source} = 'user'`),
+    managerCatalogCreatedIdx: index('idx_foods_manager_catalog_created')
+      .on(table.createdAt, table.id)
+      .where(sql`${table.source} IN ('system', 'usda')`),
+    managerPersonalNameIdx: index('idx_foods_manager_personal_name')
+      .on(table.createdBy, sql`lower(${table.name})`, table.id)
+      .where(sql`${table.source} = 'user'`),
+    managerCatalogNameIdx: index('idx_foods_manager_catalog_name')
+      .on(sql`lower(${table.name})`, table.id)
+      .where(sql`${table.source} IN ('system', 'usda')`),
+    managerCategoryCreatedIdx: index('idx_foods_manager_category_created').on(
+      table.categoryId,
+      table.createdAt,
+      table.id,
+    ),
+    managerCategoryNameIdx: index('idx_foods_manager_category_name').on(
+      table.categoryId,
+      sql`lower(${table.name})`,
+      table.id,
+    ),
     forkedFromFk: foreignKey({
       columns: [table.forkedFromId],
       foreignColumns: [table.id],

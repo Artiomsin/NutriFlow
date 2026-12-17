@@ -161,7 +161,7 @@ describe('FoodService.createFood / createCategory', () => {
   });
 });
 
-describe('FoodService.getAll', () => {
+describe('FoodService.getManagerFoods', () => {
   it('returns system and own foods, hiding other users private foods', async () => {
     const user = await createUser(tx);
     const other = await createUser(tx);
@@ -182,18 +182,25 @@ describe('FoodService.getAll', () => {
       createdBy: other.id,
     });
 
-    // The shared test database includes the seeded catalog, which currently
-    // contains more than 200 foods. Use a limit above the catalog size so this
-    // test verifies visibility instead of accidentally testing pagination.
-    const groups = await service.getAll({ limit: 1_000, offset: 0 }, user.id);
-    const names = groups.flatMap((g) => g.foods).map((f) => f.name);
+    const response = await service.getManagerFoods(
+      {
+        scope: 'all',
+        sort: 'recentlyAdded',
+        uncategorized: false,
+        limit: 100,
+      },
+      user.id,
+    );
+    const names = response.foods.map((food) => food.name);
 
     expect(names).toContain('ZqVisibleSystem');
     expect(names).toContain('ZqVisibleOwn');
     expect(names).not.toContain('ZqHiddenOther');
 
-    const grouped = groups.find((g) => g.name === 'ZqCat');
-    expect(grouped?.foods.map((f) => f.name)).toContain('ZqVisibleSystem');
+    expect(
+      response.foods.find((food) => food.name === 'ZqVisibleSystem')
+        ?.categoryId,
+    ).toBe(category.id);
   });
 
   it('returns only the current user’s personal foods when requested', async () => {
@@ -214,13 +221,16 @@ describe('FoodService.getAll', () => {
       createdBy: other.id,
     });
 
-    const groups = await service.getAll(
-      { personalOnly: true, limit: 1_000, offset: 0 },
+    const response = await service.getManagerFoods(
+      {
+        scope: 'personal',
+        sort: 'recentlyAdded',
+        uncategorized: false,
+        limit: 100,
+      },
       user.id,
     );
-    const names = groups
-      .flatMap((group) => group.foods)
-      .map((food) => food.name);
+    const names = response.foods.map((food) => food.name);
 
     expect(names).toContain('ZqPersonalOnlyOwn');
     expect(names).not.toContain('ZqPersonalOnlySystem');

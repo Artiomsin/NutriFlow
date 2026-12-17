@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -24,6 +25,9 @@ import {
   and,
   sql,
   desc,
+  asc,
+  gt,
+  lt,
   or,
   ne,
   isNull,
@@ -51,7 +55,7 @@ import type {
   UpdatePersonalServingDto,
   SearchFoodQueryDto,
   BulkUpdateFoodCategoryDto,
-  GetFoodsQueryDto,
+  ManagerFoodsQueryDto,
 } from './food.schema';
 import { currentUserDate } from '../common/time/user-date';
 import { RedisService } from '../redis/redis.service';
@@ -1065,64 +1069,229 @@ export class FoodService {
     return updated;
   }
 
-  async getAll(query: GetFoodsQueryDto, userId: string) {
-    const { categoryId, personalOnly = false, limit, offset } = query;
+  /**
+   * A cursor is tied to one sort order. Keeping the last sort value and id
+   * avoids duplicates and gaps when products are added while the user scrolls.
+   */
+  private decodeManagerCursor(
+    encoded: string | undefined,
+    query: Pick<
+      ManagerFoodsQueryDto,
+      'categoryId' | 'uncategorized' | 'scope' | 'sort'
+    >,
+  ): { value: string; id: string } | undefined {
+    if (!encoded) return undefined;
 
-    const conditions: SQL[] = [
-      personalOnly
-        ? and(eq(foods.source, 'user'), eq(foods.createdBy, userId))!
-        : this.visibilityClause(userId)!,
-    ];
+    try {
+      const parsed: unknown = JSON.parse(
+        Buffer.from(encoded, 'base64url').toString('utf8'),
+      );
+      if (
+        typeof parsed !== 'object' ||
+        parsed === null ||
+        !('sort' in parsed) ||
+        !('scope' in parsed) ||
+        !('categoryId' in parsed) ||
+        !('uncategorized' in parsed) ||
+        !('value' in parsed) ||
+        !('id' in parsed) ||
+        (parsed as { sort: unknown }).sort !== query.sort ||
+        (parsed as { scope: unknown }).scope !== query.scope ||
+        (parsed as { categoryId: unknown }).categoryId !==
+          (query.categoryId ?? null) ||
+        (parsed as { uncategorized: unknown }).uncategorized !==
+          query.uncategorized ||
+        typeof (parsed as { value: unknown }).value !== 'string' ||
+        typeof (parsed as { id: unknown }).id !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+          (parsed as { id: string }).id,
+        )
+      ) {
+        throw new Error('Invalid cursor');
+      }
 
-    if (categoryId === 'null') {
+      const cursor = parsed as { value: string; id: string };
+      if (query.sort === 'recentlyAdded' || query.sort === 'oldestFirst') {
+        if (Number.isNaN(Date.parse(cursor.value))) {
+          throw new Error('Invalid cursor timestamp');
+        }
+      }
+
+      return cursor;
+    } catch {
+      throw new BadRequestException('Invalid manager catalog cursor');
+    }
+  }
+
+  private encodeManagerCursor(
+    query: Pick<
+      ManagerFoodsQueryDto,
+      'categoryId' | 'uncategorized' | 'scope' | 'sort'
+    >,
+    value: string,
+    id: string,
+  ): string {
+    return Buffer.from(
+      JSON.stringify({
+        sort: query.sort,
+        scope: query.scope,
+        categoryId: query.categoryId ?? null,
+        uncategorized: query.uncategorized,
+        value,
+        id,
+      }),
+    ).toString('base64url');
+  }
+
+  private managerScopeClause(
+    scope: ManagerFoodsQueryDto['scope'],
+    userId: string,
+  ): SQL {
+    switch (scope) {
+      case 'personal':
+        return and(eq(foods.source, 'user'), eq(foods.createdBy, userId))!;
+      case 'system':
+        return sql`${foods.source} IN ('system', 'usda')`;
+      case 'all':
+        return this.visibilityClause(userId)!;
+    }
+  }
+
+  /**
+   * Flat, server-filtered catalog for the manager. Unlike the legacy grouped
+   * endpoint, every page carries enough metadata to render chips and summary
+   * statistics without downloading the full catalog.
+   */
+  async getManagerFoods(query: ManagerFoodsQueryDto, userId: string) {
+    const { categoryId, uncategorized, scope, sort, limit } = query;
+    const scopeClause = this.managerScopeClause(scope, userId);
+    const cursor = this.decodeManagerCursor(query.cursor, query);
+    const conditions: SQL[] = [scopeClause];
+
+    if (uncategorized) {
       conditions.push(isNull(foods.categoryId));
-    } else if (categoryId !== undefined) {
+    } else if (categoryId) {
       conditions.push(eq(foods.categoryId, categoryId));
     }
+
+    if (cursor) {
+      const cursorCondition = (() => {
+        switch (sort) {
+          case 'recentlyAdded': {
+            const value = new Date(cursor.value);
+            return or(
+              lt(foods.createdAt, value),
+              and(eq(foods.createdAt, value), lt(foods.id, cursor.id)),
+            );
+          }
+          case 'oldestFirst': {
+            const value = new Date(cursor.value);
+            return or(
+              gt(foods.createdAt, value),
+              and(eq(foods.createdAt, value), gt(foods.id, cursor.id)),
+            );
+          }
+          case 'nameAscending':
+            return or(
+              sql`lower(${foods.name}) > ${cursor.value}`,
+              and(
+                eq(sql`lower(${foods.name})`, cursor.value),
+                gt(foods.id, cursor.id),
+              ),
+            );
+          case 'nameDescending':
+            return or(
+              sql`lower(${foods.name}) < ${cursor.value}`,
+              and(
+                eq(sql`lower(${foods.name})`, cursor.value),
+                lt(foods.id, cursor.id),
+              ),
+            );
+        }
+      })();
+
+      conditions.push(cursorCondition!);
+    }
+
+    const orderBy = (() => {
+      switch (sort) {
+        case 'recentlyAdded':
+          return [desc(foods.createdAt), desc(foods.id)] as const;
+        case 'oldestFirst':
+          return [asc(foods.createdAt), asc(foods.id)] as const;
+        case 'nameAscending':
+          return [asc(sql`lower(${foods.name})`), asc(foods.id)] as const;
+        case 'nameDescending':
+          return [desc(sql`lower(${foods.name})`), desc(foods.id)] as const;
+      }
+    })();
 
     const rows = await this.db
       .select({
         food: foods,
-        categoryId: foodCategories.id,
         categoryName: foodCategories.name,
         categoryIcon: foodCategories.icon,
+        nameSort: sql<string>`lower(${foods.name})`,
       })
       .from(foods)
       .leftJoin(foodCategories, eq(foods.categoryId, foodCategories.id))
       .where(and(...conditions))
-      .orderBy(foods.name)
-      .limit(limit)
-      .offset(offset);
+      .orderBy(...orderBy)
+      .limit(limit + 1);
 
-    const catMap = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        icon: string | null;
-        foods: (typeof foods.$inferSelect)[];
-      }
-    >();
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const last = pageRows.at(-1);
+    const nextCursor = last
+      ? this.encodeManagerCursor(
+          query,
+          sort === 'recentlyAdded' || sort === 'oldestFirst'
+            ? last.food.createdAt.toISOString()
+            : last.nameSort,
+          last.food.id,
+        )
+      : null;
 
-    for (const row of rows) {
-      const key = row.categoryId ?? '';
-      let group = catMap.get(key);
+    const [summary] = await this.db
+      .select({
+        total: sql<number>`count(${foods.id})::int`,
+        personal: sql<number>`count(${foods.id}) filter (where ${foods.source} = 'user')::int`,
+        system: sql<number>`count(${foods.id}) filter (where ${foods.source} IN ('system', 'usda'))::int`,
+        uncategorized: sql<number>`count(${foods.id}) filter (where ${foods.categoryId} IS NULL)::int`,
+      })
+      .from(foods)
+      .where(scopeClause);
 
-      if (!group) {
-        group = {
-          id: row.categoryId ?? '',
-          name: row.categoryName ?? 'Uncategorized',
-          icon: row.categoryIcon ?? null,
-          foods: [],
-        };
+    const categoryCounts = await this.db
+      .select({
+        id: foods.categoryId,
+        count: sql<number>`count(${foods.id})::int`,
+      })
+      .from(foods)
+      .where(and(scopeClause, sql`${foods.categoryId} IS NOT NULL`))
+      .groupBy(foods.categoryId);
 
-        catMap.set(key, group);
-      }
-
-      group.foods.push({ ...row.food });
-    }
-
-    return Array.from(catMap.values());
+    return {
+      foods: pageRows.map(({ food, categoryName, categoryIcon }) => ({
+        ...food,
+        categoryName,
+        categoryIcon,
+      })),
+      page: {
+        nextCursor: hasMore ? nextCursor : null,
+        hasMore,
+        total: summary?.total ?? 0,
+      },
+      facets: {
+        total: summary?.total ?? 0,
+        personal: summary?.personal ?? 0,
+        system: summary?.system ?? 0,
+        uncategorized: summary?.uncategorized ?? 0,
+        categories: categoryCounts
+          .filter((category) => category.id !== null)
+          .map((category) => ({ id: category.id!, count: category.count })),
+      },
+    };
   }
 
   async bulkUpdateCategory(userId: string, data: BulkUpdateFoodCategoryDto) {

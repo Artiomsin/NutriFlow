@@ -40,7 +40,7 @@ export const waterEntries = app.table(
     ),
     amountRange: check(
       'water_entries_amount_range',
-      sql`${table.amountMl} >= ${WATER_AMOUNT_MIN_ML} AND ${table.amountMl} <= ${WATER_AMOUNT_MAX_ML}`,
+      sql`${table.amountMl} >= ${sql.raw(String(WATER_AMOUNT_MIN_ML))} AND ${table.amountMl} <= ${sql.raw(String(WATER_AMOUNT_MAX_ML))}`,
     ),
   }),
 );
