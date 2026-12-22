@@ -1,0 +1,11 @@
+node_modules
+.env
+.env.*
+.neon
+.idea
+.DS_Store
+test
+load-tests
+*.log
+*.tsbuildinfo
+scripts/data/images
