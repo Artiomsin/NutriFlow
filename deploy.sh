@@ -28,7 +28,7 @@ compose() {
   docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
 }
 
-echo "==> 1/6 Pre-deploy PostgreSQL backup"
+echo "==> 1/7 Pre-deploy PostgreSQL backup"
 if compose ps --status running --services | grep -qx "postgres"; then
   mkdir -p "$BACKUP_DIR"
   BACKUP_FILE="$BACKUP_DIR/pre-deploy_$(date +%Y-%m-%d_%H-%M-%S).dump"
@@ -39,20 +39,51 @@ else
   echo "    Postgres is not running yet, skipping backup."
 fi
 
-echo "==> 2/6 Pulling latest code from origin/$BRANCH"
+echo "==> 2/7 Pulling latest code from origin/$BRANCH"
 git fetch origin "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 
-echo "==> 3/6 Building API image"
+echo "==> 3/7 Building API image"
 compose build api
 
-echo "==> 4/6 Ensuring infrastructure containers are running"
-compose up -d postgres valkey minio minio-init
+echo "==> 4/7 Ensuring infrastructure containers are running"
+compose up -d postgres valkey minio
 
-echo "==> 5/6 Running database migrations"
+echo "==> 5/7 Ensuring S3 buckets exist"
+compose run --rm --no-deps api bun -e '
+  import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
+  const endpoint = process.env.AWS_ENDPOINT_URL_S3 || process.env.S3_ENDPOINT;
+  const accessKeyId = process.env.AWS_ACCESS_KEY_ID || process.env.S3_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY || process.env.S3_SECRET_ACCESS_KEY;
+  if (!endpoint || !accessKeyId || !secretAccessKey) process.exit(0);
+  for (let i = 0; i < 30; i++) {
+    try {
+      const res = await fetch(`${endpoint.replace(/\/$/, "")}/minio/health/live`);
+      if (res.ok) break;
+    } catch {}
+    if (i === 29) throw new Error("MinIO did not become ready in time");
+    await Bun.sleep(1000);
+  }
+  const s3 = new S3Client({
+    region: process.env.AWS_REGION || "us-east-1",
+    endpoint,
+    forcePathStyle: true,
+    credentials: { accessKeyId, secretAccessKey },
+  });
+  for (const bucket of [process.env.S3_PUBLIC_BUCKET || "nutriflow-public", process.env.S3_PRIVATE_BUCKET || "nutriflow-private"]) {
+    try {
+      await s3.send(new CreateBucketCommand({ Bucket: bucket }));
+      console.log(`Created bucket: ${bucket}`);
+    } catch (err: any) {
+      if (err?.name !== "BucketAlreadyOwnedByYou" && err?.name !== "BucketAlreadyExists") throw err;
+    }
+  }
+'
+
+echo "==> 6/7 Running database migrations"
 compose run --rm --no-deps api bun run migrate
 
-echo "==> 6/6 Starting updated API container"
+echo "==> 7/7 Starting updated API container"
 compose up -d --no-deps api
 
 echo "==> Waiting for /api/health/ready"
