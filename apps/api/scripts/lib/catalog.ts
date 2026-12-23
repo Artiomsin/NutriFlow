@@ -1,6 +1,6 @@
 import { access, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { createDb, createPool } from '../../src/db/db';
 import { foodCategories } from '../../src/db/schema/foodCategories';
 import { foods } from '../../src/db/schema/foods';
@@ -138,18 +138,34 @@ export async function seedDatabase(
   try {
     return await db.transaction(async (tx) => {
       if (catalog.categories.length > 0) {
-        await tx
-          .insert(foodCategories)
-          .values(
-            catalog.categories.map((c) => ({ name: c.name, icon: c.icon })),
-          )
-          // Categories are unique per scope now, so the conflict target has to
-          // match the partial index that covers system rows only.
-          .onConflictDoUpdate({
-            target: foodCategories.name,
-            targetWhere: sql`${foodCategories.createdBy} IS NULL`,
-            set: { icon: sql`excluded.icon` },
-          });
+        const existingCategories = await tx
+          .select({ id: foodCategories.id, name: foodCategories.name })
+          .from(foodCategories)
+          .where(isNull(foodCategories.createdBy));
+        const existingByLowerName = new Map(
+          existingCategories.map((c) => [c.name.toLowerCase(), c.id]),
+        );
+
+        const categoriesToInsert: Category[] = [];
+        for (const c of catalog.categories) {
+          const existingId = existingByLowerName.get(c.name.toLowerCase());
+          if (existingId) {
+            await tx
+              .update(foodCategories)
+              .set({ name: c.name, icon: c.icon })
+              .where(eq(foodCategories.id, existingId));
+          } else {
+            categoriesToInsert.push(c);
+          }
+        }
+
+        if (categoriesToInsert.length > 0) {
+          await tx
+            .insert(foodCategories)
+            .values(
+              categoriesToInsert.map((c) => ({ name: c.name, icon: c.icon })),
+            );
+        }
       }
 
       const categoryRows = await tx
