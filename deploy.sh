@@ -13,13 +13,16 @@ if [[ ! -f "$ENV_FILE" ]]; then
   exit 1
 fi
 
-set -a
-# shellcheck disable=SC1090
-source "$ENV_FILE"
-set +a
+read_env() {
+  local key="$1"
+  local default="$2"
+  local val
+  val="$(grep -E "^${key}=" "$ENV_FILE" | tail -n 1 | cut -d '=' -f 2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//" || true)"
+  echo "${val:-$default}"
+}
 
-PG_USER="${POSTGRES_USER:-nutriflow}"
-PG_DB="${POSTGRES_DB:-nutriflow}"
+PG_USER="$(read_env POSTGRES_USER nutriflow)"
+PG_DB="$(read_env POSTGRES_DB nutriflow)"
 
 compose() {
   docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
