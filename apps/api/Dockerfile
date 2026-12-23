@@ -1,19 +1,18 @@
 FROM oven/bun:1-debian
 
 WORKDIR /app
+RUN chown bun:bun /app
+USER bun
 
 # Copy lockfile and manifest first to leverage Docker layer caching.
-COPY package.json bun.lock ./
+COPY --chown=bun:bun package.json bun.lock ./
 RUN bun install --frozen-lockfile
 
 # Copy application source, migrations, and scripts.
-COPY tsconfig.json drizzle.config.ts ./
-COPY src ./src
-COPY drizzle ./drizzle
-COPY scripts ./scripts
-
-RUN chown -R bun:bun /app
-USER bun
+COPY --chown=bun:bun tsconfig.json drizzle.config.ts ./
+COPY --chown=bun:bun src ./src
+COPY --chown=bun:bun drizzle ./drizzle
+COPY --chown=bun:bun scripts ./scripts
 
 ENV NODE_ENV=production
 ENV PORT=3000
