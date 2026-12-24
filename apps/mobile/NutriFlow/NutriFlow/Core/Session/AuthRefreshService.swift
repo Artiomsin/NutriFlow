@@ -59,10 +59,8 @@ actor AuthRefreshService: Sendable {
         let response: AuthTokensResponse
         do {
             response = try await client.send(request)
-        } catch APIError.unauthorized {
-            await expireSession()
-            throw AuthRefreshError.sessionExpired
-        } catch APIError.forbidden {
+        } catch let apiError as APIError
+            where apiError.statusCode == 401 || apiError.statusCode == 403 {
             await expireSession()
             throw AuthRefreshError.sessionExpired
         }
