@@ -47,7 +47,7 @@ echo "==> 3/7 Building API image"
 compose build api
 
 echo "==> 4/7 Ensuring infrastructure containers are running"
-compose up -d postgres valkey minio
+compose up -d postgres valkey minio ai-proxy
 
 echo "==> 5/7 Ensuring S3 buckets exist"
 compose run --rm --no-deps api bun -e '

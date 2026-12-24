@@ -34,6 +34,22 @@ services:
     volumes:
       - /srv/nutriflow/minio:/data
 
+  ai-proxy:
+    image: qmcgaw/gluetun:latest
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - /srv/nutriflow/amneziawg/awg0.conf:/gluetun/amneziawg/awg0.conf:ro
+    environment:
+      VPN_SERVICE_PROVIDER: custom
+      VPN_TYPE: amneziawg
+      HTTPPROXY: "on"
+      HTTPPROXY_LISTENING_ADDRESS: ":8888"
+      TZ: UTC
+
   api:
     build:
       context: ./apps/api
