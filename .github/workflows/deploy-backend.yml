@@ -18,6 +18,9 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment:
+      name: vps-dev
+      url: https://nutriflow-vps.tail4d9722.ts.net/api/health/ready
     steps:
       - name: Connect to Tailscale
         uses: tailscale/github-action@v3
