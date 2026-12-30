@@ -46,6 +46,7 @@ services:
     environment:
       VPN_SERVICE_PROVIDER: custom
       VPN_TYPE: amneziawg
+      AMNEZIAWG_MTU: "1280"
       HTTPPROXY: "on"
       HTTPPROXY_LISTENING_ADDRESS: ":8888"
       TZ: UTC

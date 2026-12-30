@@ -28,7 +28,19 @@ compose() {
   docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
 }
 
-echo "==> 1/7 Pre-deploy PostgreSQL backup"
+if [[ "${DEPLOY_REEXEC:-0}" != "1" ]]; then
+  echo "==> 1/7 Pulling latest code from origin/$BRANCH"
+  BEFORE_HASH="$(sha256sum "$0" | awk '{print $1}')"
+  git fetch origin "$BRANCH"
+  git pull --ff-only origin "$BRANCH"
+  AFTER_HASH="$(sha256sum "$0" | awk '{print $1}')"
+  if [[ "$BEFORE_HASH" != "$AFTER_HASH" ]]; then
+    echo "    deploy.sh updated, reloading..."
+    exec env DEPLOY_REEXEC=1 "$0" "$@"
+  fi
+fi
+
+echo "==> 2/7 Pre-deploy PostgreSQL backup"
 if compose ps --status running --services | grep -qx "postgres"; then
   mkdir -p "$BACKUP_DIR"
   BACKUP_FILE="$BACKUP_DIR/pre-deploy_$(date +%Y-%m-%d_%H-%M-%S).dump"
@@ -38,10 +50,6 @@ if compose ps --status running --services | grep -qx "postgres"; then
 else
   echo "    Postgres is not running yet, skipping backup."
 fi
-
-echo "==> 2/7 Pulling latest code from origin/$BRANCH"
-git fetch origin "$BRANCH"
-git pull --ff-only origin "$BRANCH"
 
 echo "==> 3/7 Building API image"
 compose build api
